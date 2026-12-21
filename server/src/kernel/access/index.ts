@@ -126,8 +126,9 @@ export function entryViewMode(conn: Db, viewerId: number | null, entry: AccessEn
   const rank = viewerRank(conn, viewerId, root.author_id);
   if (rank < 0) return 'none';
 
-  // 胶囊只允许 couple / private；private 已由等级判定挡住
-  if (root.visibility === 'private' || rank < VIS_THRESHOLD[root.visibility]) return 'none';
+  // 胶囊只允许 couple / private；private 已由等级判定挡住。旧客户端的 registered / friends 按 public 处理
+  const vis = (normalizeVisibility(root.visibility) as Visibility) ?? 'public';
+  if (vis === 'private' || rank < VIS_THRESHOLD[vis]) return 'none';
 
   // 情侣级内容归属发布时的那一对：解绑后新伴侣看不到旧情侣的内容；发布时未绑定（couple_id 为空）的只有作者可见。
   if (root.visibility === 'couple') {

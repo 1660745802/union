@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "capabilities": [
+    {
+      "name": "storage",
+      "sensitive": false
+    },
+    {
+      "name": "scores",
+      "sensitive": false
+    },
+    {
+      "name": "haptic",
+      "sensitive": false
+    },
+    {
+      "name": "realtime",
+      "sensitive": false
+    },
+    {
+      "name": "photos",
+      "sensitive": true,
+      "consent": "「{app}」想看看你们共享相册里的照片（只看你和 ta 互相可见的照片）"
+    },
+    {
+      "name": "timeline",
+      "sensitive": true,
+      "consent": "「{app}」想把结果发到你们的时间轴上，只有你们俩能看到"
+    },
+    {
+      "name": "notify",
+      "sensitive": true,
+      "consent": "「{app}」想给你发一条提醒"
+    }
+  ],
+  "methods": [
+    {
+      "method": "ready",
+      "capability": null
+    },
+    {
+      "method": "grant",
+      "capability": null
+    },
+    {
+      "method": "state.get",
+      "capability": "storage"
+    },
+    {
+      "method": "state.set",
+      "capability": "storage"
+    },
+    {
+      "method": "state.clear",
+      "capability": "storage"
+    },
+    {
+      "method": "scores.submit",
+      "capability": "scores"
+    },
+    {
+      "method": "scores.list",
+      "capability": "scores"
+    },
+    {
+      "method": "photos.random",
+      "capability": "photos"
+    },
+    {
+      "method": "timeline.post",
+      "capability": "timeline"
+    },
+    {
+      "method": "realtime.connect",
+      "capability": "realtime"
+    },
+    {
+      "method": "realtime.send",
+      "capability": "realtime"
+    },
+    {
+      "method": "realtime.presence",
+      "capability": "realtime"
+    },
+    {
+      "method": "notify",
+      "capability": "notify"
+    },
+    {
+      "method": "haptic",
+      "capability": "haptic"
+    },
+    {
+      "method": "title",
+      "capability": null
+    },
+    {
+      "method": "close",
+      "capability": null
+    }
+  ]
+}

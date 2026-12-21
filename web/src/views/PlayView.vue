@@ -43,22 +43,43 @@ const entryUrl = computed(() => {
 
 const granted = ref<string[]>([]);
 const needsGrant = computed(() => (current.value?.app.capabilities ?? []).filter((c) => !granted.value.includes(c)));
-/** 需要用户当场同意的敏感能力（与 Android MiniappActivity.SENSITIVE_CAPS 一致）；其余基础能力静默授权 */
-const SENSITIVE_CAPS = ['photos', 'timeline', 'notify'];
-const METHOD_CAP: Record<string, string> = {
-  'state.get': 'storage',
-  'state.set': 'storage',
-  'state.clear': 'storage',
-  'scores.submit': 'scores',
-  'scores.list': 'scores',
-  'photos.random': 'photos',
-  'timeline.post': 'timeline',
-  'realtime.connect': 'realtime',
-  'realtime.send': 'realtime',
-  'realtime.presence': 'realtime',
-  notify: 'notify',
-  haptic: 'haptic',
-};
+/**
+ * 桥协议表（方法与能力、敏感标记、授权文案）由服务端 `/sdk/bridge.json` 提供，
+ * 与 Android 宿主同源，不在两端各写一份。加载失败时拒绝打开小应用（fail-closed）。
+ */
+interface BridgeCapabilitySpec {
+  name: string;
+  sensitive: boolean;
+  consent?: string;
+}
+interface BridgeSpec {
+  version: number;
+  capabilities: BridgeCapabilitySpec[];
+  methods: Array<{ method: string; capability: string | null }>;
+}
+const bridgeSpec = ref<BridgeSpec | null>(null);
+let bridgeSpecPromise: Promise<BridgeSpec> | null = null;
+function loadBridgeSpec(): Promise<BridgeSpec> {
+  if (!bridgeSpecPromise) {
+    bridgeSpecPromise = fetch('/sdk/bridge.json')
+      .then((r) => {
+        if (!r.ok) throw new Error('bridge spec');
+        return r.json() as Promise<BridgeSpec>;
+      })
+      .then((spec) => {
+        if (!spec || !Array.isArray(spec.methods) || !Array.isArray(spec.capabilities)) throw new Error('bridge spec');
+        return spec;
+      })
+      .catch((err: unknown) => {
+        bridgeSpecPromise = null;
+        throw err;
+      });
+  }
+  return bridgeSpecPromise;
+}
+function capSensitive(name: string): boolean {
+  return Boolean(bridgeSpec.value?.capabilities.find((c) => c.name === name)?.sensitive);
+}
 /** 授权后 +1 重挂 iframe，让应用带着新授权立刻重开 */
 const frameKey = ref(0);
 /**
@@ -127,11 +148,12 @@ async function loadApps() {
 async function open(slug: string) {
   closePlayer();
   try {
+    bridgeSpec.value = await loadBridgeSpec();
     const detail = await miniappsApi.detail(slug);
     current.value = detail;
     granted.value = await miniappsApi.grants(slug).catch(() => []);
     // 基础能力（storage / scores / realtime / haptic）与 Android 对齐：静默授予；敏感能力留给用户当场同意
-    const baseMissing = (detail.app.capabilities ?? []).filter((c) => !granted.value.includes(c) && !SENSITIVE_CAPS.includes(c));
+    const baseMissing = (detail.app.capabilities ?? []).filter((c) => !granted.value.includes(c) && !capSensitive(c));
     for (const c of baseMissing) {
       await miniappsApi.grant(slug, c).catch(() => {});
     }
@@ -229,7 +251,7 @@ function ensureGranted(cap: string): Promise<boolean> {
   if (!detail) return Promise.resolve(false);
   if (!(detail.app.capabilities ?? []).includes(cap)) return Promise.resolve(false);
   if (granted.value.includes(cap)) return Promise.resolve(true);
-  if (!SENSITIVE_CAPS.includes(cap)) {
+  if (!capSensitive(cap)) {
     return miniappsApi
       .grant(detail.app.slug, cap)
       .then(() => miniappsApi.grants(detail.app.slug))
@@ -281,17 +303,33 @@ async function onFrameMessage(ev: MessageEvent) {
   const reply = (data: unknown) => sendToFrame({ type: 'response', id: msg.id, data });
   const fail = (err: unknown) => sendToFrame({ type: 'response', id: msg.id, error: errorMessage(err, '没成功，再试一次') });
 
-  // 除 grant 外的能力方法都必须先拿到用户授权（服务端同时强制校验，两端行为一致）
-  const cap = METHOD_CAP[String(msg.method)];
+  // 方法→能力→是否敏感 全部来自桥协议表；除 grant 外的能力方法都必须先拿到用户授权（服务端同时强制校验）
+  const method = String(msg.method);
+  const methodSpec = bridgeSpec.value?.methods.find((m) => m.method === method);
+  if (bridgeSpec.value && !methodSpec) {
+    fail(new ApiError('UNKNOWN', `不支持的方法 ${method}`, 400));
+    return;
+  }
+  const cap = methodSpec?.capability ?? null;
   if (cap && !(await ensureGranted(cap))) {
     const declaredCap = (current.value.app.capabilities ?? []).includes(cap);
     fail(new ApiError('FORBIDDEN', declaredCap ? '你没有允许这项权限，可以稍后再试' : '这个应用没有声明这项权限', 403));
     return;
   }
 
-  switch (msg.method) {
+  switch (method) {
     case 'ready':
-      reply({ app: current.value.app, me: auth.user ? { uid: auth.user.uid, username: auth.user.username, nickname: auth.user.nickname } : null, couple: current.value.scope.couple });
+      // 规范回复（与 Android 宿主一致）：app 只含稳定字段，不暴露安装/体积等元数据
+      reply({
+        app: {
+          slug: current.value.app.slug,
+          name: current.value.app.name,
+          mode: current.value.app.mode,
+          capabilities: current.value.app.capabilities ?? [],
+        },
+        me: auth.user ? { uid: auth.user.uid, username: auth.user.username, nickname: auth.user.nickname } : null,
+        couple: current.value.scope.couple,
+      });
       return;
     case 'grant': {
       const capName = String(msg.params?.capability ?? '');
@@ -314,7 +352,7 @@ async function onFrameMessage(ev: MessageEvent) {
         .catch(fail);
       return;
     case 'state.clear':
-      miniappsApi.stateClear(slug).then((r) => reply(r)).catch(fail);
+      miniappsApi.stateClear(slug).then(() => reply({ cleared: true })).catch(fail);
       return;
     case 'scores.submit':
       miniappsApi
@@ -370,7 +408,7 @@ async function onFrameMessage(ev: MessageEvent) {
       reply({ ok: true });
       return;
     default:
-      fail(new ApiError('UNKNOWN', `不支持的方法 ${msg.method}`, 400));
+      fail(new ApiError('UNKNOWN', `不支持的方法 ${method}`, 400));
   }
 }
 

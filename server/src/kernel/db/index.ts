@@ -84,8 +84,47 @@ function migrate(conn: Db): void {
   }
 }
 
-/** 事务辅助：同步回调，异常回滚。 */
+// ── 提交后回调（after-commit hooks） ──
+// 通知、推送等副作用必须在事务提交成功后才发生；回滚时注册的回调被丢弃。
+let txDepth = 0;
+let commitHooks: Array<() => void> = [];
+
+/** 延迟到当前事务提交成功后执行；不在事务中则立即执行。 */
+export function afterCommit(fn: () => void): void {
+  if (txDepth === 0) {
+    runHook(fn);
+    return;
+  }
+  commitHooks.push(fn);
+}
+
+function runHook(fn: () => void): void {
+  try {
+    fn();
+  } catch (e) {
+    console.warn(`[db] after-commit hook failed: ${(e as Error).message}`);
+  }
+}
+
+/** 事务辅助：同步回调，异常回滚。最外层提交后依次执行 afterCommit 注册的回调。 */
 export function tx<T>(fn: () => T, conn: Db = getDb()): T {
-  const wrapped = conn.transaction(fn);
-  return wrapped();
+  const start = commitHooks.length;
+  txDepth++;
+  let result: T;
+  try {
+    result = conn.transaction(fn)();
+  } catch (e) {
+    // 内层 savepoint 或最外层事务回滚：丢弃本次注册的回调
+    commitHooks.length = start;
+    txDepth--;
+    if (txDepth === 0) commitHooks = [];
+    throw e;
+  }
+  txDepth--;
+  if (txDepth === 0) {
+    const pending = commitHooks;
+    commitHooks = [];
+    for (const hook of pending) runHook(hook);
+  }
+  return result;
 }

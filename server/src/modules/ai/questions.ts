@@ -6,9 +6,8 @@ import { getDb, tx } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
 import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
-import { dayKey } from '../rituals/service.js';
+import { dayKey, weekStartOf } from '../../kernel/calendar.js';
 import { aiEnabled, chat, extractJson, jobDone, markJob, triedToday } from './client.js';
-import { weekStartOf } from './util.js';
 
 export const LOW_STOCK = 60;
 export const BATCH_SIZE = 20;

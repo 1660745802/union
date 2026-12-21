@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ok, parse, requireUserId } from '../../kernel/http.js';
+import { dayKey } from '../../kernel/calendar.js';
 import * as svc from './service.js';
 import * as milestones from './milestones.js';
 
@@ -67,7 +68,7 @@ export async function ritualRoutes(app: FastifyInstance): Promise<void> {
   // 月历：两人当月条目数、安排、纪念日角标（P-C2）
   app.get('/api/v1/calendar', async (req, reply) => {
     const userId = requireUserId(req);
-    const month = String((req.query as { month?: string }).month ?? svc.dayKey().slice(0, 7));
+    const month = String((req.query as { month?: string }).month ?? dayKey().slice(0, 7));
     return ok(reply, svc.calendarMonth(userId, month));
   });
 

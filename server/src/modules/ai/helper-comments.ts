@@ -12,9 +12,7 @@ import { nowSec } from '../../kernel/clock.js';
 import { createEntry } from '../entries/service.js';
 import { aiEnabled, chat, getSetting, jobDone, markJob, setSetting, triedToday } from './client.js';
 import { ensureHelperUser } from './helper.js';
-import { dayKey } from '../rituals/service.js';
-import { dayStartSec, hourIn } from './util.js';
-import { config } from '../../config.js';
+import { dayKey, dayStartSec, hourIn, siteTz } from '../../kernel/calendar.js';
 
 /** 每天最多回几条 */
 export const DAILY_CAP = 3;
@@ -117,7 +115,7 @@ export interface HelperCommentOutcome {
 export async function runHelperComment(): Promise<HelperCommentOutcome> {
   if (!aiEnabled() || !helperCommentsEnabled()) return { status: 'skipped', reason: 'off' };
   const now = nowSec();
-  if (hourIn(config().tz || 'Asia/Shanghai', now) < REPLY_FROM_HOUR) return { status: 'skipped', reason: 'early' };
+  if (hourIn(siteTz(), now) < REPLY_FROM_HOUR) return { status: 'skipped', reason: 'early' };
   const today = dayKey(now);
   if (jobDone('helper_comment', today) || triedToday('helper_comment', today)) return { status: 'skipped', reason: 'done_today' };
 
@@ -127,7 +125,7 @@ export async function runHelperComment(): Promise<HelperCommentOutcome> {
       .prepare(
         `SELECT COUNT(*) AS n FROM entries WHERE author_id = ? AND kind = 'comment' AND source = 'system' AND created_at >= ?`,
       )
-      .get(helperId, dayStartSec(today, config().tz || 'Asia/Shanghai')) as { n: number }
+      .get(helperId, dayStartSec(today)) as { n: number }
   ).n;
   if (posted >= DAILY_CAP) {
     markJob('helper_comment', today, 'done', 'cap');

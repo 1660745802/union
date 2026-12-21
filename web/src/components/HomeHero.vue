@@ -3,43 +3,34 @@
 // 状态：bound（英雄）· loading（骨架）· failed（原位重试）· unbound（把 ta 请进来）· pending（接受/撤回）· solo（单人模式）。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { apiGet, apiPost } from '../api/client.js';
-import type { CoupleState, UserBrief } from '../api/types.js';
+import { apiPost } from '../api/client.js';
 import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatDateWd } from '../composables/time.js';
+import { relationshipStatus, useRelationship, type RelationshipStatus } from '../composables/relationship.js';
 import heroWash from '../assets/art/empty-timeline.webp';
 import bindStep1 from '../assets/art/bind-step1.webp';
 import anniversaryArt from '../assets/art/anniversary.webp';
 import logoMark from '../assets/art/logo-mark.webp';
 import Avatar from './Avatar.vue';
 
-interface EventView {
-  uid: string;
-  title: string;
-  date: string;
-  days_left: number | null;
-}
-interface GreetingDay { morning_at: number | null; night_at: number | null }
-interface TodayData {
-  bound: boolean;
-  partner: UserBrief | null;
-  together: { days: number; day_number: number; start_date: string | null } | null;
-  greetings: { me: GreetingDay; partner: GreetingDay | null };
-  next_event: EventView | null;
-  recorded_days: number;
-}
 const emit = defineEmits<{ compose: [] }>();
-// 本地标记按账号分开存；旧的全局键直接丢弃
-const soloKey = (): string | null => (auth.user?.uid ? `union.solo_mode.${auth.user.uid}` : null);
-try {
-  localStorage.removeItem('union.solo_mode');
-} catch {
-  /* 存储不可用时忽略 */
-}
 const auth = useAuthStore();
 const router = useRouter();
 const toast = useToast();
+// 取数、单人模式、六态推导都在关系模块里，首页只负责渲染。
+const { today: data, couple, refresh, solo, setSolo } = useRelationship();
+/** 首屏失败态按组件自己这一轮 load 判定，不被别的组件的刷新影响。 */
+const failed = ref(false);
+/** 重新取 /today 与 /couple；绑定成功后自动退出单人模式。 */
+async function load(): Promise<void> {
+  const ok = await refresh();
+  if (ok && data.value?.bound && solo.value) setSolo(false);
+  failed.value = !ok;
+}
+const status = computed<RelationshipStatus>(() =>
+  relationshipStatus({ failed: failed.value, today: data.value, couple: couple.value, solo: solo.value }),
+);
 
 // 早晚安打卡（P-C13）：点一下记今天这个时段，两人都能在英雄区看到回执
 const myMorning = computed(() => data.value?.greetings.me.morning_at ?? null);
@@ -71,50 +62,8 @@ async function sendGreeting(): Promise<void> {
     greetingBusy.value = false;
   }
 }
-const data = ref<TodayData | null>(null);
 const greetingBusy = ref(false);
-const couple = ref<CoupleState | null>(null);
-const loading = ref(true);
-const failed = ref(false);
 const busy = ref(false);
-const localSolo = ref(readSolo());
-const solo = computed(() => auth.user?.solo_mode ?? localSolo.value);
-
-function readSolo(): boolean {
-  try {
-    const k = soloKey();
-    return k ? localStorage.getItem(k) === '1' : false;
-  } catch {
-    return false;
-  }
-}
-function setSolo(v: boolean): void {
-  localSolo.value = v;
-  void auth.patchMe({ solo_mode: v }).catch(() => undefined);
-  try {
-    const k = soloKey();
-    if (k) {
-      if (v) localStorage.setItem(k, '1');
-      else localStorage.removeItem(k);
-    }
-  } catch {
-    /* 隐私模式下忽略 */
-  }
-}
-async function load(): Promise<void> {
-  loading.value = true;
-  failed.value = false;
-  try {
-    const [t, c] = await Promise.all([apiGet<TodayData>('/today'), apiGet<CoupleState>('/couple').catch(() => null)]);
-    data.value = t;
-    couple.value = c;
-    if (t.bound) setSolo(false);
-  } catch {
-    failed.value = true;
-  } finally {
-    loading.value = false;
-  }
-}
 onMounted(load);
 
 const now = new Date();
@@ -141,8 +90,6 @@ watch(dayNumber, (n) => {
 }, { immediate: true });
 onBeforeUnmount(() => cancelAnimationFrame(raf));
 
-const pendingIn = computed(() => couple.value?.status === 'pending' && !couple.value.couple?.requested_by_me);
-const pendingOut = computed(() => couple.value?.status === 'pending' && !!couple.value.couple?.requested_by_me);
 const pendingPartner = computed(() => couple.value?.couple?.partner ?? null);
 const eventText = computed(() => {
   const e = data.value?.next_event;
@@ -188,21 +135,21 @@ defineExpose({ reload: load });
 <template>
   <section class="hero-wrap" aria-label="今天">
     <!-- 加载中：与真实布局同尺寸的骨架 -->
-    <div v-if="loading && !data" class="hero hero-sk" aria-busy="true" aria-label="加载中">
+    <div v-if="status === 'loading'" class="hero hero-sk" aria-busy="true" aria-label="加载中">
       <span class="skel" style="width: 34%; height: 14px" />
       <span class="skel" style="width: 58%; height: 64px; border-radius: 18px" />
       <span class="skel" style="width: 46%; height: 44px; border-radius: 999px" />
     </div>
 
     <!-- 加载失败：原位保留圆角外框 -->
-    <div v-else-if="failed && !data" class="hero hero-fail">
+    <div v-else-if="status === 'failed'" class="hero hero-fail">
       <span class="muted">今天没加载出来</span>
       <button type="button" class="retry" @click="load">重试</button>
     </div>
 
     <template v-else-if="data">
       <!-- 已绑定：英雄区 -->
-      <div v-if="data.bound" class="hero hero-bound paper-grain">
+      <div v-if="status === 'bound'" class="hero hero-bound paper-grain">
         <img :src="heroWash" class="hero-wash" alt="" aria-hidden="true" />
         <div class="hero-top">
           <div class="pair" aria-hidden="true">
@@ -257,7 +204,7 @@ defineExpose({ reload: load });
       </div>
 
       <!-- 待对方接受 -->
-      <div v-else-if="pendingIn" class="hero hero-guide paper-grain">
+      <div v-else-if="status === 'pending-in'" class="hero hero-guide paper-grain">
         <p class="guide-title serif">{{ pendingPartner?.nickname ?? 'ta' }} 想和你在一起</p>
         <p class="guide-text">接受后，今天就是你们的第一天。</p>
         <div class="guide-acts">
@@ -267,7 +214,7 @@ defineExpose({ reload: load });
       </div>
 
       <!-- 已发出邀请 -->
-      <div v-else-if="pendingOut" class="hero hero-guide paper-grain">
+      <div v-else-if="status === 'pending-out'" class="hero hero-guide paper-grain">
         <p class="guide-title serif">已经邀请 {{ pendingPartner?.nickname ?? 'ta' }} 了</p>
         <p class="guide-text">等 ta 接受，这里就会变成你们的并集。</p>
         <div class="guide-acts">
@@ -276,7 +223,7 @@ defineExpose({ reload: load });
       </div>
 
       <!-- 未绑定：引导卡（P-C10 入口） -->
-      <div v-else-if="!solo" class="hero hero-guide hero-unbound paper-grain">
+      <div v-else-if="status === 'unbound'" class="hero hero-guide hero-unbound paper-grain">
         <img :src="bindStep1" class="guide-art" alt="" aria-hidden="true" />
         <div class="guide-main">
         <p class="guide-title serif">把 ta 请进来</p>

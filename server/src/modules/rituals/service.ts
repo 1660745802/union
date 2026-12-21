@@ -7,36 +7,16 @@
 import { WISH_TEMPLATES } from './wish-templates.js';
 import { getDb, tx } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
+import { dayKey, dayNumber, dayStartSec, monthRange, tzOffsetSec, yearRange } from '../../kernel/calendar.js';
 import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
-import { activeCoupleOf, entryViewMode, isBlockedEitherWay, type Visibility } from '../../kernel/access/index.js';
-import { config } from '../../config.js';
+import { activeCoupleOf, isBlockedEitherWay, type Visibility } from '../../kernel/access/index.js';
+import { entryScope } from '../../kernel/access/scope.js';
 import { getUserBriefMap } from '../../kernel/users.js';
 import { createEntry, getEntry, listCalendarRows } from '../entries/service.js';
+import { periodDigest, pickQuarterPhotos } from './digest.js';
 import { Lunar, LunarMonth, Solar } from 'lunar-javascript';
 
-// ── 时区与日期 ──
-
-function tz(): string {
-  return config().tz || 'Asia/Shanghai';
-}
-
-/** 站点时区下的 YYYY-MM-DD */
-export function dayKey(ts: number = nowSec()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz(),
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(ts * 1000));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '01';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function dayNumber(day: string): number {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-}
 
 function nextOccurrence(date: string, repeat: boolean, today: string): string | null {
   if (!repeat) return date >= today ? date : null;
@@ -791,17 +771,6 @@ export interface MemoryCard {
 
 const MEMORY_COLS = 'uid, kind, title, content, occurred_at, author_id';
 
-/** 引语裁剪：按字符数截断（不切 emoji 等代理对），行首行尾不留标点 */
-const QUOTE_MAX_CHARS = 60;
-const QUOTE_LEAD = /^[，。、；：？！…·—～~,.!?;:)\]}）】》]+/;
-const QUOTE_TAIL = /[，。、；：？！…·—～~,.!?;:(\[{（【《]+$/;
-function clipQuote(raw: string, max: number = QUOTE_MAX_CHARS): string {
-  const text = raw.trim().replace(/\s+/g, ' ').replace(QUOTE_LEAD, '');
-  const chars = Array.from(text);
-  if (chars.length <= max) return text; // 不截断时原样保留（含句末标点）
-  return `${chars.slice(0, max).join('').replace(QUOTE_TAIL, '')}…`;
-}
-
 function memoryFromRow(conn: ReturnType<typeof getDb>, row: { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number }, names: Map<number, { uid: string; nickname: string }>): MemoryCard {
   const who = names.get(row.author_id);
   return {
@@ -816,18 +785,6 @@ function memoryFromRow(conn: ReturnType<typeof getDb>, row: { uid: string; kind:
 }
 
 /** 那年今日：去年（或更早）的今天写的条目。 */
-/** 配置时区在 ts 时刻相对 UTC 的偏移秒（近似：用当前时刻算一次，DST 边界由 JS 过滤兜底）。 */
-function tzOffsetSecAt(ts: number): number {
-  const d = new Date(ts * 1000);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: config().tz,
-    hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(d);
-  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) / 1000 - ts;
-}
 
 export function onThisDay(userId: number): { day: string; years: Array<{ year: string; items: MemoryCard[] }> } {
   const conn = getDb();
@@ -840,23 +797,19 @@ export function onThisDay(userId: number): { day: string; years: Array<{ year: s
   const targetMmDd = `${mm}-${dd}`;
   // 先在 SQL 按 MM-DD 过滤（用配置时区的固定偏移换算，边界条目再由 JS 的 dayKey 兜底），
   // 避免「先 LIMIT 60 再过滤」把早年同日的条目截掉。
-  const tzOffset = tzOffsetSecAt(now);
+  const tzOffset = tzOffsetSec(now);
+  const scope = entryScope(conn, userId, now);
+  const full = scope.fullWhere('e');
   const rows = conn
     .prepare(
-      `SELECT ${MEMORY_COLS} FROM entries
-        WHERE deleted_at IS NULL AND state = 'normal' AND kind <> 'comment'
-          AND (
-            author_id = ?
-            OR (
-              author_id = ? AND visibility <> 'private'
-              AND (visibility <> 'couple' OR couple_id = ?)
-              AND NOT (kind = 'capsule' AND locked_until IS NOT NULL AND locked_until > ?)
-            )
-          )
-          AND strftime('%m-%d', occurred_at + ?, 'unixepoch') = ?
-        ORDER BY occurred_at DESC LIMIT 60`,
+      `SELECT ${MEMORY_COLS} FROM entries e
+        WHERE e.state = 'normal' AND e.kind <> 'comment' AND ${full.sql}
+          AND e.author_id IN (?, ?)
+          AND e.occurred_at < ?
+          AND strftime('%m-%d', e.occurred_at + ?, 'unixepoch') = ?
+        ORDER BY e.occurred_at DESC LIMIT 60`,
     )
-    .all(userId, c?.partner_id ?? -1, c?.id ?? -1, now, tzOffset, targetMmDd) as Array<{
+    .all(...full.params, userId, c?.partner_id ?? -1, dayStartSec(`${today.slice(0, 4)}-01-01`), tzOffset, targetMmDd) as Array<{
     uid: string;
     kind: string;
     title: string;
@@ -885,16 +838,20 @@ export function onThisDay(userId: number): { day: string; years: Array<{ year: s
 export function randomMemory(userId: number): MemoryCard | null {
   const conn = getDb();
   const c = requireCouple(conn, userId);
+  const now = nowSec();
+  const scope = entryScope(conn, userId, now);
+  const vis = scope.visibleWhere('e');
   const row = conn
     .prepare(
-      `SELECT ${MEMORY_COLS} FROM entries
-        WHERE deleted_at IS NULL AND state = 'normal' AND kind <> 'comment' AND kind <> 'capsule'
-          AND visibility IN ('couple','public')
-          AND (visibility <> 'couple' OR couple_id = ?)
-          AND author_id IN (?, ?)
+      `SELECT ${MEMORY_COLS} FROM entries e
+        WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
+          AND e.visibility IN ('couple','public')
+          AND (e.visibility <> 'couple' OR e.couple_id = ?)
+          AND e.author_id IN (?, ?)
+          AND ${vis.sql}
         ORDER BY RANDOM() LIMIT 1`,
     )
-    .get(c.id, c.user_a_id, c.user_b_id) as { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number } | undefined;
+    .get(c.id, c.user_a_id, c.user_b_id, ...vis.params) as { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number } | undefined;
   if (!row) return null;
   return memoryFromRow(conn, row, getUserBriefMap(conn, [row.author_id]));
 }
@@ -923,128 +880,30 @@ export interface MonthlyRecap {
   poster_quote: { text: string; name: string; pinned: boolean } | null;
 }
 
-/** 只统计可见范围内的条目（情侣级 + 我自己写的），绝不泄漏 private 内容。 */
+/** 月刊：只统计可见范围内的条目（口径与年刊/里程碑统一，见 digest.ts），绝不泄漏 private 内容。 */
 export function monthlyRecap(userId: number, month: string): MonthlyRecap {
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new AppError('VALIDATION', 'month 需要是 YYYY-MM');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AppError('VALIDATION', 'month 需要是 YYYY-MM');
   const conn = getDb();
-  const c = requireCouple(conn, userId);
-  const from = Math.floor(new Date(`${month}-01T00:00:00Z`).getTime() / 1000) - 8 * 3600;
-  const to = from + 32 * 86400;
-  const rows = conn
-    .prepare(
-      `SELECT id, uid, content, author_id, kind, occurred_at, location_name, pinned FROM entries
-        WHERE deleted_at IS NULL AND state = 'normal' AND kind <> 'comment'
-          AND author_id IN (?, ?) AND occurred_at >= ? AND occurred_at < ?
-          AND ((visibility = 'couple' AND couple_id = ?) OR author_id = ?)
-          AND NOT (kind = 'capsule' AND locked_until IS NOT NULL AND locked_until > ?)`,
-    )
-    .all(c.user_a_id, c.user_b_id, from, to, c.id, userId, nowSec()) as Array<{
-    id: number;
-    uid: string;
-    content: string;
-    author_id: number;
-    kind: string;
-    occurred_at: number;
-    location_name: string | null;
-    pinned: number;
-  }>;
-  const names = getUserBriefMap(conn, [c.user_a_id, c.user_b_id]);
-  const counter = new Map<number, number>();
-  for (const r of rows) counter.set(r.author_id, (counter.get(r.author_id) ?? 0) + 1);
-  const byAuthor = [...counter.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([id, count]) => ({ uid: names.get(id)?.uid ?? '', name: names.get(id)?.nickname ?? '', count }));
-  const ids = rows.map((r) => r.id);
-  let photoCount = 0;
-  let tags: Array<{ tag: string; count: number }> = [];
-  let locations: string[] = [];
-  if (ids.length) {
-    const ph = ids.map(() => '?').join(',');
-    photoCount = (conn.prepare(`SELECT COUNT(*) AS n FROM attachments WHERE entry_uid IN (SELECT uid FROM entries WHERE id IN (${ph}))`).get(...ids) as { n: number }).n;
-    tags = (conn.prepare(`SELECT t.name AS tag, COUNT(*) AS n FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id IN (${ph}) GROUP BY t.name ORDER BY n DESC LIMIT 8`).all(...ids) as Array<{ tag: string; n: number }>).map((t) => ({ tag: t.tag, count: t.n }));
-    locations = (conn.prepare(`SELECT DISTINCT location_name FROM entries WHERE id IN (${ph}) AND location_name IS NOT NULL AND location_name <> '' LIMIT 12`).all(...ids) as Array<{ location_name: string }>).map((l) => l.location_name);
-  }
-  const wishesDone = (conn.prepare('SELECT COUNT(*) AS n FROM wishes WHERE couple_id = ? AND done = 1 AND done_at >= ? AND done_at < ?').get(c.id, from, to) as { n: number }).n;
-  const games = (conn.prepare('SELECT COUNT(*) AS n FROM miniapp_scores WHERE scope_id = ? AND created_at >= ? AND created_at < ?').get(c.id, from, to) as { n: number }).n;
-  const days = new Set(rows.map((r) => dayKey(r.occurred_at)));
-  // 引语只取 memo 正文（问答 / 愿望 / 胶囊带「问：」「我：」等前缀），置顶优先，最长其次。
-  const pickQuote = (uid: number) => {
-    const memos = rows.filter((r) => r.author_id === uid && r.kind === 'memo' && r.content.trim().length > 0);
-    if (!memos.length) return null;
-    const pinned = memos.filter((r) => r.pinned === 1).sort((a, b) => b.occurred_at - a.occurred_at)[0];
-    const best = pinned ?? memos.reduce((a, b) => (b.content.length > a.content.length ? b : a));
-    const brief = names.get(uid);
-    return brief ? { uid: brief.uid, name: brief.nickname, text: clipQuote(best.content) } : null;
-  };
+  requireCouple(conn, userId); // 未绑定情侣：409
+  const { from, to } = monthRange(month);
+  const d = periodDigest(userId, { from, to });
   return {
     month,
-    entry_count: rows.length,
-    by_author: byAuthor,
-    photo_count: photoCount,
-    locations,
-    tags,
-    wishes_done: wishesDone,
-    games,
-    quote_a: pickQuote(c.user_a_id),
-    quote_b: pickQuote(c.user_b_id),
-    days_written: days.size,
-    photos: pickMonthPhotos(conn, ids),
-    question_days: (
-      conn
-        .prepare(
-          `SELECT COUNT(*) AS n FROM (
-             SELECT cq.day FROM couple_questions cq
-               JOIN question_answers qa ON qa.couple_id = cq.couple_id AND qa.question_id = cq.question_id
-              WHERE cq.couple_id = ? AND cq.day >= ? AND cq.day < ? AND qa.user_id IN (?, ?)
-              GROUP BY cq.day HAVING COUNT(DISTINCT qa.user_id) = 2)`,
-        )
-        .get(c.id, dayKey(from), dayKey(to), c.user_a_id, c.user_b_id) as { n: number }
-    ).n,
-    pinned_text: (() => {
-      const pinned = rows
-        .filter((r) => r.pinned === 1 && r.content.trim().length > 0)
-        .sort((a, b) => b.occurred_at - a.occurred_at)[0];
-      return pinned ? pinned.content.trim().slice(0, 30) : null;
-    })(),
-    poster_quote: (() => {
-      // 海报引语只取 memo 正文：问答（kind='question'）带「问：」「我：」前缀，不适合当引语。
-      const memos = rows.filter((r) => r.kind === 'memo' && r.content.trim().length > 0);
-      if (!memos.length) return null;
-      const pinned = memos.filter((r) => r.pinned === 1).sort((a, b) => b.occurred_at - a.occurred_at)[0];
-      const best = pinned ?? memos.reduce((a, b) => (b.content.length > a.content.length ? b : a));
-      const text = best.content.trim();
-      return {
-        text: text.length > 30 ? `${text.slice(0, 30)}…` : text,
-        name: names.get(best.author_id)?.nickname ?? '',
-        pinned: best.pinned === 1,
-      };
-    })(),
+    entry_count: d.entryCount,
+    by_author: d.byAuthor,
+    photo_count: d.photoCount,
+    locations: d.locations,
+    tags: d.tags.slice(0, 8),
+    wishes_done: d.wishesDone,
+    games: d.games,
+    quote_a: d.quoteA,
+    quote_b: d.quoteB,
+    days_written: d.daysWritten,
+    photos: d.photos,
+    question_days: d.questionDays,
+    pinned_text: d.pinnedText,
+    poster_quote: d.posterQuote,
   };
-}
-
-/** 月刊海报用的照片：按可见性（couple 优先）与时间顺序取 9 张，重复 uid 只留一张。 */
-function pickMonthPhotos(conn: ReturnType<typeof getDb>, ids: number[]): string[] {
-  if (!ids.length) return [];
-  const ph = ids.map(() => '?').join(',');
-  const rows = conn
-    .prepare(
-      `SELECT a.uid AS photo_uid, e.visibility, e.occurred_at
-         FROM attachments a JOIN entries e ON e.uid = a.entry_uid
-        WHERE e.id IN (${ph}) AND e.deleted_at IS NULL
-        ORDER BY e.occurred_at ASC, a.id ASC`,
-    )
-    .all(...ids) as Array<{ photo_uid: string; visibility: Visibility; occurred_at: number }>;
-  const rank = (v: Visibility) => (v === 'couple' ? 0 : 1);
-  const sorted = [...rows].sort((a, b) => rank(a.visibility) - rank(b.visibility) || a.occurred_at - b.occurred_at);
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const r of sorted) {
-    if (seen.has(r.photo_uid)) continue;
-    seen.add(r.photo_uid);
-    out.push(r.photo_uid);
-    if (out.length >= 9) break;
-  }
-  return out;
 }
 
 // ---------- P-C9 年度回顾 ----------
@@ -1065,7 +924,7 @@ export interface YearRecap {
 }
 
 /**
- * 年度回顾：只汇总请求者能看到的条目（经 kernel/access），未解锁胶囊不计内容；
+ * 年度回顾：只汇总请求者能看到的条目（经 kernel/access，统一在 digest.ts），未解锁胶囊不计内容；
  * 未绑定时只汇总自己。
  */
 export function yearlyRecap(userId: number, yearStr: string): YearRecap {
@@ -1073,118 +932,18 @@ export function yearlyRecap(userId: number, yearStr: string): YearRecap {
   const year = Number(yearStr);
   const conn = getDb();
   const now = nowSec();
-  const from = Math.floor(new Date(`${year}-01-01T00:00:00Z`).getTime() / 1000) - 8 * 3600;
-  const to = Math.floor(new Date(`${year + 1}-01-01T00:00:00Z`).getTime() / 1000) - 8 * 3600;
-
-  const couple = activeCoupleOf(conn, userId);
-  let coupleId: number | null = null;
-  let userAId = userId;
-  let userBId = userId;
-  let startDate: string | null = null;
-  if (couple) {
-    const row = conn
-      .prepare('SELECT user_a_id, user_b_id, start_date FROM couples WHERE id = ?')
-      .get(couple.id) as { user_a_id: number; user_b_id: number; start_date: string | null };
-    coupleId = couple.id;
-    userAId = row.user_a_id;
-    userBId = row.user_b_id;
-    startDate = row.start_date;
-  }
-
-  const authorIds = coupleId ? [userAId, userBId] : [userId];
-  const ph = authorIds.map(() => '?').join(',');
-  const raw = conn
-    .prepare(
-      `SELECT id, uid, author_id, parent_uid, kind, visibility, locked_until, deleted_at, state, couple_id,
-              content, occurred_at, pinned
-         FROM entries
-        WHERE deleted_at IS NULL AND state = 'normal' AND kind <> 'comment'
-          AND author_id IN (${ph}) AND occurred_at >= ? AND occurred_at < ?
-        ORDER BY occurred_at ASC, id ASC`,
-    )
-    .all(...authorIds, from, to) as Array<{
-    id: number;
-    uid: string;
-    author_id: number;
-    parent_uid: string | null;
-    kind: string;
-    visibility: Visibility;
-    locked_until: number | null;
-    deleted_at: number | null;
-    state: string;
-    couple_id: number | null;
-    content: string;
-    occurred_at: number;
-    pinned: number;
-  }>;
-
-  // 可见性一律经 kernel/access；胶囊未解锁（locked_until > now）不计内容
-  const rows = raw.filter((r) => {
-    const mode = entryViewMode(
-      conn,
-      userId,
-      {
-        id: r.id,
-        uid: r.uid,
-        author_id: r.author_id,
-        parent_uid: r.parent_uid,
-        kind: r.kind,
-        visibility: r.visibility,
-        locked_until: r.locked_until,
-        deleted_at: r.deleted_at,
-        state: r.state,
-        couple_id: r.couple_id,
-      },
-      now,
-    );
-    if (mode !== 'full') return false;
-    if (r.kind === 'capsule' && r.locked_until !== null && r.locked_until > now) return false;
-    return true;
-  });
+  const { from, to } = yearRange(year);
+  const d = periodDigest(userId, { from, to });
 
   const months: Array<{ month: number; count: number }> = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, count: 0 }));
-  for (const r of rows) {
+  for (const r of d.rows) {
     const m = Number(dayKey(r.occurred_at).slice(5, 7));
     if (m >= 1 && m <= 12) months[m - 1]!.count += 1;
   }
 
-  const ids = rows.map((r) => r.id);
-  let photoCount = 0;
-  let tags: Array<{ tag: string; count: number }> = [];
-  let photos: string[] = [];
-  if (ids.length) {
-    const eph = ids.map(() => '?').join(',');
-    photoCount = (conn.prepare(`SELECT COUNT(*) AS n FROM attachments WHERE entry_uid IN (SELECT uid FROM entries WHERE id IN (${eph}))`).get(...ids) as { n: number }).n;
-    tags = (conn.prepare(`SELECT t.name AS tag, COUNT(*) AS n FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id IN (${eph}) GROUP BY t.name ORDER BY n DESC LIMIT 5`).all(...ids) as Array<{ tag: string; n: number }>).map((t) => ({ tag: t.tag, count: t.n }));
-    photos = pickYearPhotos(conn, ids);
-  }
-
-  const wishesDone = coupleId
-    ? (conn.prepare('SELECT COUNT(*) AS n FROM wishes WHERE couple_id = ? AND done = 1 AND done_at >= ? AND done_at < ?').get(coupleId, from, to) as { n: number }).n
-    : 0;
-
-  // 「一起答题天数」= 两人都作答的当天数
-  const questionDays = coupleId
+  const events = d.coupleId
     ? (
-        conn
-          .prepare(
-            `SELECT COUNT(*) AS n FROM (
-               SELECT cq.day
-                 FROM couple_questions cq
-                 JOIN question_answers qa ON qa.couple_id = cq.couple_id AND qa.question_id = cq.question_id
-                WHERE cq.couple_id = ? AND cq.day >= ? AND cq.day < ?
-                  AND qa.user_id IN (?, ?)
-                GROUP BY cq.day
-               HAVING COUNT(DISTINCT qa.user_id) = 2
-             )`,
-          )
-          .get(coupleId, `${year}-01-01`, `${year + 1}-01-01`, userAId, userBId) as { n: number }
-      ).n
-    : 0;
-
-  const events = coupleId
-    ? (
-        conn.prepare('SELECT uid, title, date, kind, repeat FROM events WHERE couple_id = ? ORDER BY date ASC').all(coupleId) as Array<{
+        conn.prepare('SELECT uid, title, date, kind, repeat FROM events WHERE couple_id = ? ORDER BY date ASC').all(d.coupleId) as Array<{
           uid: string;
           title: string;
           date: string;
@@ -1196,77 +955,27 @@ export function yearlyRecap(userId: number, yearStr: string): YearRecap {
         .map((e) => ({ uid: e.uid, title: e.title, date: e.date, kind: e.kind, repeat: !!e.repeat }))
     : [];
 
-  const names = getUserBriefMap(conn, authorIds);
-  // 引语只取 memo 正文：问答 / 愿望 / 胶囊的正文带「问：」「我：」这类前缀，不适合当引语。
-  // 同一作者取最长的一条，置顶优先。
-  const pickQuote = (uid: number) => {
-    const memos = rows.filter((r) => r.author_id === uid && r.kind === 'memo' && r.content.trim().length > 0);
-    if (!memos.length) return null;
-    const pinned = memos.filter((r) => r.pinned === 1).sort((a, b) => b.occurred_at - a.occurred_at)[0];
-    const best = pinned ?? memos.reduce((a, b) => (b.content.length > a.content.length ? b : a));
-    const brief = names.get(uid);
-    return brief ? { uid: brief.uid, name: brief.nickname, text: clipQuote(best.content) } : null;
-  };
-  const quoteA = pickQuote(userAId);
-  const quoteB = coupleId ? pickQuote(userBId) : null;
-
   let togetherDays: number | null = null;
-  if (coupleId && startDate) {
-    const start = new Date(`${startDate}T00:00:00Z`).getTime() / 1000;
+  if (d.coupleId && d.startDate) {
+    const start = new Date(`${d.startDate}T00:00:00Z`).getTime() / 1000;
     togetherDays = Math.max(0, Math.floor((Math.min(to, now) - start) / 86400));
   }
 
   return {
     year,
-    bound: !!coupleId,
+    bound: d.bound,
     together_days: togetherDays,
-    entry_count: rows.length,
-    photo_count: photoCount,
+    entry_count: d.entryCount,
+    photo_count: d.photoCount,
     months,
-    photos,
-    wishes_done: wishesDone,
-    question_days: questionDays,
+    photos: pickQuarterPhotos(d.photoCandidates),
+    wishes_done: d.wishesDone,
+    question_days: d.questionDays,
     events,
-    tags,
-    quote_a: quoteA,
-    quote_b: quoteB,
+    tags: d.tags.slice(0, 5),
+    quote_a: d.quoteA,
+    quote_b: d.quoteB,
   };
-}
-
-/** 9 张代表照片：每季度至少 1 张（有则取），优先 couple 级，再按时序补足。 */
-function pickYearPhotos(conn: ReturnType<typeof getDb>, ids: number[]): string[] {
-  const eph = ids.map(() => '?').join(',');
-  const rows = conn
-    .prepare(
-      `SELECT a.uid AS photo_uid, e.visibility, e.occurred_at
-         FROM attachments a JOIN entries e ON e.uid = a.entry_uid
-        WHERE e.id IN (${eph}) AND e.deleted_at IS NULL
-        ORDER BY e.occurred_at ASC, a.id ASC`,
-    )
-    .all(...ids) as Array<{ photo_uid: string; visibility: Visibility; occurred_at: number }>;
-  if (!rows.length) return [];
-  const rank = (v: Visibility) => (v === 'couple' ? 0 : 1);
-  const byQuarter: Array<typeof rows> = [[], [], [], []];
-  for (const r of rows) {
-    const m = Number(dayKey(r.occurred_at).slice(5, 7));
-    byQuarter[Math.min(3, Math.max(0, Math.floor((m - 1) / 3)))]!.push(r);
-  }
-  const picked: string[] = [];
-  const used = new Set<string>();
-  for (let q = 0; q < 4; q++) {
-    const cands = [...byQuarter[q]!].sort((a, b) => rank(a.visibility) - rank(b.visibility) || a.occurred_at - b.occurred_at);
-    if (cands[0]) {
-      picked.push(cands[0].photo_uid);
-      used.add(cands[0].photo_uid);
-    }
-  }
-  const rest = rows.filter((r) => !used.has(r.photo_uid)).sort((a, b) => rank(a.visibility) - rank(b.visibility) || a.occurred_at - b.occurred_at);
-  for (const r of rest) {
-    if (picked.length >= 9) break;
-    picked.push(r.photo_uid);
-    used.add(r.photo_uid);
-  }
-  return picked.slice(0, 9);
 }
 
 // ---------- P-C1 首页「今天」聚合卡 ----------
@@ -1291,7 +1000,7 @@ function recordedDays(conn: ReturnType<typeof getDb>, userId: number): number {
   const row = conn
     .prepare(
       `SELECT COUNT(DISTINCT strftime('%Y-%m-%d', occurred_at, 'unixepoch', 'localtime')) AS n
-         FROM entries WHERE author_id = ? AND deleted_at IS NULL AND kind <> 'comment'`,
+         FROM entries WHERE author_id = ? AND deleted_at IS NULL AND state = 'normal' AND kind <> 'comment'`,
     )
     .get(userId) as { n: number };
   return row.n;
@@ -1319,14 +1028,16 @@ export function todaySummary(userId: number): TodaySummary {
     .filter((e) => e.days_left !== null)
     .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))[0] ?? null;
   const q = todayQuestion(userId);
+  const scope = entryScope(conn, userId, nowSec());
+  const full = scope.fullWhere('e');
   const latest = conn
     .prepare(
-      `SELECT uid FROM entries
-        WHERE author_id = ? AND visibility = 'couple' AND couple_id = ? AND deleted_at IS NULL
-          AND state = 'normal' AND kind <> 'comment'
-        ORDER BY occurred_at DESC, id DESC LIMIT 1`,
+      `SELECT e.uid FROM entries e
+        WHERE e.author_id = ? AND e.visibility = 'couple' AND e.couple_id = ?
+          AND e.state = 'normal' AND e.kind <> 'comment' AND ${full.sql}
+        ORDER BY e.occurred_at DESC, e.id DESC LIMIT 1`,
     )
-    .get(couple.partner_id, couple.id) as { uid: string } | undefined;
+    .get(couple.partner_id, couple.id, ...full.params) as { uid: string } | undefined;
   let partnerLatest: TodaySummary['partner_latest'] = null;
   if (latest) {
     try {
@@ -1359,36 +1070,6 @@ export function todaySummary(userId: number): TodaySummary {
 
 // ── 共享日程 / 月历（P-C2） ──
 
-/** YYYY-MM 当月第一天 00:00（实例时区）对应的 Unix 秒。 */
-function monthStartSec(month: string): number {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  // 先按 UTC 算，再用实例时区的偏移修正（与 dayKey 一致）
-  const utc = Date.UTC(y, m - 1, 1) / 1000;
-  const offset = tzOffsetSec(utc);
-  return utc - offset;
-}
-
-function tzOffsetSec(ts: number): number {
-  const d = new Date(ts * 1000);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz(),
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(d);
-  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-  const asUtc = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) / 1000;
-  return asUtc - ts;
-}
-
-function nextMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-}
 
 export interface CalendarDay {
   mine: number;
@@ -1402,8 +1083,7 @@ export function calendarMonth(userId: number, month: string) {
   const conn = getDb();
   const couple = activeCoupleOf(conn, userId);
   const authorIds = couple ? [userId, couple.partner_id] : [userId];
-  const from = monthStartSec(month);
-  const to = monthStartSec(nextMonth(month));
+  const { from, to } = monthRange(month);
   const rows = listCalendarRows(userId, authorIds, from, to);
   const days: Record<string, CalendarDay> = {};
   const day = (k: string) => (days[k] ??= { mine: 0, partner: 0, plans: 0, events: [] });
@@ -1485,7 +1165,12 @@ export function widgetSummary(userId: number): WidgetSummary {
   const partner = conn.prepare('SELECT username, nickname FROM users WHERE id = ?').get(couple.partner_id) as
     | { username: string; nickname: string | null }
     | undefined;
-  const theirs = latestPhoto(conn, "e.author_id = ? AND e.visibility = 'couple' AND e.couple_id = ?", [couple.partner_id, couple.id]);
+  const full = entryScope(conn, userId, nowSec()).fullWhere('e');
+  const theirs = latestPhoto(
+    conn,
+    `e.author_id = ? AND e.visibility = 'couple' AND e.couple_id = ? AND ${full.sql}`,
+    [couple.partner_id, couple.id, ...full.params],
+  );
   const next = listEvents(userId)
     .filter((e) => e.days_left !== null)
     .sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0))[0];
@@ -1501,13 +1186,6 @@ export function widgetSummary(userId: number): WidgetSummary {
 }
 
 // ── 纪念日当天聚合（P-C5） ──
-
-/** 站点时区下某天 00:00 的 Unix 秒。 */
-function dayStartSec(date: string): number {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const utc = Date.UTC(y, m - 1, d) / 1000;
-  return utc - tzOffsetSec(utc);
-}
 
 /** 往年每一次纪念日当天，两个人记下的内容（逐条过可见性），按年份倒序。 */
 export function eventMemories(userId: number, uid: string) {

@@ -11,7 +11,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 import { getDb } from '../../kernel/db/index.js';
 import { config } from '../../config.js';
 import { nowMs, nowSec } from '../../kernel/clock.js';
-import { dayKey } from '../rituals/service.js';
+import { dayKey } from '../../kernel/calendar.js';
 
 export interface AiConfig {
   baseUrl: string;

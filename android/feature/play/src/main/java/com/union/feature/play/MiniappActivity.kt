@@ -47,6 +47,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import okhttp3.Request
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,6 +77,21 @@ class MiniappActivity : ComponentActivity() {
     private var slug: String = ""
     private var baseUrl: String = ""
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** 桥协议表来自 APK asset miniapp-bridge.json（与服务端 /sdk/bridge.json 同源）；读取失败则拒绝桥接。 */
+    private val bridgeSpec: BridgeSpec? by lazy {
+        runCatching {
+            assets.open("miniapp-bridge.json").bufferedReader().use { reader ->
+                bridgeJson.decodeFromString(BridgeSpec.serializer(), reader.readText())
+            }
+        }.onFailure {
+            debugLog("UnionMini", "bridge spec 读取失败: ${it.javaClass.simpleName}")
+        }.getOrNull()
+    }
+
+    private fun isSensitive(cap: String): Boolean =
+        bridgeSpec?.capabilities?.firstOrNull { it.name == cap }?.sensitive == true
+
     private val handler = Handler(Looper.getMainLooper())
     private var eventsJob: Job? = null
     private var connected = false
@@ -282,7 +298,7 @@ class MiniappActivity : ComponentActivity() {
 
     private suspend fun ensureGranted(cap: String): Boolean {
         if (!declared(cap)) return false
-        if (cap !in SENSITIVE_CAPS) {
+        if (!isSensitive(cap)) {
             runCatching { repo.grant(slug, cap) }
             return true
         }
@@ -296,12 +312,9 @@ class MiniappActivity : ComponentActivity() {
     private suspend fun askConsent(cap: String): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val appName = detail?.app?.name ?: slug
-            val text = when (cap) {
-                "photos" -> "「$appName」想看看你们共享相册里的照片（只看你和 ta 互相可见的照片）"
-                "timeline" -> "「$appName」想把结果发到你们的时间轴上，只有你们俩能看到"
-                "notify" -> "「$appName」想给你发一条提醒"
-                else -> "「$appName」想请求一项权限"
-            }
+            // 授权文案来自桥协议表（与 Web 宿主同源），{app} 替换为小应用名
+            val consent = bridgeSpec?.capabilities?.firstOrNull { it.name == cap }?.consent
+            val text = consent?.replace("{app}", appName) ?: "「$appName」想请求一项权限"
             android.app.AlertDialog.Builder(this@MiniappActivity)
                 .setTitle("允许这个应用使用？")
                 .setMessage(text)
@@ -325,15 +338,36 @@ class MiniappActivity : ComponentActivity() {
             debugLog("UnionMini", "handle $method($id) 失败: ${err.javaClass.simpleName}: ${err.message}", err)
             respond(id, null, (err as? UnionApiException)?.message ?: err.toDisplayMessage("操作失败"))
         }
+        // 桥协议表：方法是否已知、需要哪个能力、是否敏感，全部由它驱动（与 Web 宿主同源）
+        val spec = bridgeSpec
+        if (spec == null) {
+            respond(id, null, "小应用桥配置缺失，请更新客户端")
+            return
+        }
+        if (spec.methods.none { it.method == method }) {
+            respond(id, null, "不支持的方法 $method")
+            return
+        }
+        if (method != "grant") {
+            val cap = spec.methods.firstOrNull { it.method == method }?.capability
+            if (cap != null && !ensureGranted(cap)) {
+                denied(id, cap)
+                return
+            }
+        }
         runCatching {
             when (method) {
                 "ready" -> {
+                    // 规范回复（与 Web 宿主一致）：app 只含稳定字段
                     val me = runCatching { auth.me() }.getOrNull()
+                    val app = detail?.app
                     reply(buildJsonObject {
-                        put("app", detail?.app?.slug ?: slug)
-                        put("name", detail?.app?.name ?: slug)
-                        put("mode", detail?.app?.mode ?: "solo")
-                        putJson("capabilities", detail?.app?.capabilities ?: emptyList<String>())
+                        putJson("app", buildJsonObject {
+                            put("slug", app?.slug ?: slug)
+                            put("name", app?.name ?: slug)
+                            put("mode", app?.mode ?: "solo")
+                            putJson("capabilities", app?.capabilities ?: emptyList<String>())
+                        })
                         put("couple", detail?.scope?.couple ?: false)
                         putJson("me", me?.let { m -> buildJsonObject {
                             put("uid", m.uid)
@@ -346,32 +380,32 @@ class MiniappActivity : ComponentActivity() {
                     val cap = params.str("capability")
                     if (ensureGranted(cap)) reply(mapOf("granted" to true)) else denied(id, cap)
                 }
-                "state.get" -> if (ensureGranted("storage")) {
+                "state.get" -> {
                     val st = repo.state(slug)
                     reply(buildJsonObject {
                         putJson("state", buildJsonObject {
                             st.forEach { (k, v) -> putJson(k, buildJsonObject { put("value", v.value); put("rev", v.rev) }) }
                         })
                     })
-                } else denied(id, "storage")
-                "state.set" -> if (ensureGranted("storage")) {
+                }
+                "state.set" -> {
                     val key = params.str("key")
                     val value = params.str("value")
                     val expected = (params["expected_rev"] as? JsonPrimitive)?.content?.toIntOrNull()
                     val (k, rev) = repo.setState(slug, key, value, expected)
                     reply(mapOf("key" to k, "rev" to rev))
-                } else denied(id, "storage")
-                "state.clear" -> if (ensureGranted("storage")) {
+                }
+                "state.clear" -> {
                     repo.clearState(slug)
                     reply(mapOf("cleared" to true))
-                } else denied(id, "storage")
-                "scores.submit" -> if (ensureGranted("scores")) {
+                }
+                "scores.submit" -> {
                     val score = (params["score"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
                     val meta = params["meta"]?.let { runCatching { json.decodeFromString<Map<String, Any?>>(it.toString()) }.getOrNull() }
                     val (s, best) = repo.submitScore(slug, score, meta)
                     reply(mapOf("score" to s, "best" to best))
-                } else denied(id, "scores")
-                "scores.list" -> if (ensureGranted("scores")) {
+                }
+                "scores.list" -> {
                     val limit = (params["limit"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 20
                     val rows = repo.scores(slug, limit)
                     reply(buildJsonObject {
@@ -386,35 +420,31 @@ class MiniappActivity : ComponentActivity() {
                             }
                         })
                     })
-                } else denied(id, "scores")
+                }
                 "photos.random" -> {
-                    if (ensureGranted("photos")) {
-                        val count = (params["count"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1
-                        val rows = repo.photos(slug, count)
-                        reply(buildJsonObject {
-                            putJson("items", buildJsonArray {
-                                rows.forEach { ph ->
-                                    add(buildJsonObject {
-                                        put("uid", ph.uid)
-                                        put("url", ph.url)
-                                        ph.width?.let { put("width", it) }
-                                        ph.height?.let { put("height", it) }
-                                        put("created_at", ph.createdAt)
-                                    })
-                                }
-                            })
+                    val count = (params["count"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1
+                    val rows = repo.photos(slug, count)
+                    reply(buildJsonObject {
+                        putJson("items", buildJsonArray {
+                            rows.forEach { ph ->
+                                add(buildJsonObject {
+                                    put("uid", ph.uid)
+                                    put("url", ph.url)
+                                    ph.width?.let { put("width", it) }
+                                    ph.height?.let { put("height", it) }
+                                    put("created_at", ph.createdAt)
+                                })
+                            }
                         })
-                    } else denied(id, "photos")
+                    })
                 }
                 "timeline.post" -> {
-                    if (ensureGranted("timeline")) {
-                        val content = params.str("content")
-                        val uids = (params["attachment_uids"] as? kotlinx.serialization.json.JsonArray)
-                            ?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
-                        reply(mapOf("uid" to repo.publish(slug, content, uids)))
-                    } else denied(id, "timeline")
+                    val content = params.str("content")
+                    val uids = (params["attachment_uids"] as? kotlinx.serialization.json.JsonArray)
+                        ?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+                    reply(mapOf("uid" to repo.publish(slug, content, uids)))
                 }
-                "realtime.connect" -> if (ensureGranted("realtime")) {
+                "realtime.connect" -> {
                     if (!connected) {
                         connected = true
                         eventsJob = lifecycleScope.launch {
@@ -439,20 +469,18 @@ class MiniappActivity : ComponentActivity() {
                         }
                     }
                     reply(mapOf("connected" to true))
-                } else denied(id, "realtime")
-                "realtime.send" -> if (ensureGranted("realtime")) {
-                    reply(mapOf("delivered" to repo.publishEvent(slug, params["payload"])))
-                } else denied(id, "realtime")
-                "realtime.presence" -> if (ensureGranted("realtime")) {
-                    reply(mapOf("count" to repo.presence(slug)))
-                } else denied(id, "realtime")
-                "notify" -> {
-                    if (ensureGranted("notify")) {
-                        handler.post { Toast.makeText(this, params.str("text"), Toast.LENGTH_SHORT).show() }
-                        reply(mapOf("ok" to true))
-                    } else denied(id, "notify")
                 }
-                "haptic" -> if (ensureGranted("haptic")) {
+                "realtime.send" -> {
+                    reply(mapOf("delivered" to repo.publishEvent(slug, params["payload"])))
+                }
+                "realtime.presence" -> {
+                    reply(mapOf("count" to repo.presence(slug)))
+                }
+                "notify" -> {
+                    handler.post { Toast.makeText(this, params.str("text"), Toast.LENGTH_SHORT).show() }
+                    reply(mapOf("ok" to true))
+                }
+                "haptic" -> {
                     val style = params.str("style")
                     handler.post {
                         @Suppress("DEPRECATION")
@@ -462,7 +490,7 @@ class MiniappActivity : ComponentActivity() {
                         )
                     }
                     reply(mapOf("ok" to true))
-                } else denied(id, "haptic")
+                }
                 "title" -> {
                     val t = params.str("title")
                     handler.post { currentTitle = t }
@@ -516,8 +544,6 @@ class MiniappActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SLUG = "miniapp_slug"
-        /** 需要用户当场同意的敏感能力；其余能力自动允许。 */
-        val SENSITIVE_CAPS = setOf("photos", "timeline", "notify")
         const val APP_HOST = "miniapp.union.local"
         const val APP_PREFIX = "https://miniapp.union.local/"
         const val APP_ORIGIN = "https://miniapp.union.local"
@@ -533,6 +559,26 @@ private fun JsonObject.str(key: String): String = (this[key] as? JsonPrimitive)?
 private fun kotlinx.serialization.json.JsonObjectBuilder.putJson(key: String, value: Any?) {
     put(key, bridgeToJson(value))
 }
+
+@Serializable
+private data class BridgeCapabilitySpec(
+    val name: String,
+    val sensitive: Boolean = false,
+    val consent: String? = null,
+)
+
+@Serializable
+private data class BridgeMethodSpec(
+    val method: String,
+    val capability: String? = null,
+)
+
+@Serializable
+private data class BridgeSpec(
+    val version: Int = 0,
+    val capabilities: List<BridgeCapabilitySpec> = emptyList(),
+    val methods: List<BridgeMethodSpec> = emptyList(),
+)
 
 private val bridgeJson = kotlinx.serialization.json.Json {
     ignoreUnknownKeys = true

@@ -57,15 +57,15 @@
 | `social` | **情侣绑定**、屏蔽、按用户名找人 | `couples`, `user_blocks`（`friend_relations` 表保留、不再读） | `coupleService.getActive(userId)`, `isPartner(a,b)`, `relationResolver` |
 | `entries` | 条目/评论/印章、标签派生、**可见性校验与脱敏**、时间线/广场/主页查询、FTS 搜索、那年今日 | `entries`, `tags`, `entry_tags`, `reactions`, `entries_fts` | `entriesService`（唯一带脱敏的读入口） |
 | `media` | 附件上传、EXIF、缩略图、取流、随机照片 | `attachments` | `mediaService.attach()`, `canServe(viewer, attachment)`, `randomCouplePhotos(coupleId)` |
-| `rituals` | 纪念日/倒数、99 件小事、每日一问（双方同日同题、都答完才揭晓并生成条目）、那年今日、随机漫步、我们的月刊 | `events`, `wishes`, `questions`, `couple_questions`, `question_answers`（胶囊落在 `entries`） | `ritualsService` |
+| `rituals` | 纪念日/倒数、99 件小事、每日一问（双方同日同题、都答完才揭晓并生成条目）、那年今日、随机漫步、我们的月刊/年刊/里程碑回顾（共用 `digest.ts` 周期摘要） | `events`, `wishes`, `questions`, `couple_questions`, `question_answers`（胶囊落在 `entries`） | `ritualsService` |
 | `memories` | **读模型**：双色日历（情侣） / 单色日历（个人）、统计、月刊数据、地图点位 | 无自有表 | `memoriesService.calendar()`, `stats()`, `mapPoints()` |
-| `miniapps` | 小应用注册/版本/包校验/静态资源/共享 KV/对局/授权（状态以 `couple_id` 为域） | `miniapps`, `miniapp_state`, `miniapp_scores`, `miniapp_grants` | `miniappsService`, 静态路由，`/sdk/union.js` |
+| `miniapps` | 小应用注册/版本/包校验/静态资源/共享 KV/对局/授权（状态以 `couple_id` 为域） | `miniapps`, `miniapp_state`, `miniapp_scores`, `miniapp_grants` | `miniappsService`, 静态路由，`/sdk/union.js`、`/sdk/bridge.json` |
 | `realtime`（实际并入 `miniapps`） | SSE 订阅/发布、在线状态；内存连接表 | 无 | `miniapps/service.ts` 的 subscribe / publish / roomPresence |
 | `sync` | 变更流读取（按请求者 rank 过滤/脱敏）、快照、撤销对齐 | `change_log`, `sync_meta` | `syncService.changesSince(requester)`, `snapshot(requester)` |
 | `notify` | 设备与 ntfy topic、推送模板、限流、站内通知 | `devices`, `notifications` | `notifyService.toPartner(coupleId, …)`, `toUser(userId, …)` |
 | `ai` | LLM 客户端（OpenAI 兼容，`AI_BASE_URL`）、提示词、限额；默认关闭 | 无（可选 `ai_usage` 记用量） | `aiService` |
 | `admin` | 用户/邀请码管理、小应用管理 | `app_releases`（规划） | 复用各模块 service |
-| `kernel` | 非业务横切：config、db、tx、auth 中间件、**access（可见性矩阵）**、event-bus、jobs、storage 驱动、errors、ids、clock | `jobs`, `migrations` | 所有模块 |
+| `kernel` | 非业务横切：config、db、tx（含 `afterCommit`）、auth 中间件、**access（可见性矩阵）**、**calendar（站点时区日期算术）**、**events（进程内事件总线）**、jobs、storage 驱动、errors、ids、clock | `jobs`, `migrations` | 所有模块 |
 
 **依赖规则（规划用 `dependency-cruiser` 在 CI 强制；当前无该配置）**：模块内部固定分层 `routes.ts` → `service.ts` → `repo.ts` → `domain.ts`；禁止模块 A 导入模块 B 的 `repo.ts`；禁止跨模块 JOIN；`kernel` 不依赖任何模块；`access` 通过 `social` 注入的关系解析器工作。
 
@@ -74,13 +74,15 @@
 ```
 server/src/
 ├── app.ts config.ts index.ts
-├── kernel/    access  auth/tokens  db/(migrations/0001–0007 *.sql)  clock errors http ids static storage sync users
+├── kernel/    access  auth/tokens  calendar  db/(migrations/0001–0007 *.sql)  clock errors http ids static storage sync users
 └── modules/   identity social entries media rituals miniapps(routes service sdk) sync(routes)
 server/tests/  helpers miniapps relations rituals trash visibility *.test.ts
 tools/         e2e-smoke.mjs  install-examples.mjs
 examples/      couple-toolbox love-ledger good-morning-night；dist-miniapps/*.zip 为打包产物
 ```
-规划（未实现）：`kernel/events`、`kernel/jobs`、`workers/`、`contract/`。
+规划（未实现）：`kernel/jobs`、`workers/`、`contract/`。
+
+**事件（`kernel/events`）**：`entries/service.ts` 在条目创建/更新的事务提交后（`kernel/db` 的 `afterCommit`）`emit('entry:created' | 'entry:updated', …)`；`notify/service.ts` 订阅后决定是否推伴侣（跳过 `source='system'`）。附件挂载与条目插入在 `createEntry` 同一事务里完成，通知不再由各路由分别触发。
 
 ### 2.3 请求生命周期
 
@@ -113,13 +115,17 @@ examples/      couple-toolbox love-ledger good-morning-night；dist-miniapps/*.z
 
 - **查看者等级**：未登录访客 0；已登录注册用户 1；作者的情侣 3；作者本人 4；被屏蔽者视为 -1。
 - 输出只会出现 `public`/`couple`/`private`；写入接口收到旧值 `registered`/`friends` 时按 `public` 处理（迁移 `0013_three_visibility.sql`）。
-- **判定**：`canView(viewer, entry) ⇔ 已登录 && 无屏蔽关系 && rank(viewer, entry.author) ≥ threshold(entry.visibility)`；再叠加胶囊规则。**唯一实现**在 `kernel/access`，所有读路径（时间线、广场、主页、搜索、统计、同步、小应用 `photos`、导出）必须过它，用测试矩阵钉死。
+- **判定**：`canView(viewer, entry) ⇔ 已登录 && 无屏蔽关系 && rank(viewer, entry.author) ≥ threshold(entry.visibility)`；再叠加胶囊规则。**唯一实现**在 `kernel/access`，所有读路径（时间线、广场、主页、搜索、统计、同步、小应用 `photos`、导出）必须过它，用测试矩阵钉死。需要把可见性下推到 SQL（聚合、计数、分页）时用 `kernel/access/scope.ts` 的 `entryScope`——它是 `entryViewMode` 的集合式编译形态，两者等价由 `tests/access-scope.test.ts` 交叉表钉死；`state` / `kind` 等生命周期过滤留在调用点。
 - 默认可见性：`users.default_visibility`（默认 `couple`，可在设置里改）；未绑定情侣的用户选 `couple` 时实际只有自己能看到，UI 提示可改。
 - 评论与回应：**可见性恒等于根条目**（评论行的 `visibility` 不独立生效，`canView` 解析根条目）；能看见条目且已登录的用户可回应/评论；作者可删自己条目下的评论；限流（评论 20/分、回应 60/分）。
 - **时空胶囊**：`kind='capsule'` 只允许 `visibility ∈ {couple, private}`。锁定期间（`locked_until > now`）只有作者能看全文；情侣看到的是**封存信封**（标题/正文不下发，仅 `locked:true, locked_until`）；其他等级永远看不到。解锁后按 `couple` 级正常展示。
 - 附件可见性**继承条目**：未挂到条目的附件仅上传者可用；取流一律需登录（匿名访客看不到任何条目与附件）。
 - 作者看自己的条目时带 `visibility` 字段；看别人的条目时不下发可见性字段。
 - 管理员与普通用户受同样可见性约束：不提供「以管理员身份查看他人内容」的能力。
+
+#### 站点时区日期（`kernel/calendar`）
+- 所有「日 / 月 / 年」的边界一律走 `kernel/calendar.ts`：`dayKey(ts)`、`dayStartSec(day)`、`monthRange(month)`、`yearRange(year)`、`hourIn(tz, ts)` 以及纯日期字符串算术（`addDays`、`daysBetween`、`isoWeekday`、`weekStartOf`、`nextMonth`）。它读 `config().tz`（缺省 `Asia/Shanghai`）与 `kernel/clock`。
+- 不要在别处再写 `Intl.DateTimeFormat` 或硬编码 `+8h`；对外接口需要调用方自己时区时（如旧照片导入的 `tz_offset_minutes`）显式传参。
 
 #### 入口与页面语义
 - **我的**：只有自己写的条目（含所有可见性）。
@@ -253,6 +259,8 @@ examples/      couple-toolbox love-ledger good-morning-night；dist-miniapps/*.z
 
 ### 6.3 桥协议与能力矩阵（SDK：`server/src/modules/miniapps/sdk.ts`，`union.version='1.0.0'`）
 
+- **桥协议单表**：方法 → 能力、能力 → 是否敏感与授权文案，只定义在 `server/src/modules/miniapps/bridge.ts`（导出 `BRIDGE_SPEC`）。运行时经 `GET /sdk/bridge.json`（`Cache-Control: no-cache` + ETag）提供给 Web 宿主；Android 端内 asset `android/feature/play/src/main/assets/miniapp-bridge.json` 与之同源，`server/tests/miniapp-bridge.test.ts` 校验一致。宿主只做解释（授权门控、规范回复），不再各写一份能力表；新增方法/能力改一处。
+
 ```
 miniapp → host : { __union:1, type:'request', id, method, params }   Web: window.parent.postMessage；Android: UnionNative.postMessage(JSON)
 host → miniapp : { __union:1, type:'response', id, data | error }
@@ -278,7 +286,7 @@ host → miniapp : { __union:1, type:'event', event, payload }          presence
 
 **Web（`web/src/views/PlayView.vue`）**
 - `/play/:slug` → 全屏 `<iframe sandbox="allow-scripts">`（**不给 `allow-same-origin`**，不透明源，拿不到父页 localStorage 里的 JWT；跨文档通信只走 `postMessage`），源为 `/miniapps/<slug>/<entry>`。
-- 宿主监听 `message`，按 method 分发 → 调 `/api`（JWT 在宿主）→ 回发结果；设计要求校验 `event.source === iframe.contentWindow`（实现待核）；授权面板是宿主 Vue 组件。
+- 打开小应用前先拉 `/sdk/bridge.json`（vite dev 已代理 `/sdk`）缓存桥协议；加载失败则不打开（fail-closed）。宿主监听 `message`，按表里的 method → capability 做授权门控后分发 → 调 `/api`（JWT 在宿主）→ 回发结果；`ready` 与 `state.clear` 回复形状与 Android 统一（`{ app: { slug, name, mode, capabilities }, me, couple }` / `{ cleared: true }`）。
 - 不透明源下 iframe 的子资源需要 CORS；现状静态响应未见 `Access-Control-Allow-Origin`（待核，ADR-009 的代价）。
 - 更新：列表 ETag 每小时/进入页面时重验；新版本提示"下次打开生效"（设计）。
 
@@ -286,7 +294,7 @@ host → miniapp : { __union:1, type:'event', event, payload }          presence
 - 包缓存 `filesDir/miniapps/<slug>/<version>/`：下载 zip → 校验 sha256 → 解压 → 原子改名；保留当前与上一版。
 - `WebViewAssetLoader`：`https://miniapp.union.local/<slug>/<version>/` → 本地目录，`/__union/sdk.js` → APK assets；纯本地 https，无网可玩。
 - 锁定 WebView：`shouldInterceptRequest` 白名单主机、`shouldOverrideUrlLoading` 拦截一切导航；`allowFileAccess/ContentAccess=false`、禁 mixed content、禁第三方 cookie、禁地理定位；**JWT 永远不进 WebView**，桥接 API 调用由原生 `TokenStore` + OkHttp 完成。
-- 桥：`addJavascriptInterface(UnionBridge, "UnionNative")`（仅 `@JavascriptInterface postMessage(String)`）；`onPageStarted` 注入 `window.__UNION_HOST__`；回投用 `evaluateJavascript`。
+- 桥：`addJavascriptInterface(UnionBridge, "UnionNative")`（仅 `@JavascriptInterface postMessage(String)`）；`onPageStarted` 注入 `window.__UNION_HOST__`；回投用 `evaluateJavascript`。能力表从 APK asset `miniapp-bridge.json` 读取（与服务端 `/sdk/bridge.json` 同源），method 是否已知、能力门控、敏感能力与授权文案都由表驱动；asset 缺失时所有请求拒绝。
 - 实时：服务端是 SSE（`UnionApi.kt` 已有 `POST miniapps/{slug}/events`），原生侧订阅后 `evaluateJavascript` 投递；前后台发 `pause/resume`；无网时 `realtime`/`state` 调用返回 `OFFLINE`。
 - 屏幕与交互：按 manifest 设方向；`FLAG_KEEP_SCREEN_ON`；返回键先交给页面（`history.back()` 或 `union.on('back')`），无响应再退出；屏幕截取 `PixelCopy`（规划，SDK 暂无 screenshot）。
 - 启动流程：点卡片 → 比对本地包版本与最近 manifest（最多 1 小时缓存，下拉强制刷新）→ 有新版先玩旧版后台下载，完成后提示"下次进入生效"，不打断对局。
@@ -299,7 +307,7 @@ host → miniapp : { __union:1, type:'event', event, payload }          presence
 
 ## 7. Web 前端架构
 
-**栈**：Vue 3.5 + TypeScript + Vite 7 + Vue Router 4 + Pinia + Tailwind 4。PWA 只有 `web/public/manifest.webmanifest` 与 icon。**目录**：`web/src/{App.vue, main.ts, router.ts, api/, components/, composables/, views/}`。路由：`/setup /login /register / /me-space /feed /square /calendar /play /play/:slug /search /connections /rituals /u/:username /e/:uid /me /admin`；小应用管理在 `/admin`（`AdminView.vue`）。token 以 [design/DESIGN-SYSTEM.md](design/DESIGN-SYSTEM.md) 为准；规划：Vue Query、Workbox PWA、虚拟列表、中文字体子集化、Vitest + Playwright + axe。
+**栈**：Vue 3.5 + TypeScript + Vite 7 + Vue Router 4 + Pinia + Tailwind 4。PWA 只有 `web/public/manifest.webmanifest` 与 icon。**目录**：`web/src/{App.vue, main.ts, router.ts, api/, components/, composables/, views/}`；Web 测试 `web/tests/*.test.ts`（`npm test` = vitest run，node 环境）。**关系状态**：`web/src/composables/relationship.ts` 是 `/today` + `/couple` 的唯一取数处——一份 `TodayData` 类型、共享缓存的 `/today`（并发请求合并）、单人模式优先级（本地意图优先、否则 `auth.user.solo_mode`，按账号存键，绑定成功后自动退出）与纯函数 `relationshipStatus()`（六态：loading/failed/bound/pending-in/pending-out/unbound/solo；「取失败」不落到「未绑定」，`couple` 的绑定/解绑结果优先于过期的 `today.bound`）。换账号时共享 `/today` 清空；失败态由各调用方按自己的请求结果展示，互不牵连。首页英雄区、迷你卡、仪式页、连接页都走它；`applyCoupleState()` 让连接页的绑定/解绑结果同步回共享 `couple` 状态并使在途 `/couple` 回包过期。路由：`/setup /login /register / /me-space /feed /square /calendar /play /play/:slug /search /connections /rituals /u/:username /e/:uid /me /admin`；小应用管理在 `/admin`（`AdminView.vue`）。token 以 [design/DESIGN-SYSTEM.md](design/DESIGN-SYSTEM.md) 为准；规划：Vue Query、Workbox PWA、虚拟列表、中文字体子集化、Vitest + Playwright + axe。
 
 ---
 
@@ -334,7 +342,7 @@ host → miniapp : { __union:1, type:'event', event, payload }          presence
 
 ## 11. 测试与 CI
 
-- **实际**：server 测试 `server/tests/*.test.ts`（helpers、miniapps、relations、rituals、trash、visibility）；`tools/e2e-smoke.mjs` 冒烟脚本。仓库无 `.github/`（无 CI 工作流）、无 dependency-cruiser 配置。
+- **实际**：server 测试 `server/tests/*.test.ts`（helpers、miniapps、relations、rituals、trash、visibility、access-scope、miniapp-bridge）；Web 测试 `web/tests/*.test.ts`（vitest，`relationship`）；`tools/e2e-smoke.mjs` 冒烟脚本。仓库无 `.github/`（无 CI 工作流）、无 dependency-cruiser 配置。
 - **目标测试矩阵（规划）**：可见性矩阵、同步增量与快照对齐、幂等、小应用包校验与回滚、OpenAPI 漂移；Web：vue-tsc + build + vitest + playwright；Android：detekt + testDebugUnitTest + Kover；CI 含 docker build + compose smoke。
 - **架构拦截器（规划）**：dependency-cruiser、web 分层导入检查、Gradle feature 依赖规则、迁移文件哈希比对（不得改已发布迁移）。
 

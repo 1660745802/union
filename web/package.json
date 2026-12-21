@@ -8,7 +8,8 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "check:scale": "node ../tools/check-type-scale.mjs"
+    "check:scale": "node ../tools/check-type-scale.mjs",
+    "test": "vitest run"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -24,6 +25,7 @@
     "tailwindcss": "4.1.11",
     "typescript": "5.8.3",
     "vite": "7.3.6",
+    "vitest": "^3.2.6",
     "vue-tsc": "2.2.12"
   }
 }

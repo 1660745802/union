@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../../kernel/errors.js';
@@ -8,6 +9,7 @@ import { config } from '../../config.js';
 import { installApp as installAppSvc } from './service.js';
 import * as svc from './service.js';
 import { SDK_JS } from './sdk.js';
+import { bridgeSpecJson } from './bridge.js';
 
 const stateSchema = z.object({
   key: z.string().min(1).max(64),
@@ -54,6 +56,20 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
   // 小应用 SDK（宿主用，注入到 iframe 前由父页面加载；也可被应用直接 import）
   app.get('/sdk/union.js', async (_req, reply) => {
     return reply.type('text/javascript; charset=utf-8').send(SDK_JS);
+  });
+
+  // 桥协议表（方法与能力的唯一事实来源）：宿主按它做授权门控与参数校验
+  const bridgeJson = bridgeSpecJson();
+  const bridgeEtag = `"bridge-${crypto.createHash('sha1').update(bridgeJson).digest('hex').slice(0, 16)}"`;
+  app.get('/sdk/bridge.json', async (req, reply) => {
+    if (req.headers['if-none-match'] === bridgeEtag) {
+      return reply.code(304).header('ETag', bridgeEtag).header('Cache-Control', 'no-cache').send();
+    }
+    return reply
+      .type('application/json; charset=utf-8')
+      .header('ETag', bridgeEtag)
+      .header('Cache-Control', 'no-cache')
+      .send(bridgeJson);
   });
 
   // 静态文件：/miniapps/<slug>/<path>，用于 Web iframe 与 Android WebViewAssetLoader

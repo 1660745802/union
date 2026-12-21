@@ -1,8 +1,9 @@
 import { getDb } from '../../kernel/db/index.js';
 import { AppError } from '../../kernel/errors.js';
 import { activeCoupleOf, type Visibility } from '../../kernel/access/index.js';
-import { getAttachmentRow, attachToEntry } from '../media/service.js';
-import { createEntry, getEntry } from './service.js';
+import { dayKey } from '../../kernel/calendar.js';
+import { getAttachmentRow } from '../media/service.js';
+import { createEntry } from './service.js';
 
 export interface PhotoImportItem {
   attachment_uid: string;
@@ -20,10 +21,7 @@ export interface PhotoImportInput {
 const MAX_ITEMS = 200;
 
 function dayKeyOf(ts: number, tzOffsetMinutes: number | undefined): string {
-  if (tzOffsetMinutes === undefined) {
-    const d = new Date(ts * 1000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
+  if (tzOffsetMinutes === undefined) return dayKey(ts);
   // JS getTimezoneOffset() = UTC - 本地；换成"本地墙上时间"后用 UTC getter 取日期
   const d = new Date((ts - tzOffsetMinutes * 60) * 1000);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -88,8 +86,7 @@ export function importOldPhotos(userId: number, input: PhotoImportInput) {
       source: 'import',
       attachment_uids: uids,
     });
-    attachToEntry(userId, created.uid, uids);
-    entries.push(getEntry(userId, created.uid));
+    entries.push(created);
     imported += uids.length;
   }
   return { entries, imported, days: sortedDays.length };

@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router';
 import { apiDelete, apiGet, apiPost } from '../api/client.js';
 import type { CoupleState, UserBrief } from '../api/types.js';
 import { errorMessage, useToast } from '../composables/toast.js';
-import { useAuthStore } from '../stores/auth.js';
 import { formatDayKeyWd } from '../composables/time.js';
+import { applyCoupleState } from '../composables/couple.js';
+import { useRelationship } from '../composables/relationship.js';
 import Avatar from '../components/Avatar.vue';
 import InlineError from '../components/InlineError.vue';
 import bindStep1 from '../assets/art/bind-step1.webp';
@@ -14,20 +15,16 @@ import bindStep3 from '../assets/art/bind-step3.webp';
 const stepArt = computed(() => (step.value === 1 ? bindStep1 : step.value === 2 ? bindStep2 : bindStep3));
 
 const toast = useToast();
-const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const startDate = ref('');
+// 单人模式只有一份实现（关系模块）；这里只管跳回首页
+const { setSolo, refreshToday } = useRelationship();
 // 三步引导：?guide=1 进入；步骤由真实状态推出，不另存进度。
 const guide = computed(() => route.query.guide === '1');
 const step = computed(() => (couple.value?.status === 'active' ? 3 : couple.value?.status === 'pending' ? 2 : 1));
 function solo(): void {
-  void auth.patchMe({ solo_mode: true }).catch(() => undefined);
-  try {
-    if (auth.user?.uid) localStorage.setItem(`union.solo_mode.${auth.user.uid}`, '1');
-  } catch {
-    /* 隐私模式下写不进去也不影响使用 */
-  }
+  setSolo(true);
   void router.push('/');
 }
 function goHome(): void {
@@ -47,6 +44,9 @@ async function load(): Promise<void> {
   try {
     const [c, b, t] = await Promise.all([apiGet<CoupleState>('/couple'), apiGet<{ user: UserBrief; created_at: number }[]>('/blocks'), apiGet<{ day_number: number }>('/together').catch(() => null)]);
     couple.value = c;
+    // 这一页自己发绑定/解绑请求，把最新结果同步给共享的 couple 状态，
+    // 否则回到首页/仪式页还读到旧值。
+    applyCoupleState(c);
     dayNumber.value = t?.day_number ?? null;
     blocks.value = b;
     loadErr.value = false;
@@ -72,6 +72,8 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
   try {
     await fn();
     await load();
+    // 绑定/解绑后同步共享的 /today，回首页时状态与英雄区数据显示一致
+    void refreshToday();
     toast.success(ok);
   } catch (err) {
     toast.error(errorMessage(err, '没成功，再试一次'));

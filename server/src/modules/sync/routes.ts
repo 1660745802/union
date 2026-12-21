@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { ok, requireUserId } from '../../kernel/http.js';
 import { getDb } from '../../kernel/db/index.js';
 import { currentRev } from '../../kernel/sync.js';
-import { activeCoupleOf } from '../../kernel/access/index.js';
+import { activeCoupleOf, isBlockedEitherWay } from '../../kernel/access/index.js';
 
 interface ChangeRow {
   seq: number;
@@ -42,7 +42,9 @@ export async function syncRoutes(app: FastifyInstance): Promise<void> {
       return ok(reply, { reset: true, rev: serverRev, snapshot_url: '/api/v1/sync/snapshot' });
     }
     const limit = Math.min(Math.max(Number(q.limit ?? 200) || 200, 1), 500);
-    const couple = activeCoupleOf(db, userId);
+    const rawCouple = activeCoupleOf(db, userId);
+    // 被屏蔽的伴侣不再算情侣：否则 rev 对齐后重置的快照仍会继续下发对方的变更
+    const couple = rawCouple && !isBlockedEitherWay(db, userId, rawCouple.partner_id) ? rawCouple : null;
     // 只取 limit 行"原始"变更；游标按扫描到的最后一行推进（否则整页被过滤时会停滞）
     const rows = db
       .prepare(
@@ -81,7 +83,9 @@ export async function syncRoutes(app: FastifyInstance): Promise<void> {
           WHERE author_id = ? AND deleted_at IS NULL ORDER BY occurred_at DESC LIMIT 500`,
       )
       .all(userId);
-    const couple = activeCoupleOf(db, userId);
+    const rawCouple = activeCoupleOf(db, userId);
+    // 与 /sync/changes 一致：被屏蔽的伴侣不算情侣
+    const couple = rawCouple && !isBlockedEitherWay(db, userId, rawCouple.partner_id) ? rawCouple : null;
     return ok(reply, {
       rev: currentRev(db),
       user,

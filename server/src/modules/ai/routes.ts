@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ok, parse, requireAdmin, requireUserId } from '../../kernel/http.js';
 import { getDb } from '../../kernel/db/index.js';
 import { AppError } from '../../kernel/errors.js';
-import { dayKey } from '../rituals/service.js';
+import { dayKey } from '../../kernel/calendar.js';
 import { aiEnabled, usedToday } from './client.js';
 import { adminSettingsView, saveAiSettings, testConnection } from './settings.js';
 import { generateQuestionsNow, listAiQuestions, setQuestionDisabled, unusedQuestionCount } from './questions.js';

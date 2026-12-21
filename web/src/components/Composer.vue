@@ -11,6 +11,7 @@ import { useCouple } from '../composables/couple.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import MediaImg from './MediaImg.vue';
 import VisMenu from './VisMenu.vue';
+import { visibilityPolicy } from '../composables/visibility.js';
 
 const props = withDefaults(defineProps<{ autoFocus?: boolean; knownTags?: string[] }>(), { autoFocus: false, knownTags: () => [] });
 const emit = defineEmits<{ created: [Entry]; close: [] }>();
@@ -179,28 +180,25 @@ function usePrompt(p: string): void {
   });
 }
 
-// 不可选的档位：未绑定隐藏 couple；胶囊只留 couple（已绑定）/ private。
-const hiddenVis = computed<Visibility[]>(() => {
-  if (capsule.value) return bound.value ? ['public'] : ['public', 'couple'];
-  return bound.value ? [] : ['couple'];
-});
-const lockedVis = computed<Partial<Record<Visibility, string>>>(() => {
-  const m: Partial<Record<Visibility, string>> = {};
-  if (capsule.value) m.public = '胶囊只能给 ta 或自己';
-  if (!bound.value) m.couple = '绑定情侣后才能选';
-  return m;
-});
+// 谁能看到的规则统一在 visibilityPolicy（未绑定隐藏 couple；胶囊只能 couple/private）。
+const visPolicy = computed(() =>
+  visibilityPolicy({
+    bound: bound.value,
+    capsule: capsule.value,
+    requested: visibility.value,
+    preference: auth.user?.default_visibility ?? 'couple',
+  }),
+);
+const hiddenVis = computed<Visibility[]>(() => visPolicy.value.hidden);
+const lockedVis = computed<Partial<Record<Visibility, string>>>(() => visPolicy.value.locked);
 function defaultVis(): Visibility {
-  const d = auth.user?.default_visibility ?? 'couple';
-  if (!bound.value && d === 'couple') return 'private';
-  return d;
+  return visibilityPolicy({ bound: bound.value, capsule: capsule.value, preference: auth.user?.default_visibility ?? 'couple' }).effective;
 }
 function clampVisibility(): void {
-  if (hiddenVis.value.includes(visibility.value)) {
-    visibility.value = capsule.value && bound.value ? 'couple' : bound.value ? defaultVis() : 'private';
-  }
+  const eff = visPolicy.value.effective;
+  if (eff !== visibility.value) visibility.value = eff;
 }
-watch([hiddenVis, bound], clampVisibility);
+watch(visPolicy, clampVisibility);
 const unlockError = computed(() => {
   if (!capsule.value || !unlockAt.value) return '';
   const t = new Date(unlockAt.value).getTime();

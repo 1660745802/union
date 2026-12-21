@@ -4,7 +4,6 @@ import { ok, parse, requireUserId, viewerOf } from '../../kernel/http.js';
 import { VISIBILITIES, normalizeVisibility } from '../../kernel/access/index.js';
 import * as svc from './service.js';
 import { importOldPhotos } from './photo-import.js';
-import { onPartnerContent } from '../notify/service.js';
 
 // 旧客户端可能还在发 registered / friends，一律按 public 收下
 const vis = z.preprocess(normalizeVisibility, z.enum(VISIBILITIES));
@@ -134,18 +133,8 @@ export async function entriesRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/v1/entries', async (req, reply) => {
     const userId = requireUserId(req);
     const body = parse(createSchema, req.body);
-    const { attachment_uids: attachmentUids, ...input } = body;
-    const replay = svc.clientIdUsed(userId, (input as svc.CreateInput).client_id);
-    const entry = svc.createEntry(userId, { ...(input as svc.CreateInput), attachment_uids: attachmentUids ?? [] });
-    let result = entry;
-    if (attachmentUids?.length) {
-      const { attachToEntry } = await import('../media/service.js');
-      attachToEntry(userId, entry.uid, attachmentUids);
-      result = svc.getEntry(userId, entry.uid);
-    }
-    // client_id 重放返回的是已有条目，不重复通知
-    if (!replay) onPartnerContent(userId, result, 'created');
-    return ok(reply, result, 201);
+    const entry = svc.createEntry(userId, body as svc.CreateInput);
+    return ok(reply, entry, 201);
   });
 
   // 旧照片批量导入：按拍摄日期归档（A1）
@@ -153,7 +142,6 @@ export async function entriesRoutes(app: FastifyInstance): Promise<void> {
     const userId = requireUserId(req);
     const body = parse(photoImportSchema, req.body);
     const result = importOldPhotos(userId, body);
-    for (const e of result.entries) onPartnerContent(userId, e, 'created');
     return ok(reply, result, 201);
   });
 
@@ -161,7 +149,6 @@ export async function entriesRoutes(app: FastifyInstance): Promise<void> {
     const userId = requireUserId(req);
     const body = parse(patchSchema, req.body);
     const updated = svc.patchEntry(userId, (req.params as { uid: string }).uid, body as svc.PatchInput);
-    onPartnerContent(userId, updated, 'updated');
     return ok(reply, updated);
   });
 

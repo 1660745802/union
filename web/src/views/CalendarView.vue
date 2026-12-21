@@ -7,6 +7,7 @@ import { dayKey, dayKeyOf, formatDateWd, formatDayKeyWd, monthDays, startOfDaySe
 import { useCouple } from '../composables/couple.js';
 import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
+import { visibilityPolicy } from '../composables/visibility.js';
 import EntryCard from '../components/EntryCard.vue';
 
 interface EventView {
@@ -119,10 +120,13 @@ const planText = ref('');
 const planTime = ref('20:00');
 const planVis = ref<'couple' | 'private'>('couple');
 const saving = ref(false);
+// 共享安排只允许「我们俩 / 只有我」；未绑定时只能「只有我」，规则由 visibilityPolicy 决定。
+const planVisPolicy = computed(() => visibilityPolicy({ bound: bound.value, only: ['couple', 'private'], requested: planVis.value }));
+const planVisAllowed = computed(() => planVisPolicy.value.allowed as Array<'couple' | 'private'>);
 function openAdd(): void {
   planText.value = '';
   planTime.value = '20:00';
-  planVis.value = bound.value ? 'couple' : 'private';
+  planVis.value = planVisPolicy.value.effective as 'couple' | 'private';
   adding.value = true;
 }
 async function savePlan(): Promise<void> {
@@ -130,12 +134,14 @@ async function savePlan(): Promise<void> {
   saving.value = true;
   try {
     const at = Math.floor(new Date(`${selected.value}T${planTime.value}:00`).getTime() / 1000);
+    const vis = planVisPolicy.value.effective as 'couple' | 'private';
+    planVis.value = vis;
     await api<Entry>('/entries', {
       method: 'POST',
-      body: { kind: 'plan', is_plan: true, content: planText.value.trim(), visibility: planVis.value, occurred_at: at },
+      body: { kind: 'plan', is_plan: true, content: planText.value.trim(), visibility: vis, occurred_at: at },
     });
     adding.value = false;
-    toast.success(planVis.value === 'couple' ? `已加入，${partnerName.value} 也能看到` : '已加入，只有你能看到');
+    toast.success(vis === 'couple' ? `已加入，${partnerName.value} 也能看到` : '已加入，只有你能看到');
     const [y, m, d] = selected.value.split('-').map(Number);
     await Promise.all([loadMonth(), pick(new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1))]);
   } catch (err) {
@@ -228,7 +234,7 @@ onMounted(async () => {
           <label class="label" for="plan-time" style="margin: 0">时间</label>
           <input id="plan-time" v-model="planTime" class="field time" type="time" />
         </div>
-        <div v-if="bound" class="add-row" role="radiogroup" aria-label="谁能看到">
+        <div v-if="planVisAllowed.includes('couple')" class="add-row" role="radiogroup" aria-label="谁能看到">
           <button class="chip" type="button" role="radio" :aria-checked="planVis === 'couple'" :class="{ on: planVis === 'couple' }" @click="planVis = 'couple'">
             我们俩
           </button>

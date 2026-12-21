@@ -7,10 +7,11 @@ import { nowSec, nowMs } from '../../kernel/clock.js';
 import { newUid } from '../../kernel/ids.js';
 import { config } from '../../config.js';
 import { activeCoupleOf } from '../../kernel/access/index.js';
+import { entryScope } from '../../kernel/access/scope.js';
 import { recordChange } from '../../kernel/sync.js';
 import crypto from 'node:crypto';
 import { createEntry } from '../entries/service.js';
-import { attachToEntry } from '../media/service.js';
+import { CAPABILITIES } from './bridge.js';
 
 export type Mode = 'solo' | 'async' | 'realtime' | 'same-screen';
 
@@ -70,7 +71,6 @@ const REALTIME_WINDOW_MS = 5_000;
 const REALTIME_MAX_IN_WINDOW = 20;
 /** timeline.post：每用户每小应用每天最多条数。 */
 const TIMELINE_DAILY_LIMIT = 5;
-const CAPABILITIES = new Set(['photos', 'timeline', 'notify', 'haptic', 'realtime', 'scores', 'storage']);
 
 function brief(row: MiniappRow): MiniappBrief {
   return {
@@ -639,16 +639,18 @@ export function photosRandom(userId: number, slug: string, count = 1): Array<{ u
   const { coupleId } = scopeOf(userId);
   if (!coupleId) throw new AppError('FORBIDDEN', '未绑定情侣，无法读取共享照片');
   const n = Math.min(Math.max(count, 1), 5);
+  const scope = entryScope(getDb(), userId, nowSec());
+  const full = scope.fullWhere('e');
   const rows = getDb()
     .prepare(
       `SELECT a.uid AS uid, a.width AS width, a.height AS height, a.created_at AS created_at
          FROM attachments a JOIN entries e ON e.uid = a.entry_uid
-        WHERE e.visibility = 'couple' AND e.deleted_at IS NULL AND e.state = 'normal'
-          AND e.kind <> 'capsule' AND e.couple_id = ? AND a.mime_type LIKE 'image/%'
-          AND (e.author_id = ? OR e.author_id = ?)
+        WHERE e.visibility = 'couple' AND e.couple_id = ? AND e.state = 'normal'
+          AND e.kind <> 'capsule' AND e.kind <> 'comment' AND a.mime_type LIKE 'image/%'
+          AND ${full.sql}
         ORDER BY RANDOM() LIMIT ?`,
     )
-    .all(coupleId, userId, scopeOf(userId).partnerId, n) as Array<{ uid: string; width: number | null; height: number | null; created_at: number }>;
+    .all(coupleId, ...full.params, n) as Array<{ uid: string; width: number | null; height: number | null; created_at: number }>;
   return rows.map((r) => ({ ...r, url: `/api/v1/attachments/${r.uid}` }));
 }
 
@@ -678,10 +680,8 @@ export function timelinePost(
     visibility: 'couple',
     source: 'miniapp',
     source_uid: `miniapp:${app.slug}:${newUid(8)}`,
+    attachment_uids: attachmentUids.slice(0, 3),
   });
-  if (attachmentUids.length) {
-    attachToEntry(userId, entry.uid, attachmentUids.slice(0, 3));
-  }
   return { uid: entry.uid };
 }
 

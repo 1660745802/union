@@ -4,7 +4,7 @@ import { aiRoutes } from '../src/modules/ai/routes.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/kernel/db/index.js';
 import { resetClock, setClock } from '../src/kernel/clock.js';
-import { dayKey } from '../src/modules/rituals/service.js';
+import { dayKey } from '../src/kernel/calendar.js';
 import { aiEnabled, chat, envConfig, extractJson, resolveSettings, setAiConfig, usedToday } from '../src/modules/ai/client.js';
 import { filterNewQuestions, generateQuestionsIfNeeded, similarity, unusedQuestionCount } from '../src/modules/ai/questions.js';
 import { cleanPost, occasionOn, runHelperPost, ensureHelperUser } from '../src/modules/ai/helper.js';
@@ -12,7 +12,7 @@ import { cleanComment, pickCommentCandidate, runHelperComment, DAILY_CAP } from 
 import { runWeeklyReport, weekStats } from '../src/modules/ai/report.js';
 import { runModeration } from '../src/modules/ai/moderation.js';
 import { runAiTick } from '../src/modules/ai/index.js';
-import { weekStartOf, dayStartSec } from '../src/modules/ai/util.js';
+import { weekStartOf, dayStartSec } from '../src/kernel/calendar.js';
 import { inviteAndRegister, makeApp, makeCouple, req, setupAdmin, type TestCtx, type TestUser } from './helpers.js';
 
 // ── 假模型：打桩全局 fetch，不连真网关 ──

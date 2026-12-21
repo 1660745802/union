@@ -3,11 +3,11 @@
  * 只汇总请求者能看到的条目（couple 可见 + 自己写的），绝不泄漏 private 内容。
  */
 import { getDb } from '../../kernel/db/index.js';
-import { nowSec } from '../../kernel/clock.js';
 import { AppError } from '../../kernel/errors.js';
-import { activeCoupleOf, type Visibility } from '../../kernel/access/index.js';
-import { getUserBriefMap } from '../../kernel/users.js';
-import { dayKey, requireCouple, togetherDays, occurrenceInYear, type EventRow } from './service.js';
+import { activeCoupleOf } from '../../kernel/access/index.js';
+import { addDays, dayKey, dayNumber, dayStartSec } from '../../kernel/calendar.js';
+import { requireCouple, togetherDays, occurrenceInYear, type EventRow } from './service.js';
+import { clipSimpleQuote, periodDigest } from './digest.js';
 
 export const MILESTONE_DAYS = [100, 365, 520, 1000] as const;
 
@@ -21,22 +21,6 @@ export interface MilestoneItem {
   is_today: boolean;
   day?: number;
   years?: number;
-}
-
-function dayNumber(day: string): number {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-}
-
-function addDays(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const dt = new Date(Date.UTC(y, m - 1, d) + n * 86400000);
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
-}
-
-/** 与 monthlyRecap 相同的站点时区口径（Asia/Shanghai，固定 -8h） */
-function dayStartTs(day: string): number {
-  return Math.floor(new Date(`${day}T00:00:00Z`).getTime() / 1000) - 8 * 3600;
 }
 
 /** start_date 的月日在公历年 year 的发生日期；2 月 29 日在平年落到 2 月 28 日 */
@@ -144,35 +128,6 @@ export interface MilestoneRecap {
   quote_b: { uid: string; name: string; text: string } | null;
 }
 
-function clipQuote(raw: string, max = 30): string {
-  const t = raw.trim().replace(/\s+/g, ' ');
-  return t.length > max ? `${t.slice(0, max)}…` : t;
-}
-
-function pickRecapPhotos(conn: ReturnType<typeof getDb>, ids: number[]): string[] {
-  if (!ids.length) return [];
-  const ph = ids.map(() => '?').join(',');
-  const rows = conn
-    .prepare(
-      `SELECT a.uid AS photo_uid, e.visibility, e.occurred_at
-         FROM attachments a JOIN entries e ON e.uid = a.entry_uid
-        WHERE e.id IN (${ph}) AND e.deleted_at IS NULL
-        ORDER BY e.occurred_at ASC, a.id ASC`,
-    )
-    .all(...ids) as Array<{ photo_uid: string; visibility: Visibility; occurred_at: number }>;
-  const rank = (v: Visibility) => (v === 'couple' ? 0 : 1);
-  const sorted = [...rows].sort((a, b) => rank(a.visibility) - rank(b.visibility) || a.occurred_at - b.occurred_at);
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const r of sorted) {
-    if (seen.has(r.photo_uid)) continue;
-    seen.add(r.photo_uid);
-    out.push(r.photo_uid);
-    if (out.length >= 9) break;
-  }
-  return out;
-}
-
 export function milestoneRecap(userId: number, key: string): MilestoneRecap {
   const conn = getDb();
   const c = requireCouple(conn, userId);
@@ -232,61 +187,10 @@ export function milestoneRecap(userId: number, key: string): MilestoneRecap {
   if (to > today) throw new AppError('CONFLICT', '还没到这一天，到了再来看回顾');
   if (from > to) from = to;
 
-  const fromTs = dayStartTs(from);
-  const toTs = dayStartTs(addDays(to, 1));
-  const rows = conn
-    .prepare(
-      `SELECT id, content, author_id, kind, occurred_at, pinned FROM entries
-        WHERE deleted_at IS NULL AND state = 'normal' AND kind <> 'comment'
-          AND author_id IN (?, ?) AND occurred_at >= ? AND occurred_at < ?
-          AND ((visibility = 'couple' AND couple_id = ?) OR author_id = ?)
-          AND NOT (kind = 'capsule' AND locked_until IS NOT NULL AND locked_until > ?)`,
-    )
-    .all(c.user_a_id, c.user_b_id, fromTs, toTs, c.id, userId, nowSec()) as Array<{
-    id: number;
-    content: string;
-    author_id: number;
-    kind: string;
-    occurred_at: number;
-    pinned: number;
-  }>;
-
-  const names = getUserBriefMap(conn, [c.user_a_id, c.user_b_id]);
-  const ids = rows.map((r) => r.id);
-  let photoCount = 0;
-  let tags: Array<{ tag: string; count: number }> = [];
-  if (ids.length) {
-    const ph = ids.map(() => '?').join(',');
-    photoCount = (conn.prepare(`SELECT COUNT(*) AS n FROM attachments WHERE entry_uid IN (SELECT uid FROM entries WHERE id IN (${ph}))`).get(...ids) as { n: number }).n;
-    tags = (
-      conn
-        .prepare(`SELECT t.name AS tag, COUNT(*) AS n FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id IN (${ph}) GROUP BY t.name ORDER BY n DESC LIMIT 6`)
-        .all(...ids) as Array<{ tag: string; n: number }>
-    ).map((t) => ({ tag: t.tag, count: t.n }));
-  }
-  const wishesDone = (
-    conn.prepare('SELECT COUNT(*) AS n FROM wishes WHERE couple_id = ? AND done = 1 AND done_at >= ? AND done_at < ?').get(c.id, fromTs, toTs) as { n: number }
-  ).n;
-  const questionDays = (
-    conn
-      .prepare(
-        `SELECT COUNT(*) AS n FROM (
-           SELECT cq.day FROM couple_questions cq
-             JOIN question_answers qa ON qa.couple_id = cq.couple_id AND qa.question_id = cq.question_id
-            WHERE cq.couple_id = ? AND cq.day >= ? AND cq.day <= ? AND qa.user_id IN (?, ?)
-            GROUP BY cq.day HAVING COUNT(DISTINCT qa.user_id) = 2)`,
-      )
-      .get(c.id, from, to, c.user_a_id, c.user_b_id) as { n: number }
-  ).n;
-
-  const pickQuote = (uid: number) => {
-    const memos = rows.filter((r) => r.author_id === uid && r.kind === 'memo' && r.content.trim().length > 0);
-    if (!memos.length) return null;
-    const pinned = memos.filter((r) => r.pinned === 1).sort((a, b) => b.occurred_at - a.occurred_at)[0];
-    const best = pinned ?? memos.reduce((a, b) => (b.content.length > a.content.length ? b : a));
-    const brief = names.get(uid);
-    return brief ? { uid: brief.uid, name: brief.nickname, text: clipQuote(best.content) } : null;
-  };
+  const fromTs = dayStartSec(from);
+  const toTs = dayStartSec(addDays(to, 1));
+  // 里程碑回顾历来用简单截断（30 字）的引语，保持接口输出不变
+  const d = periodDigest(userId, { from: fromTs, to: toTs }, { clip: (raw) => clipSimpleQuote(raw, 30) });
 
   return {
     key,
@@ -296,14 +200,14 @@ export function milestoneRecap(userId: number, key: string): MilestoneRecap {
     from,
     to,
     days_together: daysTogether,
-    entry_count: rows.length,
-    photo_count: photoCount,
-    days_written: new Set(rows.map((r) => dayKey(r.occurred_at))).size,
-    tags,
-    photos: pickRecapPhotos(conn, ids),
-    wishes_done: wishesDone,
-    question_days: questionDays,
-    quote_a: pickQuote(c.user_a_id),
-    quote_b: pickQuote(c.user_b_id),
+    entry_count: d.entryCount,
+    photo_count: d.photoCount,
+    days_written: d.daysWritten,
+    tags: d.tags.slice(0, 6),
+    photos: d.photos,
+    wishes_done: d.wishesDone,
+    question_days: d.questionDays,
+    quote_a: d.quoteA,
+    quote_b: d.quoteB,
   };
 }

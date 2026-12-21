@@ -5,7 +5,7 @@
  */
 import { getDb } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
-import { dayKey } from '../rituals/service.js';
+import { dayKey } from '../../kernel/calendar.js';
 import { aiEnabled, chat, extractJson, markJob, triedToday } from './client.js';
 
 export const COPY_KINDS = ['notify_page', 'notify_plan', 'notify_remind', 'prompt', 'helper_post'] as const;

@@ -4,7 +4,7 @@ import { aiRoutes } from '../src/modules/ai/routes.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/kernel/db/index.js';
 import { resetClock, setClock } from '../src/kernel/clock.js';
-import { dayKey } from '../src/modules/rituals/service.js';
+import { dayKey } from '../src/kernel/calendar.js';
 import { aiEnabled, decryptSecret, encryptSecret, resolveSettings, setAiConfig, usedToday } from '../src/modules/ai/client.js';
 import { adminSettingsView } from '../src/modules/ai/settings.js';
 import { inviteAndRegister, makeApp, makeCouple, req, setupAdmin, userIdByUsername, type TestCtx, type TestUser } from './helpers.js';

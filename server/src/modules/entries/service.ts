@@ -1,4 +1,5 @@
-import { getDb, tx, type Db } from '../../kernel/db/index.js';
+import { afterCommit, getDb, tx, type Db } from '../../kernel/db/index.js';
+import { emit } from '../../kernel/events.js';
 import { nowMs, nowSec } from '../../kernel/clock.js';
 import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
@@ -17,6 +18,7 @@ import {
   type AccessEntry,
   type Visibility,
 } from '../../kernel/access/index.js';
+import { entryScope } from '../../kernel/access/scope.js';
 
 export type Kind = 'memo' | 'capsule' | 'question' | 'wish_done' | 'milestone' | 'plan' | 'comment';
 export const CREATABLE_KINDS: Kind[] = ['memo', 'capsule', 'question', 'wish_done', 'milestone', 'plan'];
@@ -400,13 +402,15 @@ export function listTimeline(viewerId: number, params: ListParams) {
   const authorIds = [viewerId];
   if (couple) authorIds.push(couple.user_a_id === viewerId ? couple.user_b_id : couple.user_a_id);
   const placeholders = authorIds.map(() => '?').join(',');
+  const scope = entryScope(conn, viewerId, nowSec());
+  const vis = scope.visibleWhere('e');
   return pageEntries(
     conn,
     viewerId,
     params,
-    `e.author_id IN (${placeholders}) AND e.kind != 'comment' AND e.deleted_at IS NULL AND e.state = 'normal'`,
-    authorIds,
-    (r) => entryViewMode(conn, viewerId, r, nowSec()) !== 'none',
+    `e.author_id IN (${placeholders}) AND e.kind != 'comment' AND e.state = 'normal' AND ${vis.sql}`,
+    [...authorIds, ...vis.params],
+    (r) => scope.mode(r) !== 'none',
   );
 }
 
@@ -421,26 +425,30 @@ export function listEntries(viewerId: number, scope: 'me' | 'couple', params: Li
     if (c) authorIds = [viewerId, c.user_a_id === viewerId ? c.user_b_id : c.user_a_id];
   }
   const placeholders = authorIds.map(() => '?').join(',');
+  const es = entryScope(conn, viewerId, nowSec());
+  const vis = es.visibleWhere('e');
   return pageEntries(
     conn,
     viewerId,
     params,
-    `e.author_id IN (${placeholders}) AND e.kind != 'comment' AND e.deleted_at IS NULL`,
-    authorIds,
-    (r) => entryViewMode(conn, viewerId, r, nowSec()) !== 'none',
+    `e.author_id IN (${placeholders}) AND e.kind != 'comment' AND ${vis.sql}`,
+    [...authorIds, ...vis.params],
+    (r) => es.mode(r) !== 'none',
   );
 }
 
 /** 广场：本站已登录用户可见的公开条目。 */
 export function listSquare(viewerId: number, params: ListParams) {
   const conn = getDb();
+  const scope = entryScope(conn, viewerId, nowSec());
+  const full = scope.fullWhere('e');
   return pageEntries(
     conn,
     viewerId,
     params,
-    `e.visibility = 'public' AND e.kind != 'comment' AND e.deleted_at IS NULL AND e.state = 'normal' AND e.locked_until IS NULL`,
-    [],
-    (r) => entryViewMode(conn, viewerId, r, nowSec()) === 'full',
+    `e.visibility = 'public' AND e.kind != 'comment' AND e.state = 'normal' AND e.locked_until IS NULL AND ${full.sql}`,
+    full.params,
+    (r) => scope.mode(r) === 'full',
   );
 }
 
@@ -450,13 +458,15 @@ export function listUserEntries(viewerId: number | null, authorId: number, param
   if (viewerId !== null && viewerId !== authorId && isBlockedEitherWay(conn, viewerId, authorId)) {
     return { items: [], next_cursor: null, hidden: true };
   }
+  const scope = entryScope(conn, viewerId, nowSec());
+  const full = scope.fullWhere('e');
   const res = pageEntries(
     conn,
     viewerId,
     params,
-    `e.author_id = ? AND e.kind != 'comment' AND e.deleted_at IS NULL AND e.state = 'normal'`,
-    [authorId],
-    (r) => entryViewMode(conn, viewerId, r, nowSec()) === 'full',
+    `e.author_id = ? AND e.kind != 'comment' AND e.state = 'normal' AND ${full.sql}`,
+    [authorId, ...full.params],
+    (r) => scope.mode(r) === 'full',
   );
   return { ...res, hidden: false };
 }
@@ -509,6 +519,22 @@ function assertCoupleForVisibility(conn: Db, authorId: number, visibility: Visib
     throw new AppError('COUPLE_NOT_ACTIVE', '还没有绑定情侣：绑定后才能发布「情侣可见」的内容');
   }
   return coupleId;
+}
+
+/** 把已上传（未挂载）的附件挂到条目上（事务内；条目的归属由调用方保证）。 */
+export function attachAttachmentsTx(conn: Db, userId: number, entryUid: string, attachmentUids: string[]): void {
+  for (const auid of attachmentUids) {
+    const att = conn.prepare('SELECT id, uploader_id, entry_uid FROM attachments WHERE uid = ?').get(auid) as
+      | { id: number; uploader_id: number; entry_uid: string | null }
+      | undefined;
+    if (!att || att.uploader_id !== userId) throw new AppError('NOT_FOUND', '附件不存在');
+    if (att.entry_uid !== null && att.entry_uid !== entryUid) throw new AppError('CONFLICT', '附件已属于其他条目');
+    conn.prepare('UPDATE attachments SET entry_uid = ? WHERE id = ?').run(entryUid, att.id);
+  }
+}
+
+function entryEventView(row: EntryRow) {
+  return { uid: row.uid, visibility: row.visibility, kind: row.kind, is_plan: !!row.is_plan, source: row.source };
 }
 
 export function createEntry(authorId: number, rawInput: CreateInput) {
@@ -614,8 +640,13 @@ export function createEntry(authorId: number, rawInput: CreateInput) {
     const entryId = Number(res.lastInsertRowid);
     setTagsTx(conn, entryId, input.content);
     const row = conn.prepare(`SELECT ${ENTRY_COLS} FROM entries WHERE id = ?`).get(entryId) as EntryRow;
+    // 附件与条目同一个事务：要么都成功，要么一起回滚
+    if (input.attachment_uids?.length) attachAttachmentsTx(conn, authorId, row.uid, input.attachment_uids);
     recordChange({ entity: 'entry', entityUid: row.uid, op: 'upsert', authorId, coupleId: visibility === 'couple' ? coupleId : null, visibility, actorId: authorId });
-    return serializeEntry(conn, authorId, row);
+    const serialized = serializeEntry(conn, authorId, row);
+    // 提交后才广播（通知等副作用不在事务里做）
+    afterCommit(() => emit('entry:created', { authorId, entry: entryEventView(row) }));
+    return serialized;
   });
 }
 
@@ -684,7 +715,9 @@ export function patchEntry(authorId: number, uid: string, input: PatchInput) {
     recordChange({ entity: 'entry', entityUid: row.uid, op: 'upsert', authorId, coupleId: updated.couple_id ?? null, visibility: updated.visibility, actorId: authorId });
     // 可见范围收窄 = 可见性图变化：原本能看到的人收不到新记录（被同步过滤），只能靠 rev 让他们重建快照
     if (VIS_THRESHOLD[updated.visibility as Visibility] > VIS_THRESHOLD[row.visibility as Visibility]) bumpRev(conn);
-    return serializeEntry(conn, authorId, updated);
+    const serialized = serializeEntry(conn, authorId, updated);
+    afterCommit(() => emit('entry:updated', { authorId, entry: entryEventView(updated) }));
+    return serialized;
   });
 }
 
@@ -786,15 +819,17 @@ export function searchEntries(viewerId: number | null, q: string, params: ListPa
   const conn = getDb();
   if (!q.trim()) return { items: [], next_cursor: null };
   const like = `%${q.trim().replace(/[%_]/g, (m) => '\\' + m)}%`;
+  const scope = entryScope(conn, viewerId, nowSec());
+  const full = scope.fullWhere('e');
   return pageEntries(
     conn,
     viewerId,
     params,
-    `e.deleted_at IS NULL AND e.state = 'normal'
+    `e.kind != 'comment' AND e.state = 'normal' AND ${full.sql}
       AND (e.title LIKE ? ESCAPE '\\' OR e.content LIKE ? ESCAPE '\\'
            OR EXISTS (SELECT 1 FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id = e.id AND t.name LIKE ? ESCAPE '\\'))`,
-    [like, like, like],
-    (r) => entryViewMode(conn, viewerId, r, nowSec()) === 'full',
+    [...full.params, like, like, like],
+    (r) => scope.mode(r) === 'full',
   );
 }
 
@@ -891,22 +926,20 @@ export function purgeEntry(authorId: number, uid: string) {
 export function listCalendarRows(viewerId: number, authorIds: number[], from: number, to: number) {
   const conn = getDb();
   const ph = authorIds.map(() => '?').join(',');
+  const now = nowSec();
+  const scope = entryScope(conn, viewerId, now);
+  const vis = scope.visibleWhere('e');
   const rows = conn
     .prepare(
       `SELECT ${ENTRY_COLS} FROM entries e
-        WHERE e.author_id IN (${ph}) AND e.kind != 'comment' AND e.deleted_at IS NULL AND e.state = 'normal'
-          AND e.occurred_at >= ? AND e.occurred_at < ?
+        WHERE e.author_id IN (${ph}) AND e.kind != 'comment' AND e.state = 'normal'
+          AND e.occurred_at >= ? AND e.occurred_at < ? AND ${vis.sql}
         ORDER BY e.occurred_at ASC, e.id ASC LIMIT 3000`,
     )
-    .all(...authorIds, from, to) as EntryRow[];
-  const now = nowSec();
+    .all(...authorIds, from, to, ...vis.params) as EntryRow[];
   return rows
-    .filter((r) => entryViewMode(conn, viewerId, r, now) !== 'none')
+    .filter((r) => scope.mode(r) !== 'none')
     .map((r) => ({ row: r, entry: serializeEntry(conn, viewerId, r) }));
 }
 
 /** 该作者是否已用过这个 client_id（离线重放时为 true，用于跳过重复通知）。 */
-export function clientIdUsed(authorId: number, clientId: string | null | undefined): boolean {
-  if (!clientId) return false;
-  return !!getDb().prepare('SELECT 1 FROM entries WHERE author_id = ? AND client_id = ?').get(authorId, clientId);
-}

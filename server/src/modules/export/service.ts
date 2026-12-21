@@ -880,7 +880,7 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
             createdAt * 1000,
             c.uid,
           );
-        recordChange({ entity: 'entry', entityUid: finalCommentUid, op: 'upsert', actorId: userId }, conn);
+        recordChange({ entity: 'entry', entityUid: finalCommentUid, op: 'upsert', authorId: userId, visibility: 'private', actorId: userId }, conn);
         result.comment_count += 1;
       }
     });

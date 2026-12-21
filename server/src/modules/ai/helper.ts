@@ -8,12 +8,10 @@ import { getDb } from '../../kernel/db/index.js';
 import { helperAccountId } from '../../kernel/users.js';
 import { nowSec } from '../../kernel/clock.js';
 import { newUid } from '../../kernel/ids.js';
-import { config } from '../../config.js';
-import { dayKey } from '../rituals/service.js';
+import { addDays, dayKey, daysBetween, hourIn, siteTz } from '../../kernel/calendar.js';
 import { createEntry } from '../entries/service.js';
 import { aiEnabled, chat, getSetting, jobDone, markJob, setSetting, triedToday } from './client.js';
 import { pickStoredByTag, storeCopy } from './copy.js';
-import { addDays, daysBetween, hourIn } from './util.js';
 
 export const HELPER_NICKNAME = '站里的小助手';
 /** 站点时区几点之后才发（避免半夜推送） */
@@ -139,7 +137,7 @@ export interface HelperOutcome {
 export async function runHelperPost(): Promise<HelperOutcome> {
   if (!aiEnabled() || !helperPostsEnabled()) return { status: 'skipped' };
   const now = nowSec();
-  if (hourIn(config().tz || 'Asia/Shanghai', now) < POST_FROM_HOUR) return { status: 'skipped' };
+  if (hourIn(siteTz(), now) < POST_FROM_HOUR) return { status: 'skipped' };
   const today = dayKey(now);
   if (jobDone('helper_post', today) || triedToday('helper_post', today)) return { status: 'skipped' };
 

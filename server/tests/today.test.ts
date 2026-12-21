@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { makeApp, req, setupAdmin, registerDirect, makeCouple, type TestCtx } from './helpers.js';
 import { getDb } from '../src/kernel/db/index.js';
-import { dayKey } from '../src/modules/rituals/service.js';
+import { dayKey } from '../src/kernel/calendar.js';
 import { nowSec } from '../src/kernel/clock.js';
 
 // P-C1 首页「今天」聚合卡：GET /api/v1/today

@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { makeApp, req, setupAdmin, registerDirect, makeCouple, type TestCtx, type TestUser } from './helpers.js';
-import { dayKey } from '../src/modules/rituals/service.js';
+import { dayKey } from '../src/kernel/calendar.js';
 import { nowSec } from '../src/kernel/clock.js';
 
 let ctx: TestCtx;

@@ -1,6 +1,6 @@
 // 早晚安打卡（P-C15）：幂等 —— 同一用户同一天同一时段重复提交返回已有记录，不新增。
 import { getDb } from '../../kernel/db/index.js';
-import { dayKey } from '../rituals/service.js';
+import { dayKey } from '../../kernel/calendar.js';
 
 export type GreetingKind = 'morning' | 'night';
 

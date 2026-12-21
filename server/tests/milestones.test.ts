@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeApp, req, setupAdmin, inviteAndRegister, makeCouple, type TestCtx } from './helpers.js';
-import { dayKey } from '../src/modules/rituals/service.js';
+import { dayKey } from '../src/kernel/calendar.js';
 
 let ctx: TestCtx | null = null;
 afterEach(async () => {

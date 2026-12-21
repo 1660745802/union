@@ -6,11 +6,15 @@ import { errorMessage, useToast } from '../composables/toast.js';
 import { useCouple } from '../composables/couple.js';
 import MediaImg from '../components/MediaImg.vue';
 import VisibilityPicker from '../components/VisibilityPicker.vue';
+import { visibilityPolicy } from '../composables/visibility.js';
 
 const MAX_FILES = 200;
 const toast = useToast();
 const couple = useCouple();
 const visibility = ref<Visibility>('couple');
+// 旧照片导入只允许「情侣 / 私密」（没有公开）；未绑定时只剩「私密」。
+const visPolicy = computed(() => visibilityPolicy({ bound: couple.bound.value, only: ['couple', 'private'], requested: visibility.value, preference: 'couple' }));
+const visHidden = computed(() => visPolicy.value.hidden);
 
 type UploadedPhoto = { uid: string; name: string; capturedAt: number; dayKey: string };
 
@@ -103,7 +107,7 @@ async function confirmImport(): Promise<void> {
   try {
     const res = await apiPost<{ entries: Entry[]; imported: number; days: number }>('/photos/import', {
       items: uploaded.value.map((p) => ({ attachment_uid: p.uid, captured_at: p.capturedAt })),
-      visibility: visibility.value,
+      visibility: visPolicy.value.effective,
       tz_offset_minutes: new Date().getTimezoneOffset(),
     });
     done.value = { imported: res.imported, days: res.days };
@@ -128,7 +132,7 @@ function reset(): void {
 
 onMounted(async () => {
   await couple.refresh();
-  if (!couple.bound.value) visibility.value = 'private';
+  visibility.value = visPolicy.value.effective;
 });
 </script>
 
@@ -173,7 +177,7 @@ onMounted(async () => {
       </div>
 
       <span class="label">谁能看到</span>
-      <VisibilityPicker v-model="visibility" compact :hidden="['public']" />
+      <VisibilityPicker v-model="visibility" compact :hidden="visHidden" />
       <div class="row">
         <button class="btn btn-primary" type="button" :disabled="importing" @click="confirmImport">
           {{ importing ? '正在归档…' : `归档 ${uploaded.length} 张到时间线` }}

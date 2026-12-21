@@ -3,29 +3,18 @@
 // 移动端放在英雄区下方的横向滚动组；桌面端放在右侧 320 侧栏。
 import { computed, onMounted, ref } from 'vue';
 import { apiGet } from '../api/client.js';
-import type { Entry } from '../api/types.js';
+import { useRelationship } from '../composables/relationship.js';
 
 /** rail：桌面右栏只放「今日一问」「下个纪念日」两张（UI-REVIEW #15） */
 const props = withDefaults(defineProps<{ rail?: boolean }>(), { rail: false });
 
-interface MiniEvent {
-  uid: string;
-  title: string;
-  date: string;
-  days_left: number | null;
-}
-interface TodayMini {
-  bound: boolean;
-  partner: { nickname: string } | null;
-  next_event: MiniEvent | null;
-  question: { text: string; answered: boolean; partner_answered: boolean; revealed: boolean } | null;
-  on_this_day: number;
-  partner_latest: Entry | null;
-}
 interface OnThisDay {
   years: { year: number; items: { uid: string; title: string | null; content: string | null }[] }[];
 }
 
+// /today 由关系模块共享（首页英雄区已取过就不再发一次），这里只额外取 wish 进度和回忆。
+const { today, refreshToday } = useRelationship();
+const failed = ref(false);
 const partnerNick = computed(() => today.value?.partner?.nickname ?? 'ta');
 const latestText = computed(() => {
   const e = today.value?.partner_latest;
@@ -33,28 +22,24 @@ const latestText = computed(() => {
   return (e.title || e.content || '').trim();
 });
 const loading = ref(true);
-const failed = ref(false);
-const today = ref<TodayMini | null>(null);
 const wishes = ref<{ total: number; done: number } | null>(null);
 const otd = ref<OnThisDay | null>(null);
 
 async function load(): Promise<void> {
   loading.value = true;
-  failed.value = false;
   try {
-    const t = await apiGet<TodayMini>('/today');
-    today.value = t;
-    if (t.bound) {
+    failed.value = !(await refreshToday());
+    if (today.value?.bound) {
       const [w, o] = await Promise.all([
         apiGet<{ total: number; done: number }>('/wishes').catch(() => null),
         apiGet<OnThisDay>('/on-this-day').catch(() => null),
       ]);
       wishes.value = w;
       otd.value = o;
+    } else {
+      wishes.value = null;
+      otd.value = null;
     }
-    failed.value = false;
-  } catch {
-    failed.value = true;
   } finally {
     loading.value = false;
   }

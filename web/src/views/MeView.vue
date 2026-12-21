@@ -7,6 +7,8 @@ import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatWhen } from '../composables/time.js';
 import VisibilityPicker from '../components/VisibilityPicker.vue';
+import { useCouple } from '../composables/couple.js';
+import { visibilityPolicy } from '../composables/visibility.js';
 import Avatar from '../components/Avatar.vue';
 import NotificationSettings from '../components/NotificationSettings.vue';
 import InviteCard from '../components/InviteCard.vue';
@@ -18,6 +20,10 @@ const toast = useToast();
 const nickname = ref('');
 const bio = ref('');
 const defaultVisibility = ref<Visibility>('couple');
+const { bound, loaded: coupleLoaded, refresh: refreshCouple } = useCouple();
+// 默认可见性沿用同一套规则：未绑定时不能选「情侣」（与发布器/Android 一致）。
+const defaultVisPolicy = computed(() => visibilityPolicy({ bound: !coupleLoaded.value || bound.value, requested: defaultVisibility.value, preference: defaultVisibility.value }));
+const defaultVisHidden = computed(() => defaultVisPolicy.value.hidden);
 const theme = ref<'light' | 'dark'>(
   (document.documentElement.dataset.theme as 'light' | 'dark' | undefined) ?? 'light',
 );
@@ -78,7 +84,7 @@ async function saveProfile(): Promise<void> {
     await auth.patchMe({
       nickname: nickname.value.trim(),
       bio: bio.value,
-      default_visibility: defaultVisibility.value,
+      default_visibility: defaultVisPolicy.value.effective,
     });
     toast.success('已保存');
   } catch (err) {
@@ -220,6 +226,8 @@ onMounted(async () => {
   fill(auth.user);
   if (!auth.user) await auth.refreshMe().catch(() => undefined);
   fill(auth.user);
+  await refreshCouple();
+  defaultVisibility.value = defaultVisPolicy.value.effective;
   await loadTrash();
 });
 
@@ -254,7 +262,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
       <label class="label" for="me-bio">简介</label>
       <textarea id="me-bio" v-model="bio" class="field area" rows="2" maxlength="200" />
       <span class="label">默认谁能看到</span>
-      <VisibilityPicker v-model="defaultVisibility" compact />
+      <VisibilityPicker v-model="defaultVisibility" compact :hidden="defaultVisHidden" />
       <div class="row">
         <button class="btn btn-primary" type="button" :disabled="savingProfile" @click="saveProfile">保存资料</button>
         <router-link v-if="auth.user?.role === 'admin'" class="btn" to="/admin">管理</router-link>

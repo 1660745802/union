@@ -5,7 +5,9 @@ import { AppError } from '../../kernel/errors.js';
 import { toPublicUser } from '../../kernel/users.js';
 import * as svc from './service.js';
 import { listUserEntries } from '../entries/service.js';
-import { entryViewMode, viewerRank } from '../../kernel/access/index.js';
+import { viewerRank } from '../../kernel/access/index.js';
+import { entryScope } from '../../kernel/access/scope.js';
+import { nowSec } from '../../kernel/clock.js';
 import { getDb } from '../../kernel/db/index.js';
 
 const targetSchema = z.object({ username: z.string().min(1).max(64) });
@@ -108,14 +110,15 @@ export async function socialRoutes(app: FastifyInstance): Promise<void> {
     const couple = db
       .prepare(`SELECT start_date FROM couples WHERE status='active' AND ((user_a_id = ? AND user_b_id = ?) OR (user_a_id = ? AND user_b_id = ?))`)
       .get(ctx.target.id, viewerId ?? -1, viewerId ?? -1, ctx.target.id) as { start_date: string | null } | undefined;
-    // 对外只计 viewer 能看到的（非本人/非情侣只计公开）
+    // 对外只计 viewer 可全文读的（经 kernel/access 的 entryScope）
+    const scope = entryScope(db, viewerId, nowSec());
+    const full = scope.fullWhere('e');
     const count = db
       .prepare(
-        ctx.isSelf || ctx.relation === 'couple'
-          ? `SELECT COUNT(*) AS n FROM entries WHERE author_id = ? AND kind != 'comment' AND deleted_at IS NULL AND state = 'normal'`
-          : `SELECT COUNT(*) AS n FROM entries WHERE author_id = ? AND kind != 'comment' AND deleted_at IS NULL AND state = 'normal' AND visibility = 'public'`,
+        `SELECT COUNT(*) AS n FROM entries e
+          WHERE e.author_id = ? AND e.kind != 'comment' AND e.state = 'normal' AND ${full.sql}`,
       )
-      .get(ctx.target.id) as { n: number };
+      .get(ctx.target.id, ...full.params) as { n: number };
     return ok(reply, {
       user: toPublicUser(ctx.target, ctx.isSelf),
       relation: ctx.relation,
@@ -126,6 +129,4 @@ export async function socialRoutes(app: FastifyInstance): Promise<void> {
       next_cursor: list.next_cursor,
     });
   });
-
-  void entryViewMode;
 }

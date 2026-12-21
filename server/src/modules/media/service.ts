@@ -5,7 +5,7 @@ import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
 import { localDisk } from '../../kernel/storage.js';
 import { canServeAttachment, entryViewMode } from '../../kernel/access/index.js';
-import { getEntryByUid } from '../entries/service.js';
+import { attachAttachmentsTx, getEntryByUid } from '../entries/service.js';
 import { readExifCapturedAt } from './exif.js';
 
 export interface AttachmentRow {
@@ -134,12 +134,7 @@ export function attachToEntry(userId: number, entryUid: string, attachmentUids: 
     const entry = getEntryByUid(db, entryUid);
     if (!entry || entry.deleted_at !== null) throw new AppError('NOT_FOUND', '条目不存在');
     if (entry.author_id !== userId) throw new AppError('FORBIDDEN', '只有作者可以添加附件');
-    for (const auid of attachmentUids) {
-      const att = getAttachmentRow(auid);
-      if (!att || att.uploader_id !== userId) throw new AppError('NOT_FOUND', '附件不存在');
-      if (att.entry_uid !== null && att.entry_uid !== entryUid) throw new AppError('CONFLICT', '附件已属于其他条目');
-      db.prepare('UPDATE attachments SET entry_uid = ? WHERE id = ?').run(entryUid, att.id);
-    }
+    attachAttachmentsTx(db, userId, entryUid, attachmentUids);
     const rows = db.prepare('SELECT uid FROM attachments WHERE entry_uid = ?').all(entryUid) as { uid: string }[];
     return { attachment_uids: rows.map((r) => r.uid) };
   });

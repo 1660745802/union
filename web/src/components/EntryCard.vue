@@ -6,7 +6,8 @@ import { useRouter } from 'vue-router';
 import { apiBlob, apiDelete, apiPatch, apiPost } from '../api/client.js';
 import type { Entry, Reaction, Visibility } from '../api/types.js';
 import { formatWhen, toDate } from '../composables/time.js';
-import { VIS_ICON, VIS_META } from '../composables/visibility.js';
+import { VIS_ICON, VIS_META, visibilityBadgeVisible, visibilityPolicy } from '../composables/visibility.js';
+import { useCouple } from '../composables/couple.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import Avatar from './Avatar.vue';
 import MediaImg from './MediaImg.vue';
@@ -18,6 +19,7 @@ const emit = defineEmits<{ changed: [Entry]; deleted: [string]; tag: [string] }>
 
 const router = useRouter();
 const toast = useToast();
+const { bound } = useCouple();
 const editing = ref(false);
 const draft = ref(props.entry.content ?? '');
 const busy = ref(false);
@@ -64,8 +66,14 @@ const LIKE = '❤️';
 const entry = computed(() => props.entry);
 const isHelper = computed(() => isHelperAuthor(props.entry.author));
 const isMine = computed(() => !!props.meUid && props.entry.author.uid === props.meUid);
-/** 伴侣的条目：只有比「情侣」更广的可见性才给「我」看徽标；否则徽标无意义。 */
-const showVis = computed(() => !isHelper.value && (isMine.value || !['couple', 'private'].includes(props.entry.visibility)));
+/** 伴侣的条目：只有比「情侣」更广的可见性才给「我」看徽标；否则徽标无意义。规则在 visibilityBadgeVisible。 */
+const showVis = computed(() => visibilityBadgeVisible({ isMine: isMine.value, isHelper: isHelper.value, visibility: props.entry.visibility }));
+// 谁能看到的可选项统一由 visibilityPolicy 决定：胶囊永远不能公开（含已解锁），未绑定时不能选「情侣」。
+const visPolicy = computed(() =>
+  visibilityPolicy({ bound: bound.value, capsule: props.entry.kind === 'capsule', requested: props.entry.visibility }),
+);
+const visHidden = computed<Visibility[]>(() => visPolicy.value.hidden);
+
 /** seed 里「一起完成了一件小事」的正文占位是「完成」，与 Android 一致：过滤掉，完成时间写到下方灰字。 */
 const msText = computed(() => {
   const c = (props.entry.content ?? '').trim();
@@ -226,6 +234,7 @@ async function saveEdit(): Promise<void> {
 
 async function changeVisibility(v: Visibility): Promise<void> {
   if (v === props.entry.visibility) return;
+  if (!visPolicy.value.allowed.includes(v)) return;
   try {
     const updated = await apiPatch<Entry>(`/entries/${props.entry.uid}`, { visibility: v });
     emit('changed', updated);
@@ -268,10 +277,6 @@ function startEdit(): void {
   draft.value = props.entry.content ?? '';
   editing.value = true;
 }
-const visHidden = computed<Visibility[]>(() => {
-  if (props.entry.kind === 'capsule') return props.entry.locked ? ['public'] : [];
-  return [];
-});
 </script>
 
 <template>

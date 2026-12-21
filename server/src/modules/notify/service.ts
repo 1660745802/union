@@ -7,10 +7,12 @@ import { randomBytes } from 'node:crypto';
 import { getDb } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
 import { config } from '../../config.js';
-import { activeCoupleOf } from '../../kernel/access/index.js';
+import { activeCoupleOf, isBlockedEitherWay } from '../../kernel/access/index.js';
 import { AppError } from '../../kernel/errors.js';
-import { dayKey, dueReminders } from '../rituals/service.js';
+import { dayKey, hourIn, siteTz } from '../../kernel/calendar.js';
+import { dueReminders } from '../rituals/service.js';
 import { pickCopy } from '../ai/copy.js';
+import { on } from '../../kernel/events.js';
 
 export type NotifyKind = 'partner' | 'event' | 'capsule' | 'test';
 
@@ -177,6 +179,16 @@ export async function sendTest(userId: number): Promise<{ sent: boolean }> {
   return { sent };
 }
 
+// 订阅条目事件（entries/service 在事务提交后 emit；系统生成的仪式条目不推）
+on('entry:created', ({ authorId, entry }) => {
+  if (entry.source === 'system') return;
+  onPartnerContent(authorId, entry, 'created');
+});
+on('entry:updated', ({ authorId, entry }) => {
+  if (entry.source === 'system') return;
+  onPartnerContent(authorId, entry, 'updated');
+});
+
 /**
  * 伴侣新内容：作者发布 / 修改「情侣可见」条目或安排时通知伴侣。
  * 同一条目 10 分钟内只推一次，避免连续编辑刷屏。正文不带内容。
@@ -186,6 +198,7 @@ export function onPartnerContent(authorId: number, entry: { uid: string; visibil
   if (action === 'updated' && !entry.is_plan) return; // 普通条目只在新建时提醒；安排改时间也提醒（P-C2）
   const couple = activeCoupleOf(getDb(), authorId);
   if (!couple) return;
+  if (isBlockedEitherWay(getDb(), authorId, couple.partner_id)) return;
   const author = getDb().prepare('SELECT nickname, username FROM users WHERE id = ?').get(authorId) as { nickname: string | null; username: string };
   const name = author.nickname || author.username;
   const bucket = Math.floor(nowSec() / 600);
@@ -208,7 +221,7 @@ export async function runNotifyTick(now: number = nowSec()): Promise<{ events: n
   let events = 0;
   let capsules = 0;
   const today = dayKey(now);
-  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: config().tz || 'Asia/Shanghai', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now * 1000)));
+  const hour = hourIn(siteTz(), now);
   const conn = getDb();
   if (hour >= 9) {
     for (const { couple_id, event } of dueReminders(today)) {
@@ -233,7 +246,7 @@ export async function runNotifyTick(now: number = nowSec()): Promise<{ events: n
   const rows = conn
     .prepare(
       `SELECT uid, author_id, couple_id, visibility FROM entries
-        WHERE kind = 'capsule' AND deleted_at IS NULL AND locked_until IS NOT NULL
+        WHERE kind = 'capsule' AND deleted_at IS NULL AND state = 'normal' AND locked_until IS NOT NULL
           AND locked_until <= ? AND locked_until > ?`,
     )
     .all(now, now - 7 * 86400) as { uid: string; author_id: number; couple_id: number | null; visibility: string }[];
@@ -241,7 +254,7 @@ export async function runNotifyTick(now: number = nowSec()): Promise<{ events: n
     const targets = [r.author_id];
     if (r.visibility === 'couple' && r.couple_id) {
       const c = activeCoupleOf(conn, r.author_id);
-      if (c && c.id === r.couple_id) targets.push(c.partner_id);
+      if (c && c.id === r.couple_id && !isBlockedEitherWay(conn, r.author_id, c.partner_id)) targets.push(c.partner_id);
     }
     for (const uid of targets) {
       const ok = await deliver(uid, 'capsule', `capsule:${r.uid}:${uid}`, {

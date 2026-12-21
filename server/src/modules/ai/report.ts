@@ -4,11 +4,9 @@
  */
 import { getDb } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
-import { config } from '../../config.js';
-import { dayKey } from '../rituals/service.js';
+import { addDays, dayKey, dayStartSec, weekStartOf } from '../../kernel/calendar.js';
 import { aiEnabled, chat, extractJson, jobDone, markJob, triedToday } from './client.js';
 import { helperUserId } from './helper.js';
-import { addDays, dayStartSec, weekStartOf } from './util.js';
 
 export interface WeekStats {
   week_start: string;
@@ -25,16 +23,12 @@ export interface WeekStats {
   errors_5xx: number;
 }
 
-function tz(): string {
-  return config().tz || 'Asia/Shanghai';
-}
-
 /** 汇总 [weekStart, weekStart+7) 的数字。全部是 COUNT，不读正文。 */
 export function weekStats(weekStart: string): WeekStats {
   const conn = getDb();
   const weekEnd = addDays(weekStart, 6);
-  const from = dayStartSec(weekStart, tz());
-  const to = dayStartSec(addDays(weekStart, 7), tz());
+  const from = dayStartSec(weekStart);
+  const to = dayStartSec(addDays(weekStart, 7));
   const helper = helperUserId() ?? -1;
   const one = <T>(sql: string, ...args: unknown[]) => conn.prepare(sql).get(...args) as T;
 

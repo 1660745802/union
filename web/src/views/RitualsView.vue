@@ -10,7 +10,7 @@ import EntryCard from '../components/EntryCard.vue';
 import Avatar from '../components/Avatar.vue';
 import MediaImg from '../components/MediaImg.vue';
 import InlineError from '../components/InlineError.vue';
-import { useCouple } from '../composables/couple.js';
+import { useRelationship } from '../composables/relationship.js';
 import { WISH_CATS, WISH_TEMPLATES, pickRandom, type WishCat, type WishTemplate } from '../composables/wishTemplates.js';
 
 const toast = useToast();
@@ -19,24 +19,12 @@ const auth = useAuthStore();
 const tab = ref<'question' | 'wishes' | 'events' | 'memories'>('question');
 const loading = ref(false);
 
-// 页头：两个人 + 在一起第 N 天（复用 /today，与首页同一口径）
-interface TodayPair {
-  bound: boolean;
-  partner: { nickname: string; avatar_attachment_uid: string | null; username: string } | null;
-  together: { day_number: number } | null;
-}
-const { refresh: refreshCouple, bound: coupleBound } = useCouple();
-const today = ref<TodayPair | null>(null);
+// 页头：两个人 + 在一起第 N 天（与首页共用关系模块的 /today，口径一致、不重复请求）
+const { today, coupleBound, refresh } = useRelationship();
+// 取失败 ≠ 未绑定：共享状态保留上次数据，本页自己的失败标记为真时不落到「还没绑定」
 const todayErr = ref(false);
 async function loadToday(): Promise<void> {
-  await refreshCouple();
-  try {
-    today.value = await apiGet<TodayPair>('/today');
-    todayErr.value = false;
-  } catch {
-    today.value = null;
-    todayErr.value = true; // 取失败 ≠ 未绑定：不能落到「还没有绑定」
-  }
+  todayErr.value = !(await refresh());
 }
 // 各区块各自的失败态，互不牵连
 const tabErr = ref<Record<'question' | 'wishes' | 'events' | 'memories', boolean>>({ question: false, wishes: false, events: false, memories: false });
