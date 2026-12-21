@@ -126,17 +126,17 @@ onMounted(load);
 </template>
 
 <style scoped>
-.section { display: flex; flex-direction: column; gap: 10px; }
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.section { display: flex; flex-direction: column; gap: var(--sp-10); }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .seg-item {
   min-height: 44px; border-radius: 999px; border: 1px solid var(--color-line-ctl);
   background: var(--color-card); color: var(--color-ink); font: inherit; cursor: pointer;
 }
 .seg-item.on { border-color: var(--color-a-ink); color: var(--color-a-ink); font-weight: 600; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.inv { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--color-line); }
+.inv { display: flex; align-items: center; gap: var(--sp-6); padding: var(--sp-8) 0; border-top: 1px solid var(--color-line); }
 .inv.dim .code { text-decoration: line-through; color: var(--color-ink-2); }
-.inv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 17px; letter-spacing: 0.08em; user-select: all; }
-.link { background: none; border: 0; padding: 0 4px; min-height: 44px; color: var(--color-a-ink); font: inherit; text-decoration: underline; cursor: pointer; }
+.inv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.code { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-title-3); letter-spacing: 0.08em; user-select: all; }
+.link { background: none; border: 0; padding: 0 var(--sp-4); min-height: 44px; color: var(--color-a-ink); font: inherit; text-decoration: underline; cursor: pointer; }
 </style>

@@ -1,6 +1,7 @@
 package com.union.feature.me
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +60,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.data.DefaultVisibilityPolicy
 import com.union.core.designsystem.MutedText
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.formatCoupleStart
 import com.union.core.designsystem.softCard
 import com.union.core.designsystem.Union
@@ -92,6 +95,9 @@ fun MeScreen(
     val update by vm.update.collectAsStateWithLifecycle()
     LaunchedEffect(state.signedOut) { if (state.signedOut) onSignedOut() }
     val ctx = LocalContext.current
+    val avatarLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> if (uri != null) vm.pickAvatar(uri) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
@@ -123,7 +129,7 @@ fun MeScreen(
         Box(Modifier.fillMaxSize().background(Union.colors.paper)) {
         LazyColumn(
             contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
@@ -146,7 +152,11 @@ fun MeScreen(
                             name = me.nickname.ifBlank { me.username },
                             slot = com.union.core.designsystem.MemberRoles.slotFor(me.uid, me.username),
                             avatarUid = me.avatarUid,
-                            onClick = {},
+                            onClick = {
+                                avatarLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
                             selected = true,
                         )
                     }
@@ -173,7 +183,7 @@ fun MeScreen(
 
             item {
                 UnionCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         Text("资料", style = MaterialTheme.typography.titleMedium)
                         UnionTextField(
                             value = state.nickname, onValueChange = vm::setNickname,
@@ -182,6 +192,17 @@ fun MeScreen(
                         UnionTextField(
                             value = state.bio, onValueChange = vm::setBio,
                             label = "一句话简介", singleLine = false, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                        )
+                        UnionButton(
+                            if (state.avatarBusy) "上传中…" else "换头像",
+                            onClick = {
+                                avatarLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            style = UnionButtonStyle.Outline,
+                            enabled = !state.avatarBusy,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         UnionButton(
                             "保存", onClick = vm::saveProfile,
@@ -256,7 +277,7 @@ fun MeScreen(
 
             item {
                 UnionCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         Text("改密码", style = MaterialTheme.typography.titleMedium)
                         UnionTextField(
                             value = state.currentPassword, onValueChange = vm::setCurrentPassword,
@@ -299,7 +320,7 @@ fun MeScreen(
             item {
                 var advancedOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 UnionCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -341,7 +362,7 @@ fun MeScreen(
                         .background(Union.colors.ink)
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                 ) {
-                    Text(notice, fontSize = 14.sp, color = Union.colors.paper)
+                    Text(notice, fontSize = UnionType.body, color = Union.colors.paper)
                 }
             }
         }
@@ -374,19 +395,19 @@ private fun ExportDataCard(
     val inCooldown = cooldownLabel != null
 
     UnionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
+            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x3)) {
                 Text(
                     "导出我的数据",
                     fontFamily = UnionSerif,
-                    fontSize = 20.sp,
+                    fontSize = UnionType.title1,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
                 Text(
                     "打包保存你写过的全部一页、评论与附件为 zip，不含他人内容。每 10 分钟可导出一次。",
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    fontSize = UnionType.note,
+                    lineHeight = UnionType.line18,
                     color = c.ink2,
                 )
             }
@@ -411,16 +432,16 @@ private fun ExportDataCard(
                 }
 
                 is ExportState.Running -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("正在打包导出…", fontSize = 14.sp, color = c.ink)
+                            Text("正在打包导出…", fontSize = UnionType.body, color = c.ink)
                             Text(
                                 formatExportProgress(exportState.bytesWritten, exportState.totalBytes),
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 color = c.ink2,
                             )
                         }
@@ -429,10 +450,10 @@ private fun ExportDataCard(
                 }
 
                 is ExportState.Success -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
@@ -442,11 +463,11 @@ private fun ExportDataCard(
                             )
                             Text(
                                 "已保存 ${exportState.filename}（${formatByteSize(exportState.bytesWritten)}）",
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 color = c.ink2,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                             ExportPillButton(
                                 label = cooldownLabel ?: "再次导出",
                                 emphasized = false,
@@ -464,14 +485,14 @@ private fun ExportDataCard(
                 }
 
                 is ExportState.Failed -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
                         Text(
                             exportState.reason,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
+                            fontSize = UnionType.note,
+                            lineHeight = UnionType.line18,
                             color = c.danger,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                             if (inCooldown) {
                                 ExportPillButton(
                                     label = cooldownLabel,
@@ -558,7 +579,7 @@ private fun ExportPillButton(
     ) {
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = UnionType.body,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
             color = if (active) c.card else if (enabled) c.ink else c.ink2,
         )
@@ -581,18 +602,18 @@ private fun NotifyCard(n: com.union.core.network.dto.NotifySettings, vm: MeViewM
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val c = Union.colors
     UnionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
+            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
                 Text(
                     "通知",
                     fontFamily = UnionSerif,
-                    fontSize = 20.sp,
+                    fontSize = UnionType.title1,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
                 Text(
                     "只推这三类，全部可关，推送内容不含正文。",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     color = c.ink2,
                 )
             }
@@ -605,20 +626,20 @@ private fun NotifyCard(n: com.union.core.network.dto.NotifySettings, vm: MeViewM
             MutedText("想在夜里安静一点，可以在 ntfy App 里设免打扰。")
             Text(
                 "不会有营销推送，不会提醒你「多久没理 ta」",
-                fontSize = 13.sp,
+                fontSize = UnionType.note,
                 color = c.ink2,
             )
             if (n.available) {
                 val sub = "${n.ntfyUrl}/${n.topic}"
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                     Text(
                         "用 ntfy App 订阅这个地址即可收到推送（地址就是凭据，别发给别人）：",
-                        fontSize = 12.sp,
+                        fontSize = UnionType.label,
                         color = c.ink2,
                     )
-                    Text(sub, fontSize = 12.sp, color = c.ink)
+                    Text(sub, fontSize = UnionType.label, color = c.ink)
                     androidx.compose.foundation.layout.Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                     ) {
                         NotifyActionPill("复制地址") {
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(sub))
@@ -648,7 +669,7 @@ private fun NotifyActionPill(label: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Text(label, fontSize = 13.sp, color = c.ink)
+        Text(label, fontSize = UnionType.note, color = c.ink)
     }
 }
 
@@ -670,11 +691,11 @@ private fun DefaultVisibilityCard(
             .fillMaxWidth()
             .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("默认谁能看到", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-            Text("新写一页时，默认谁能看到。", fontSize = 12.sp, color = c.ink2)
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x3)) {
+            Text("默认谁能看到", fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = c.ink)
+            Text("新写一页时，默认谁能看到。", fontSize = UnionType.label, color = c.ink2)
         }
         val options = listOf(
             "couple" to "情侣",
@@ -682,8 +703,8 @@ private fun DefaultVisibilityCard(
             "public" to "公开",
         )
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
         ) {
             options.forEach { (key, label) ->
                 val selected = effective == key
@@ -703,7 +724,7 @@ private fun DefaultVisibilityCard(
                 ) {
                     Text(
                         label,
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) c.aInk else c.ink2,
                     )
@@ -713,7 +734,7 @@ private fun DefaultVisibilityCard(
         if (unboundNote != null) {
             Text(
                 unboundNote,
-                fontSize = 12.sp,
+                fontSize = UnionType.label,
                 color = c.ink2,
             )
         }
@@ -743,8 +764,8 @@ private fun NotifyRow(title: String, hint: String, on: Boolean, onChange: (Boole
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.ink)
-            Text(hint, fontSize = 12.sp, color = c.ink2)
+            Text(title, fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.ink)
+            Text(hint, fontSize = UnionType.label, color = c.ink2)
         }
         // 自绘开关：48x28 轨道 + 22dp 圆钮，纸/墨/印章橘配色
         Box(
@@ -775,13 +796,13 @@ private fun NotifyRow(title: String, hint: String, on: Boolean, onChange: (Boole
 private fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onInstall: () -> Unit) {
     val c = Union.colors
     UnionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
             when (state) {
                 is UpdateState.None -> Unit
                 is UpdateState.Available -> {
                     Text("有新版本 ${state.release.versionName}", style = MaterialTheme.typography.titleMedium, color = c.ink)
                     state.release.notes?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                        Text(it, fontSize = 14.sp, lineHeight = 21.sp, color = c.ink2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(it, fontSize = UnionType.body, lineHeight = UnionType.line20, color = c.ink2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     UnionButton("更新", onClick = onUpdate, style = UnionButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
                 }
@@ -794,9 +815,9 @@ private fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onInstall: () -
                     }
                     Text(
                         if (total > 0) "${mb(state.downloaded)} / ${mb(total)} MB" else "${mb(state.downloaded)} MB",
-                        fontSize = 13.sp, color = c.ink2,
+                        fontSize = UnionType.note, color = c.ink2,
                     )
-                    state.notice?.let { Text(it, fontSize = 13.sp, color = c.ink2) }
+                    state.notice?.let { Text(it, fontSize = UnionType.note, color = c.ink2) }
                 }
                 is UpdateState.Ready -> {
                     Text("新版本 ${state.release.versionName} 已下载好", style = MaterialTheme.typography.titleMedium, color = c.ink)
@@ -804,7 +825,7 @@ private fun UpdateCard(state: UpdateState, onUpdate: () -> Unit, onInstall: () -
                 }
                 is UpdateState.NeedInstallPermission -> {
                     Text("需要允许并集安装更新", style = MaterialTheme.typography.titleMedium, color = c.ink)
-                    Text("在系统设置里打开「允许来自此来源」，回来后会自动继续。", fontSize = 14.sp, lineHeight = 21.sp, color = c.ink2)
+                    Text("在系统设置里打开「允许来自此来源」，回来后会自动继续。", fontSize = UnionType.body, lineHeight = UnionType.line20, color = c.ink2)
                     UnionButton("去允许", onClick = onInstall, style = UnionButtonStyle.Primary, modifier = Modifier.fillMaxWidth())
                 }
                 is UpdateState.Failed -> {
@@ -845,14 +866,14 @@ private fun InviteCard(
             .fillMaxWidth()
             .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("邀请朋友", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x3)) {
+            Text("邀请朋友", fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = c.ink)
             Text(
                 "想让谁一起来，生成一个邀请，把邀请码发给 ta。每个邀请只能用一次。",
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = UnionType.label,
+                lineHeight = UnionType.line18,
                 color = c.ink2,
             )
         }
@@ -860,9 +881,9 @@ private fun InviteCard(
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
             ) {
-                Text(error, fontSize = 13.sp, color = c.ink2, modifier = Modifier.weight(1f))
+                Text(error, fontSize = UnionType.note, color = c.ink2, modifier = Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
@@ -871,13 +892,13 @@ private fun InviteCard(
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("重试", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.aInk)
+                    Text("重试", fontSize = UnionType.note, fontWeight = FontWeight.SemiBold, color = c.aInk)
                 }
             }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
             ) {
                 options.forEach { (v, label) ->
                     val selected = days == v
@@ -898,7 +919,7 @@ private fun InviteCard(
                     ) {
                         Text(
                             label,
-                            fontSize = 13.sp,
+                            fontSize = UnionType.note,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) c.aInk else c.ink2,
                         )
@@ -914,7 +935,7 @@ private fun InviteCard(
             if (full) {
                 Text(
                     "手里已经有 $limit 个还没用的了，先用掉或删掉一个吧。",
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                     color = c.ink2,
                 )
             }
@@ -925,7 +946,7 @@ private fun InviteCard(
                     }
                 }
             } else if (!loading) {
-                Text("还没有邀请。", fontSize = 13.sp, color = c.ink2)
+                Text("还没有邀请。", fontSize = UnionType.note, color = c.ink2)
             }
         }
     }
@@ -940,19 +961,19 @@ private fun InviteRow(item: InviteCode, onCopy: (String) -> Unit, onDelete: (Lon
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
                 Text(
                     item.code,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 17.sp,
+                    fontSize = UnionType.title3,
                     letterSpacing = 0.08.em,
                     fontWeight = FontWeight.Medium,
                     color = if (open) c.ink else c.ink2,
                     textDecoration = if (open) null else TextDecoration.LineThrough,
                 )
-                Text(inviteStatusText(item), fontSize = 12.sp, color = c.ink2)
+                Text(inviteStatusText(item), fontSize = UnionType.label, color = c.ink2)
             }
             if (open) {
                 ExportPillButton(label = "复制", emphasized = false, onClick = { onCopy(item.code) })

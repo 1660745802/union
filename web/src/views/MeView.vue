@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { apiDelete, apiGet, apiPatch, apiPost, tokenStore } from '../api/client.js';
-import type { Entry, ListPage, Me, Visibility } from '../api/types.js';
+import { api, apiDelete, apiGet, apiPatch, apiPost, tokenStore } from '../api/client.js';
+import type { Attachment, Entry, ListPage, Me, Visibility } from '../api/types.js';
 import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatWhen } from '../composables/time.js';
@@ -43,6 +43,32 @@ function fill(me: Me | null): void {
   nickname.value = me.nickname;
   bio.value = me.bio ?? '';
   defaultVisibility.value = me.default_visibility;
+}
+
+const avatarInput = ref<HTMLInputElement | null>(null);
+const avatarBusy = ref(false);
+
+async function onAvatarPicked(ev: Event): Promise<void> {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || avatarBusy.value) return;
+  if (!file.type.startsWith('image/')) {
+    toast.error('头像要用图片');
+    return;
+  }
+  avatarBusy.value = true;
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const att = await api<Attachment>('/attachments', { method: 'POST', form });
+    await auth.patchMe({ avatar_attachment_uid: att.uid });
+    toast.success('头像已更新');
+  } catch (err) {
+    toast.error(errorMessage(err, '头像没换成功'));
+  } finally {
+    avatarBusy.value = false;
+  }
 }
 
 async function saveProfile(): Promise<void> {
@@ -87,8 +113,10 @@ async function restore(uid: string): Promise<void> {
   }
 }
 
+const purgeAsk = ref<string | null>(null);
+
 async function purge(uid: string): Promise<void> {
-  if (!window.confirm('彻底删除这一页？删除后无法恢复。')) return;
+  purgeAsk.value = null;
   try {
     await apiDelete(`/trash/${uid}`);
     await loadTrash();
@@ -204,12 +232,18 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 
     <section class="card section">
       <div class="person">
-        <Avatar :name="auth.user?.nickname ?? '?'" :uid="auth.user?.avatar_attachment_uid" :seed="auth.user?.username ?? 'x'" :size="46" />
+        <button class="avatar-btn" type="button" :disabled="avatarBusy" aria-label="更换头像" @click="avatarInput?.click()">
+          <Avatar :name="auth.user?.nickname ?? '?'" :uid="auth.user?.avatar_attachment_uid" :seed="auth.user?.username ?? 'x'" :size="46" />
+        </button>
+        <input ref="avatarInput" type="file" accept="image/*" class="sr-only" @change="onAvatarPicked" />
         <div>
           <div class="name">{{ auth.user?.nickname }}</div>
           <div class="muted sub">@{{ auth.user?.username }} · {{ auth.user?.role === 'admin' ? '管理员' : '成员' }}</div>
         </div>
         <span class="spacer" />
+        <button class="btn" type="button" :disabled="avatarBusy" @click="avatarInput?.click()">
+          {{ avatarBusy ? '上传中…' : '换头像' }}
+        </button>
       </div>
       <div class="theme-seg" role="radiogroup" aria-label="外观">
         <button v-for="o in THEME_OPTS" :key="o.v" type="button" role="radio" :aria-checked="themePref === o.v" :class="{ on: themePref === o.v }" @click="setThemePref(o.v)">{{ o.label }}</button>
@@ -231,6 +265,10 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
       <RouterLink to="/connections" class="row-link">
         <span class="t">绑定与屏蔽</span>
         <span class="muted">绑定情侣、查看屏蔽的人 ›</span>
+      </RouterLink>
+      <RouterLink to="/me/import-photos" class="row-link">
+        <span class="t">旧照片导入</span>
+        <span class="muted">按拍摄日期把从前的照片归档进时间线 ›</span>
       </RouterLink>
     </section>
     <InviteCard v-if="auth.status?.registration_mode === 'invite'" />
@@ -265,7 +303,12 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
           <span class="muted sub">{{ formatWhen(e.occurred_at) }}</span>
           <span class="spacer" />
           <button class="btn btn-ghost" type="button" @click="restore(e.uid)">恢复</button>
-          <button class="btn btn-ghost" type="button" @click="purge(e.uid)">彻底删除</button>
+          <template v-if="purgeAsk === e.uid">
+            <span class="muted sub" role="alert">删除后无法恢复</span>
+            <button class="btn btn-ghost" type="button" @click="purgeAsk = null">取消</button>
+            <button class="btn btn-ghost danger-text" type="button" @click="purge(e.uid)">确定删除</button>
+          </template>
+          <button v-else class="btn btn-ghost" type="button" @click="purgeAsk = e.uid">彻底删除</button>
         </div>
       </div>
     </section>
@@ -278,8 +321,8 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 .theme-seg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
   border-radius: var(--r-md);
   background: var(--color-sunken);
 }
@@ -291,7 +334,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
   background: transparent;
   color: var(--color-ink-2);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   cursor: pointer;
 }
 .theme-seg button.on {
@@ -301,7 +344,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
   border-bottom-color: var(--color-ink);
 }
 .btn-logout {
-  margin-top: 24px;
+  margin-top: var(--sp-24);
   color: #b3402a;
   border: 1px solid #b3402a;
   background: transparent;
@@ -313,45 +356,73 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 16px 14px 30px;
+  padding: var(--sp-16) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .trash-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 
 .section {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .t {
-  font-size: 15px;
+  font-size: var(--fs-15);
   margin: 0;
 }
 .person {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: var(--sp-10);
+  margin-bottom: var(--sp-4);
+}
+/* 头像即入口：整块 44px 点击区，键盘可达（button 语义） */
+.avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.avatar-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .name {
   font-weight: 600;
 }
 .sub {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .spacer {
   flex: 1;
 }
 .label {
-  margin-top: 6px;
+  margin-top: var(--sp-6);
 }
 .area {
   resize: none;
@@ -359,19 +430,19 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .trash-item {
   border-top: 1px solid var(--color-line);
-  padding-top: 10px;
+  padding-top: var(--sp-10);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-6);
 }
 .trash-text {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
@@ -381,7 +452,7 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 .trash-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-6);
 }
 .row-link {
   display: flex;

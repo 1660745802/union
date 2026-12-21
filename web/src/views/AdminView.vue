@@ -102,9 +102,22 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
   }
 }
 
-function resetPassword(u: AdminUser): void {
-  const next = window.prompt(`给 @${u.username} 设置新密码（至少 8 位）`);
-  if (!next) return;
+const resetFor = ref<string | null>(null);
+const resetPw = ref('');
+
+function startReset(u: AdminUser): void {
+  resetFor.value = u.uid;
+  resetPw.value = '';
+}
+
+function submitReset(u: AdminUser): void {
+  const next = resetPw.value;
+  if (next.length < 8) {
+    toast.error('新密码至少 8 位');
+    return;
+  }
+  resetFor.value = null;
+  resetPw.value = '';
   void act(() => apiPost(`/admin/users/${u.uid}/reset-password`, { new_password: next }), '密码已重置');
 }
 
@@ -168,8 +181,13 @@ onMounted(load);
           <button class="btn btn-ghost" type="button" @click="act(() => apiPost(`/admin/users/${u.uid}/status`, { status: u.status === 'active' ? 'disabled' : 'active' }), '已改状态')">
             {{ u.status === 'active' ? '停用' : '启用' }}
           </button>
-          <button class="btn btn-ghost" type="button" @click="resetPassword(u)">重置密码</button>
+          <button class="btn btn-ghost" type="button" @click="startReset(u)">重置密码</button>
         </template>
+        <form v-if="resetFor === u.uid" class="reset-row" @submit.prevent="submitReset(u)">
+          <input v-model="resetPw" class="field" type="password" autocomplete="new-password" :aria-label="`给 @${u.username} 设置新密码（至少 8 位）`" placeholder="新密码（至少 8 位）" />
+          <button class="btn btn-primary" type="submit">确定</button>
+          <button class="btn btn-ghost" type="button" @click="resetFor = null">取消</button>
+        </form>
       </div>
     </section>
   </div>
@@ -179,24 +197,24 @@ onMounted(load);
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 16px 14px 30px;
+  padding: var(--sp-16) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .section {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .t {
-  font-size: 15px;
+  font-size: var(--fs-15);
   margin: 0;
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .grow {
   flex: 1;
@@ -204,18 +222,18 @@ onMounted(load);
 .invite {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .code {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-13);
   background: var(--color-paper-2);
-  padding: 3px 8px;
+  padding: var(--sp-4) var(--sp-8);
   border-radius: 6px;
 }
 .sub {
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 .spacer {
   flex: 1;
@@ -223,7 +241,7 @@ onMounted(load);
 .user {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .u-body {
@@ -231,7 +249,7 @@ onMounted(load);
   min-width: 140px;
 }
 .u-name {
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-weight: 600;
 }
 </style>

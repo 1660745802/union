@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 底栏方案 A（VISUAL-UPGRADE §3 底栏）：四项等分（今天·日历 | ＋ | 玩乐·我们），＋ 落在正中。
+// 底栏方案 A（VISUAL-UPGRADE §3 底栏）：四项等分（今天·日历 | ＋ | 工具箱·我们），＋ 落在正中。
 // 「我」收进顶栏头像（/me）；桌面 ≥1024 不显示底栏，用左侧导航。
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +14,7 @@ interface NavItem {
 const items = computed<NavItem[]>(() => [
   { path: '/', label: '今天', icon: 'M4 10h16M4 6h16M4 14h10', active: ['/', '/me-space', '/feed', '/square'].includes(route.path) },
   { path: '/calendar', label: '日历', icon: 'M7 3v3m10-3v3M4 8h16M5 6h14v14H5z', active: route.path.startsWith('/calendar') },
-  { path: '/play', label: '玩乐', icon: 'M6 12h4M8 10v4M15 13h.01M17 11h.01M6 7h12a3 3 0 013 3v5a3 3 0 01-3 3H6a3 3 0 01-3-3v-5a3 3 0 013-3z', active: route.path.startsWith('/play') },
+  { path: '/play', label: '工具箱', icon: 'M3 9h18v10H3zM9 9V6h6v3M3 13h18', active: route.path.startsWith('/play') },
   { path: '/rituals', label: '我们', icon: 'M9 12a4 4 0 100-.01M15 12a4 4 0 100-.01M9 8a4 4 0 110 8M15 8a4 4 0 110 8', active: route.path.startsWith('/rituals') },
 ]);
 const left = computed(() => items.value.slice(0, 2));
@@ -74,7 +74,7 @@ function go(path: string): void {
   grid-template-columns: 1fr 1fr 88px 1fr 1fr;
   align-items: center;
   min-height: 62px;
-  padding: 0 4px env(safe-area-inset-bottom);
+  padding: 0 var(--sp-4) env(safe-area-inset-bottom);
   background: var(--glass);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -87,14 +87,14 @@ function go(path: string): void {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--sp-2);
   min-width: 56px;
   min-height: 56px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--color-ink-2);
   background: none;
   border: 0;
-  padding: 4px 2px;
+  padding: var(--sp-4) var(--sp-2);
   cursor: pointer;
   transition: color 160ms var(--e-out);
 }

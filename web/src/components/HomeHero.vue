@@ -330,10 +330,10 @@ defineExpose({ reload: load });
 }
 :root[data-theme='dark'] .hero-wash { opacity: 0.22; mix-blend-mode: screen; }
 .hero-mark { position: absolute; right: 18px; top: 52px; width: 92px; height: auto; opacity: 0.92; pointer-events: none; }
-:root[data-theme='dark'] .hero-mark { background: var(--color-art-plate); border-radius: 18px; padding: 6px; box-sizing: content-box; }
+:root[data-theme='dark'] .hero-mark { background: var(--color-art-plate); border-radius: 18px; padding: var(--sp-6); box-sizing: content-box; }
 @media (max-width: 420px) { .hero-mark { width: 72px; top: 50px; } }
 .days-btn.is-first { align-self: flex-start; }
-.together.first { font-size: 26px; font-weight: 700; letter-spacing: 0.5px; }
+.together.first { font-size: var(--fs-28); font-weight: 700; letter-spacing: 0.5px; }
 .chip-greet {
   cursor: pointer;
 }
@@ -351,21 +351,21 @@ defineExpose({ reload: load });
   background: color-mix(in srgb, var(--color-card) 55%, transparent);
 }
 .chip-soon-tag {
-  font-size: 13px;
-  padding: 1px 7px;
+  font-size: var(--fs-13);
+  padding: var(--sp-2) var(--sp-8);
   border-radius: 999px;
   background: var(--color-sunken);
   color: var(--color-ink-2);
 }
-.hero-unbound { display: flex; align-items: center; gap: 14px; }
+.hero-unbound { display: flex; align-items: center; gap: var(--sp-14); }
 .guide-art { width: 96px; height: 96px; flex: none; object-fit: contain; z-index: 1; position: relative; }
 .guide-art-sm { width: 64px; height: 64px; }
 .guide-main { flex: 1; min-width: 0; position: relative; z-index: 1; }
-:root[data-theme='dark'] .guide-art { background: var(--color-art-plate); border-radius: 22px; padding: 6px; box-sizing: border-box; }
+:root[data-theme='dark'] .guide-art { background: var(--color-art-plate); border-radius: 22px; padding: var(--sp-6); box-sizing: border-box; }
 .hero {
   position: relative;
   border-radius: var(--r-sheet);
-  padding: 18px 20px 18px;
+  padding: var(--sp-18) var(--sp-20) var(--sp-18);
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -394,7 +394,7 @@ defineExpose({ reload: load });
 .hero-bound {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-6);
   min-height: 218px;
 }
 .hero-top {
@@ -411,7 +411,7 @@ defineExpose({ reload: load });
 .ring {
   display: inline-flex;
   border-radius: 999px;
-  padding: 2px;
+  padding: var(--sp-2);
   background: var(--color-card);
   box-shadow: 0 2px 8px rgba(38, 35, 31, 0.12);
   animation: heroIn 900ms var(--e-spring) both;
@@ -437,13 +437,13 @@ defineExpose({ reload: load });
   }
 }
 .date {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
   background: color-mix(in srgb, var(--color-card) 78%, transparent);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-radius: 999px;
-  padding: 4px 12px;
+  padding: var(--sp-4) var(--sp-12);
   white-space: nowrap;
 }
 .days-btn {
@@ -451,11 +451,11 @@ defineExpose({ reload: load });
   z-index: 1;
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-8);
   border: 0;
   background: none;
   padding: 0;
-  margin: 2px 0 0;
+  margin: var(--sp-2) 0 0;
   color: var(--color-ink);
   font-family: inherit;
   cursor: pointer;
@@ -463,20 +463,20 @@ defineExpose({ reload: load });
   min-height: 44px;
 }
 .together {
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
   color: var(--color-ink-2);
   letter-spacing: 1px;
 }
 .num {
-  font-size: 84px;
+  font-size: var(--fs-84);
   line-height: 0.95;
   font-weight: 700;
   color: var(--color-a-ink);
   letter-spacing: -2px;
 }
 .unit {
-  font-size: 20px;
+  font-size: var(--fs-title-2);
   font-weight: 600;
 }
 .hero-bottom {
@@ -484,20 +484,20 @@ defineExpose({ reload: load });
   z-index: 1;
   margin-top: auto;
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-6);
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--sp-14);
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-card) 78%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-gold) 40%, transparent);
   color: var(--color-ink);
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 600;
   text-decoration: none;
   max-width: 100%;
@@ -524,19 +524,19 @@ defineExpose({ reload: load });
 .hero-solo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 24px 22px;
+  gap: var(--sp-6);
+  padding: var(--sp-24) var(--sp-22);
 }
 .guide-title {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--fs-28);
   font-weight: 700;
   position: relative;
   z-index: 1;
 }
 .guide-text {
-  margin: 0 0 8px;
-  font-size: 14px;
+  margin: 0 0 var(--sp-8);
+  font-size: var(--fs-body-s);
   line-height: 1.7;
   color: var(--color-ink-2);
   position: relative;
@@ -545,7 +545,7 @@ defineExpose({ reload: load });
 .guide-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-8);
   position: relative;
   z-index: 1;
 }
@@ -554,7 +554,7 @@ defineExpose({ reload: load });
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: var(--sp-16);
   background: var(--color-card);
   box-shadow: var(--sh-card);
 }
@@ -563,7 +563,7 @@ defineExpose({ reload: load });
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--sp-10);
   background: var(--color-card);
   box-shadow: var(--sh-card);
   border: 1px dashed var(--color-line);
@@ -579,10 +579,10 @@ defineExpose({ reload: load });
 @media (min-width: 1024px) {
   .hero-bound {
     min-height: 248px;
-    padding: 24px 28px 22px;
+    padding: var(--sp-24) var(--sp-28) var(--sp-22);
   }
   .num {
-    font-size: 96px;
+    font-size: var(--fs-96);
   }
 }
 @media (prefers-reduced-motion: reduce) {

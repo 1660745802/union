@@ -280,15 +280,15 @@ onMounted(async () => {
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 16px 14px 30px;
+  padding: var(--sp-16) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .head .h {
   flex: 1;
@@ -298,12 +298,12 @@ onMounted(async () => {
 .nav {
   min-width: 44px;
   padding: 0;
-  font-size: 20px;
+  font-size: var(--fs-title-2);
 }
 .legend {
   display: flex;
-  gap: 14px;
-  font-size: 13px;
+  gap: var(--sp-14);
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
   justify-content: center;
   flex-wrap: wrap;
@@ -324,13 +324,13 @@ onMounted(async () => {
 .gem {
   color: var(--color-gold);
   font-style: normal;
-  font-size: 13px;
+  font-size: var(--fs-13);
   line-height: 1;
 }
 .flag {
   color: var(--color-ink-2);
   font-style: normal;
-  font-size: 9px;
+  font-size: var(--fs-9);
   line-height: 1;
 }
 /* 标记统一排在数字下方一行：成员色点 → ▲ 安排 → ◆ 纪念日 */
@@ -338,7 +338,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--sp-4);
   min-height: 8px;
 }
 .cell {
@@ -359,26 +359,26 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-8);
 }
 .day-head .t {
   margin: 0;
 }
 .btn-sm {
-  font-size: 13px;
-  padding: 0 14px;
+  font-size: var(--fs-13);
+  padding: 0 var(--sp-14);
 }
 .add {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--sp-10);
+  margin-bottom: var(--sp-10);
 }
 .add-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .field.time {
@@ -386,13 +386,13 @@ onMounted(async () => {
 }
 .chip {
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--sp-16);
   border-radius: 999px;
   border: 1px solid var(--color-line-ctl);
   background: var(--color-card);
   color: var(--color-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   cursor: pointer;
 }
 .chip.on {
@@ -404,29 +404,29 @@ onMounted(async () => {
   background: var(--color-gold-soft);
   color: var(--color-gold-ink);
   border-radius: var(--r-sm);
-  padding: 4px 12px;
-  margin-bottom: 10px;
+  padding: var(--sp-4) var(--sp-12);
+  margin-bottom: var(--sp-10);
 }
 .event {
-  margin: 6px 0;
-  font-size: 14px;
+  margin: var(--sp-6) 0;
+  font-size: var(--fs-body-s);
 }
 .sub {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
-  margin: 6px 0 0;
+  margin: var(--sp-6) 0 0;
   font-weight: 600;
 }
 .plan {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   align-items: flex-start;
 }
 .ptime {
   width: 44px;
   flex: none;
-  padding-top: 14px;
-  font-size: 13px;
+  padding-top: var(--sp-14);
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .grow {
@@ -449,21 +449,21 @@ onMounted(async () => {
 }
 .empty {
   text-align: center;
-  padding: 18px 0;
+  padding: var(--sp-18) 0;
 }
 .calendar {
-  padding: 12px;
+  padding: var(--sp-12);
 }
 .week,
 .grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .w {
   text-align: center;
-  font-size: 13px;
-  padding: 4px 0;
+  font-size: var(--fs-13);
+  padding: var(--sp-4) 0;
 }
 .cell {
   aspect-ratio: 1;
@@ -474,7 +474,7 @@ onMounted(async () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--sp-4);
   cursor: pointer;
   color: var(--color-ink);
 }
@@ -486,7 +486,7 @@ onMounted(async () => {
   color: var(--color-paper);
 }
 .num {
-  font-size: 13px;
+  font-size: var(--fs-13);
 }
 .mark {
   width: 6px;
@@ -501,15 +501,15 @@ onMounted(async () => {
   width: 14px;
 }
 .t {
-  font-size: 15px;
-  margin: 0 0 8px;
+  font-size: var(--fs-15);
+  margin: 0 0 var(--sp-8);
 }
 .list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .hint {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 </style>

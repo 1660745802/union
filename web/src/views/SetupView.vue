@@ -57,31 +57,31 @@ async function submit(): Promise<void> {
 .auth {
   max-width: 380px;
   margin: 0 auto;
-  padding: 50px 18px 30px;
+  padding: var(--sp-48) var(--sp-18) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sp-14);
 }
 .h {
-  font-size: 24px;
+  font-size: var(--fs-title-1);
   margin: 0;
 }
 .form {
-  padding: 18px;
+  padding: var(--sp-18);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .form .field + .label {
-  margin-top: 12px;
+  margin-top: var(--sp-12);
 }
 .wide {
-  margin-top: 16px;
+  margin-top: var(--sp-16);
   width: 100%;
 }
 .err {
   color: var(--color-danger);
-  font-size: 13px;
-  margin: 10px 0 0;
+  font-size: var(--fs-13);
+  margin: var(--sp-10) 0 0;
 }
 </style>

@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.isHelperAuthor
 import com.union.core.designsystem.MemberSlot
 import com.union.core.designsystem.PaperGrain
@@ -110,7 +112,7 @@ fun EntryCard(
                 },
             ),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
             Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (selected != null) {
                     Box(
@@ -138,7 +140,7 @@ fun EntryCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             entry.author.nickname.ifBlank { entry.author.username },
-                            fontSize = 14.sp,
+                            fontSize = UnionType.body,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
                             maxLines = 1,
@@ -150,7 +152,7 @@ fun EntryCard(
                             HelperTag()
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text(timeAgo(entry.occurredAt), fontSize = 12.sp, color = c.ink2, maxLines = 1)
+                        Text(timeAgo(entry.occurredAt), fontSize = UnionType.label, color = c.ink2, maxLines = 1)
                     }
                 }
                 if (!isHelperAuthor(entry.author)) {
@@ -204,7 +206,7 @@ fun EntryCard(
                 )
                 if (count > 0) {
                     Spacer(Modifier.width(6.dp))
-                    Text("$count", fontSize = 13.sp, color = if (mine) c.aInk else c.ink2)
+                    Text("$count", fontSize = UnionType.note, color = if (mine) c.aInk else c.ink2)
                 }
             }
             if (entry.kind != "question" && !isHelperAuthor(entry.author)) {
@@ -220,7 +222,7 @@ fun EntryCard(
                 ) {
                     Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = "评论", tint = c.ink2, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (entry.commentCount > 0) "${entry.commentCount}" else "评论", fontSize = 13.sp, color = c.ink2)
+                    Text(if (entry.commentCount > 0) "${entry.commentCount}" else "评论", fontSize = UnionType.note, color = c.ink2)
                 }
             }
         }
@@ -429,7 +431,7 @@ private fun PhotoCell(
                 Text(
                     overlayText,
                     color = Color.White,
-                    fontSize = 22.sp,
+                    fontSize = UnionType.titleXL,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -460,7 +462,7 @@ private fun VisibilityBadge(level: VisibilityLevel) {
     ) {
         VisibilityIcon(level, tint = c.ink2, iconSize = 16.dp)
         Spacer(Modifier.width(4.dp))
-        Text(level.label, fontSize = 12.sp, color = c.ink2, maxLines = 1)
+        Text(level.label, fontSize = UnionType.label, color = c.ink2, maxLines = 1)
     }
 }
 
@@ -474,17 +476,17 @@ private fun Body(entry: Entry) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CalendarMonth, null, tint = c.aInk, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("安排", fontSize = 12.sp, color = c.aInk)
+                Text("安排", fontSize = UnionType.label, color = c.aInk)
             }
             Spacer(Modifier.height(2.dp))
         }
         entry.title?.takeIf { it.isNotBlank() }?.let {
-            Text(it, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+            Text(it, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold, color = c.ink)
             Spacer(Modifier.height(4.dp))
         }
         val text = entry.content.orEmpty().trim()
         if (text.isNotEmpty()) {
-            Text(text, fontSize = 16.sp, lineHeight = 26.sp, color = c.ink, maxLines = 8, overflow = TextOverflow.Ellipsis)
+            Text(text, fontSize = UnionType.bodyXL, lineHeight = UnionType.line27, color = c.ink, maxLines = 8, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -542,25 +544,25 @@ internal fun WishDoneBlock(entry: Entry) {
             )
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x3)) {
             Text(
                 cleanTitle,
-                fontSize = 16.sp,
+                fontSize = UnionType.bodyXL,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
-                lineHeight = 22.sp,
+                lineHeight = UnionType.line22,
             )
             Text(
                 "$authorName · $monthDay 完成",
-                fontSize = 13.sp,
+                fontSize = UnionType.note,
                 color = c.ink2,
             )
             if (note.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     note,
-                    fontSize = 15.sp,
-                    lineHeight = 23.sp,
+                    fontSize = UnionType.bodyXL,
+                    lineHeight = UnionType.line22,
                     color = c.ink,
                 )
             }
@@ -574,37 +576,37 @@ internal fun QuestionBlock(entry: Entry) {
     val c = Union.colors
     val card = entry.question ?: parseLegacyQuestion(entry.content.orEmpty())
     if (card == null) {
-        Text("今日一问已揭晓", fontSize = 16.sp, color = c.ink)
+        Text("今日一问已揭晓", fontSize = UnionType.bodyXL, color = c.ink)
         return
     }
-    Text(card.text, fontFamily = UnionSerif, fontSize = 19.sp, lineHeight = 27.sp, color = c.ink)
+    Text(card.text, fontFamily = UnionSerif, fontSize = UnionType.title1, lineHeight = UnionType.line27, color = c.ink)
     Spacer(Modifier.height(12.dp))
     if (card.answers.isEmpty()) {
         // 旧条目原文没有按人分列：只展示题面，提醒去「我们」看回放
-        Text("答案在「我们 · 今日一问」里回放", fontSize = 13.sp, color = c.ink2)
+        Text("答案在「我们 · 今日一问」里回放", fontSize = UnionType.note, color = c.ink2)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
         card.answers.take(2).forEach { a ->
             Column(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(Union.radius.inner))
                     .background(c.card2)
-                    .padding(12.dp),
+                    .padding(UnionSpacing.x12),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarDot(a.author, null, size = 26.dp)
                     Spacer(Modifier.width(6.dp))
                     Text(
                         a.author.nickname.ifBlank { a.author.username },
-                        fontSize = 12.sp,
+                        fontSize = UnionType.label,
                         color = c.ink2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(a.answer, fontSize = 15.sp, lineHeight = 23.sp, color = c.ink)
+                Text(a.answer, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
             }
         }
     }
@@ -648,12 +650,12 @@ internal fun LockedEnvelope(entry: Entry) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("时空胶囊 · 封存中", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.ink)
+                Text("时空胶囊 · 封存中", fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.ink)
                 Spacer(Modifier.height(3.dp))
                 Text(
                     entry.lockedUntil?.let { "${dayText(it)} 开启" } ?: "到时间才能打开",
                     fontFamily = UnionSerif,
-                    fontSize = 20.sp,
+                    fontSize = UnionType.title1,
                     color = c.goldInk,
                 )
             }
@@ -667,7 +669,7 @@ internal fun HelperTag() {
     val c = Union.colors
     Text(
         "小助手",
-        fontSize = 12.sp,
+        fontSize = UnionType.label,
         color = c.ink2,
         maxLines = 1,
         modifier = Modifier

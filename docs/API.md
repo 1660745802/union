@@ -47,7 +47,7 @@
 - `GET /api/v1/me/notifications` → `{ available, ntfy_url, topic, partner, event, capsule }`；`available=false` 表示站点没配 `NTFY_URL`。`PATCH` 同字段（布尔，可部分）；`POST /me/notifications/rotate` 换主题；`POST /me/notifications/test` → `{ sent }`（未配置返回 409）。
 - 订阅方式：ntfy App 订阅 `${ntfy_url}/${topic}`；主题名即凭据，界面应提示勿外传。
 
-## 5. 早晚安回执（P-C15）
+## 5. 早晚安回执（M7）
 需登录。**幂等**：同一用户同一天同一时段重复提交返回已有记录，不新增。时段是实例时区的「今天」。
 
 ### `POST /api/v1/greetings`
@@ -100,6 +100,27 @@
 - **`events`**：`repeat = 1` 的每年都列；`repeat = 0` 只列当年。
 - **`together_days`**：从 `couples.start_date` 到当年年末（或当前，取较早者）的天数，未设为 `null`。
 
+## 6.1 关系里程碑自动回顾
+
+### `GET /api/v1/milestones`
+需登录。返回 `{ today, together, items }`：
+- `together`：同 `/today` 的 `together`（未绑定为 `null`），`items` 为空数组。
+- `items`：`{ key, type: 'days'|'couple_anniversary'|'event_anniversary', title, date, days_until, reached, is_today, day?, years? }`，按 `date` 升序。包含第 100/365/520/1000 天、最近 10 个已到的恋爱周年 + 下一个、每个重复纪念日最近 5 次已到 + 下一个。
+- key：`days-100`、`couple-anniv-YYYY`、`event-anniv-<event_uid>-YYYY-MM-DD`。
+
+### `GET /api/v1/milestone-recap?key=<key>`
+需登录且已绑定（否则 409 `COUPLE_NOT_ACTIVE`）。返回 `{ recap }`：
+- `{ key, type, title, date, from, to, days_together, entry_count, photo_count, days_written, tags, photos, wishes_done, question_days, quote_a, quote_b }`。
+- 只汇总请求者可见的条目（`couple` 可见 + 自己写的），不含未解锁胶囊；`days-100` 的回顾区间是从在一起当天到第 100 天（累计），周年/纪念日为两次发生之间。
+- 还没到的里程碑返回 409「还没到这一天，到了再来看回顾」；未知 key 返回 404。
+
+## 6.2 旧照片批量导入 `POST /api/v1/photos/import`
+
+- 请求体 `{ items: [{ attachment_uid, captured_at? }], visibility?: 'couple'|'private', tz_offset_minutes?: -840..840 }`（最多 200 项）。
+- 先逐张 `POST /api/v1/attachments` 上传（上传 JPEG 时服务端解析 EXIF 拍摄时间写入 `attachments.captured_at`，附件响应含 `captured_at`）；导入时时间优先级：附件 EXIF → `items[].captured_at` → 附件 `created_at`。
+- 按本地日期一天归档为一条 `memo`（`source='import'`、`refs.imported_photos={date,count}`、`occurred_at` 为当天最早一张）；已挂在某个条目上的附件跳过，全部跳过时返回 400。
+- 响应 201 `{ entries, imported, days }`；默认 `couple`，未绑定时降级 `private`。
+
 ## 7. 评论分页 `GET /api/v1/entries/:uid/comments`
 
 - 参数：`limit`（默认 20，上限 50）、`cursor`（上一页返回的 `next_cursor`）、`order`（`asc` 默认 / `desc`）。
@@ -133,7 +154,7 @@
 | G-7 | `GET /api/v1/wishes/templates` 返回 `{items:[{cat,title}]}`（五类约 60 条）；`POST /api/v1/wishes/bulk {titles:string[]}`（≤10 条、一事务） | **已就绪**：实际路径 `POST /api/v1/wishes/batch {titles}` → `{items, skipped}`（不是 /bulk）；清单上限 99 |
 | G-8 | `GET /questions/today` 增 `together_days` / `run_days`（累计作答天数，无补签、无「断签」文案） | **已就绪**：独立接口 `GET /api/v1/questions/stats` → `{total_days, current_run, best_run, last_together_day, answered_today}`（没有塞进 /questions/today） |
 
-## 10. 服务端智能运营（P-AI）
+## 10. 服务端小助手 / 智能运营（P-AI，对应需求 O4）
 
 由**服务端**启用，用户不需要在设置里填任何密钥。配置有两种来源，**管理员在 `/admin` 保存的值（表 `ai_settings`）优先于环境变量**：
 
@@ -176,6 +197,7 @@
 
 - **题库扩充**：每周一次，未用过且未停用的题 < 60 时生成 20 道，写入 `questions`（`builtin=1, source='ai'`），按二字组相似度（≥0.6）与敏感词过滤、去重；库存充足也算本周完成；失败当天不重试、次日再试。
 - **小助手**：站点时区 9 点后，若明天是节日/节气/母亲父亲节/520/站点周年（或开张满 100 的倍数天）就发 1 条公开短帖，每天至多 1 条；同一节日已有未停用存稿（`ai_copy.kind='helper_post'`）直接复用，不再调模型；不使用任何情侣纪念日；管理员可用 `helper_posts:false` 关闭。
+- **小助手回帖**：站点时区 9 点后，从公开帖里挑一条「在等回复」的（72 小时内、非小助手本人、未被小助手回过；含问号/求助词，或满 45 分钟没人评论）温和回一句，每天至多 3 条，同一帖只回一次；不读附件与 couple/private 条目，涉及钱、联系方式、医疗、投诉的帖不接话；`source='system'` 故不进一问一答、不算活跃、也不再送审；管理员可用 `helper_comments:false` 单独关闭。
 - **运营周报**：为上一整周生成，输入为聚合数字 `{active_couples, total_couples, new_posts, new_public_posts, qa_assigned, qa_completed, qa_completion_rate, new_users, errors_5xx}`（含前一周对比），输出 3 条建议，存 `ai_weekly`，仅管理员可读。`errors_5xx` 来自 `ops_counters`（`aiRoutes` 的 `onResponse` 钩子计 5xx，因此 `aiRoutes` 须在其他路由之前注册）。
 - **公开内容审核**：新的公开条目/评论（≤10 条一批，每条截 300 字）只做标记，不删除、不通知作者；最多占每日额度 60%，失败退避 30 分钟；首次启用只回看最近 24 小时。
 

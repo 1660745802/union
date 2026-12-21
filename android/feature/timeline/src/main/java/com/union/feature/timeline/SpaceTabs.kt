@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.union.core.designsystem.Union
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 
 /** 时间轴页顶部分段：并集 / 只属于我 / 广场。自绘，每段命中高度 ≥44dp。 */
 @Composable
@@ -30,7 +32,7 @@ fun SpaceTabs(current: Space, onSelect: (Space) -> Unit, modifier: Modifier = Mo
             .fillMaxWidth()
             .clip(track)
             .background(c.sunken)
-            .padding(3.dp),
+            .padding(UnionSpacing.x3),
     ) {
         Space.entries.forEach { space ->
             val selected = space == current
@@ -45,7 +47,7 @@ fun SpaceTabs(current: Space, onSelect: (Space) -> Unit, modifier: Modifier = Mo
             ) {
                 Text(
                     space.label,
-                    fontSize = 14.sp,
+                    fontSize = UnionType.body,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) c.ink else c.ink2,
                 )

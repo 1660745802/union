@@ -8,6 +8,7 @@ import { dayKey } from '../src/modules/rituals/service.js';
 import { aiEnabled, chat, envConfig, extractJson, resolveSettings, setAiConfig, usedToday } from '../src/modules/ai/client.js';
 import { filterNewQuestions, generateQuestionsIfNeeded, similarity, unusedQuestionCount } from '../src/modules/ai/questions.js';
 import { cleanPost, occasionOn, runHelperPost, ensureHelperUser } from '../src/modules/ai/helper.js';
+import { cleanComment, pickCommentCandidate, runHelperComment, DAILY_CAP } from '../src/modules/ai/helper-comments.js';
 import { runWeeklyReport, weekStats } from '../src/modules/ai/report.js';
 import { runModeration } from '../src/modules/ai/moderation.js';
 import { runAiTick } from '../src/modules/ai/index.js';
@@ -362,6 +363,91 @@ describe('C. 站务小助手', () => {
     expect(m.fn).not.toHaveBeenCalled();
     await req(routes, 'PUT', '/api/v1/admin/ai/settings', { token: admin.token, body: { helper_posts: true } });
     expect((await runHelperPost()).status).toBe('posted');
+  });
+
+  it('回帖：给在等回复的公开帖写一条评论，不再重复，也不碰私密帖', async () => {
+    const author = await inviteAndRegister(ctx.app, admin.token, 'lili');
+    const other = await inviteAndRegister(ctx.app, admin.token, 'hank');
+    await makeCouple(ctx.app, other, await inviteAndRegister(ctx.app, admin.token, 'ming'), '2026-01-01');
+    setClock(() => at('2026-12-21', '10:00'));
+    const asked = await req(ctx.app, 'POST', '/api/v1/entries', {
+      token: author.token,
+      body: { kind: 'memo', content: '周末想带 ta 去看海，有推荐的城市吗？', visibility: 'public' },
+    });
+    // 太新的帖（不到 5 分钟）不接话
+    expect(pickCommentCandidate(0)).toBeNull();
+
+    setClock(() => at('2026-12-21', '12:00'));
+    const m = stubModel(() => ({ content: '“去海边吧，海边见！”' }));
+    const out = await runHelperComment();
+    expect(out.status).toBe('posted');
+    expect(m.calls[0]!.body.messages[1]!.content).toContain('推荐的城市');
+    expect(m.calls[0]!.body.messages[1]!.content).not.toContain('TOPSECRET');
+
+    const c = rows('SELECT e.*, u.nickname, u.role FROM entries e JOIN users u ON u.id = e.author_id WHERE e.uid = ?', out.entryUid)[0];
+    expect(c).toMatchObject({ kind: 'comment', parent_uid: asked.body.data.uid, visibility: 'public', source: 'system', nickname: '站里的小助手', role: 'bot' });
+    expect(c.content).toBe('去海边吧，海边见！');
+    // 同一帖不再回第二次
+    expect((await runHelperComment()).status).toBe('skipped');
+    expect(m.fn).toHaveBeenCalledTimes(1);
+    // 评论不计入公开帖统计，也不会被审核再次扫到
+    expect(rows("SELECT 1 FROM entries WHERE kind = 'comment' AND source = 'system' AND visibility = 'public'")).toHaveLength(1);
+  });
+
+  it('回帖：不发亲密/私密内容，不接涉及钱和联系方式的帖，每天最多 DAILY_CAP 条', async () => {
+    const author = await inviteAndRegister(ctx.app, admin.token, 'nana');
+    setClock(() => at('2026-12-21', '10:00'));
+    await req(ctx.app, 'POST', '/api/v1/entries', { token: author.token, body: { kind: 'memo', content: '私密内容 TOPSECRET-PRIVATE', visibility: 'private' } });
+    await req(ctx.app, 'POST', '/api/v1/entries', { token: author.token, body: { kind: 'memo', content: '加我微信 xhs-clubs，一起冲业绩？', visibility: 'public' } });
+    await req(ctx.app, 'POST', '/api/v1/entries', { token: author.token, body: { kind: 'memo', content: '普通的一天，没什么事', visibility: 'public' } });
+    const m = stubModel(() => ({ content: '加油呀，普通的一天也值得记下来。' }));
+
+    // 45 分钟内的普通帖不接话
+    expect(pickCommentCandidate(0, at('2026-12-21', '10:20') / 1000)).toBeNull();
+    setClock(() => at('2026-12-21', '12:00'));
+    expect(pickCommentCandidate(0)).toMatchObject({ text: expect.stringContaining('普通的一天') });
+
+    for (let i = 0; i < DAILY_CAP + 2; i++) {
+      await req(ctx.app, 'POST', '/api/v1/entries', { token: author.token, body: { kind: 'memo', content: `今天也想问你一句 ${i}？`, visibility: 'public' } });
+    }
+    // 新帖满 5 分钟后才接话，往后拨一点时钟
+    setClock(() => at('2026-12-21', '12:10'));
+    for (let i = 0; i < DAILY_CAP + 1; i++) await runHelperComment();
+    expect(m.fn).toHaveBeenCalledTimes(DAILY_CAP);
+    expect(rows("SELECT 1 FROM entries WHERE kind = 'comment' AND source = 'system'")).toHaveLength(DAILY_CAP);
+    // 私密与 couple 内容从未进过模型
+    for (const call of m.calls) expect(JSON.stringify(call.body.messages)).not.toContain('TOPSECRET-PRIVATE');
+  });
+
+  it('回帖：清晨不回、管理员可单独关、模型失败不写库也不抛错', async () => {
+    const author = await inviteAndRegister(ctx.app, admin.token, 'coco');
+    setClock(() => at('2026-12-21', '10:00'));
+    await req(ctx.app, 'POST', '/api/v1/entries', { token: author.token, body: { kind: 'memo', content: '周末去哪玩好呢？', visibility: 'public' } });
+
+    const m = stubModel(() => ({ content: '去公园走走就很舒服。' }));
+    setClock(() => at('2026-12-21', '07:30'));
+    expect((await runHelperComment()).status).toBe('skipped');
+
+    setClock(() => at('2026-12-21', '12:00'));
+    const off = await req(routes, 'PUT', '/api/v1/admin/ai/settings', { token: admin.token, body: { helper_comments: false } });
+    expect(off.body.data.helper_comments).toBe(false);
+    expect((await runHelperComment()).status).toBe('skipped');
+    expect(m.fn).not.toHaveBeenCalled();
+
+    await req(routes, 'PUT', '/api/v1/admin/ai/settings', { token: admin.token, body: { helper_comments: true } });
+    vi.unstubAllGlobals();
+    stubModel(() => ({ status: 502 }));
+    expect((await runHelperComment()).status).toBe('failed');
+    expect(rows("SELECT 1 FROM entries WHERE kind = 'comment' AND source = 'system'")).toHaveLength(0);
+  });
+
+  it('清理评论：去引号、限长、拒绝链接与自曝身份', () => {
+    expect(cleanComment('“好呀，去看看海吧。”')).toBe('好呀，去看看海吧。');
+    expect(cleanComment('可以呀 https://x.cn')).toBeNull();
+    expect(cleanComment('我是 AI 小助手，觉得你很棒')).toBeNull();
+    expect(cleanComment('作为一个小助手，我建议你去海边')).toBeNull();
+    expect(cleanComment('长'.repeat(200))!.length).toBeLessThanOrEqual(60);
+    expect(cleanComment('   ')).toBeNull();
   });
 
   it('模型失败或文案不合格：跳过，不发帖，不建账号', async () => {

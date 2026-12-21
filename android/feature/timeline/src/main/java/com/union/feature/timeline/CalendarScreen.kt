@@ -45,7 +45,9 @@ import com.union.core.designsystem.MemberRoles
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.UnionType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -69,7 +71,7 @@ fun CalendarScreen(
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,12 +89,12 @@ fun CalendarScreen(
                         onClick = onOpenAccount,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
                     Legend(Union.colors.a, "我")
                     if (state.data?.bound == true) Legend(Union.colors.b, "ta")
                     Legend(Union.colors.gold, "纪念日")
                 }
-                state.notice?.let { Text(it, color = Union.colors.aInk, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
+                state.notice?.let { Text(it, color = Union.colors.aInk, fontSize = UnionType.body, modifier = Modifier.padding(top = 6.dp)) }
                 state.error?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MutedText(it)
@@ -160,7 +162,7 @@ fun CalendarScreen(
 private fun Legend(color: androidx.compose.ui.graphics.Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(label, fontSize = 12.sp, color = Union.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+        Text(label, fontSize = UnionType.label, color = Union.colors.ink2, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -173,12 +175,12 @@ private fun MonthGrid(state: CalendarUiState, onSelect: (LocalDate) -> Unit) {
     val cells = (0 until lead).map { null } + (1..total).map { state.month.atDay(it) }
     Column {
         Row(Modifier.fillMaxWidth()) {
-            WEEK.forEach { Text(it, Modifier.weight(1f), fontSize = 12.sp, color = Union.colors.ink2) }
+            WEEK.forEach { Text(it, Modifier.weight(1f), fontSize = UnionType.label, color = Union.colors.ink2) }
         }
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
                 week.forEach { day ->
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(UnionSpacing.x2)) {
                         if (day != null) DayCell(day, state, today, onSelect)
                     }
                 }
@@ -221,14 +223,14 @@ private fun DayCell(day: LocalDate, state: CalendarUiState, today: LocalDate, on
     ) {
         Text(
             "${day.dayOfMonth}",
-            fontSize = 14.sp,
+            fontSize = UnionType.body,
             fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal,
             color = Union.colors.ink,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x2), modifier = Modifier.height(8.dp)) {
             if ((info?.mine ?: 0) > 0) Box(Modifier.size(5.dp).background(Union.colors.a, CircleShape))
             if ((info?.partner ?: 0) > 0) Box(Modifier.size(5.dp).background(Union.colors.b, CircleShape))
-            if ((info?.plans ?: 0) > 0) Text("·", fontSize = 8.sp, color = Union.colors.ink2)
+            if ((info?.plans ?: 0) > 0) Text("·", fontSize = UnionType.micro, color = Union.colors.ink2)
         }
         if (!info?.events.isNullOrEmpty()) {
             Box(Modifier.fillMaxSize()) {
@@ -255,9 +257,9 @@ private fun AddPlanDialog(
         onDismissRequest = onDismiss,
         title = { Text("${day.monthValue}月${day.dayOfMonth}日的安排") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
                 com.union.core.designsystem.UnionTextField(value = text, onValueChange = { text = it }, placeholder = "比如：一起看电影", modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                     TIME_OPTIONS.forEach { t ->
                         val on = t == time
                         Box(
@@ -269,7 +271,7 @@ private fun AddPlanDialog(
                                 .clickable { time = t }
                                 .padding(horizontal = 10.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(t.format(TIME_FMT), fontSize = 13.sp) }
+                        ) { Text(t.format(TIME_FMT), fontSize = UnionType.note) }
                     }
                 }
                 MutedText(if (bound) "情侣可见：ta 会在日历里看到" else "未绑定：只有你自己能看到")

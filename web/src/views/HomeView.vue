@@ -257,19 +257,19 @@ watch(() => route.query.compose, onQueryCompose);
 .page {
   max-width: 920px;
   margin: 0 auto;
-  padding: 14px 14px 40px;
+  padding: var(--sp-14) var(--sp-14) var(--sp-40);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-16);
 }
 .rail-scroll {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-10);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   margin: 0 -14px;
-  padding: 2px 14px 6px;
+  padding: var(--sp-2) var(--sp-14) var(--sp-6);
   scrollbar-width: none;
 }
 .rail-scroll::-webkit-scrollbar {
@@ -279,7 +279,7 @@ watch(() => route.query.compose, onQueryCompose);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(200px, 74%);
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .tabs {
   position: relative;
@@ -296,8 +296,8 @@ watch(() => route.query.compose, onQueryCompose);
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 6px 4px 12px;
-  font-size: 15px;
+  padding: var(--sp-6) var(--sp-4) var(--sp-12);
+  font-size: var(--fs-15);
   color: var(--color-ink-2);
   text-decoration: none;
   text-align: center;
@@ -330,17 +330,17 @@ watch(() => route.query.compose, onQueryCompose);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-12);
   width: 100%;
   min-height: 56px;
-  padding: 8px 10px 8px 22px;
+  padding: var(--sp-8) var(--sp-10) var(--sp-8) var(--sp-22);
   border: 0;
   border-radius: var(--r-card);
   background: var(--color-card);
   box-shadow: var(--sh-card);
   color: var(--color-ink-2);
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: var(--fs-title-3);
   text-align: left;
   cursor: pointer;
   transition: box-shadow 200ms var(--e-out), transform 200ms var(--e-out);
@@ -352,36 +352,36 @@ watch(() => route.query.compose, onQueryCompose);
 .entry-bar-cta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-6);
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--sp-16);
   border-radius: var(--r-pill);
   background: var(--color-a-ink);
   color: var(--color-on-primary);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-weight: 600;
   white-space: nowrap;
   flex: none;
 }
 .list.masonry {
   columns: 1;
-  column-gap: 18px;
+  column-gap: var(--sp-18);
 }
 .masonry-item {
   break-inside: avoid;
-  margin-bottom: 18px;
+  margin-bottom: var(--sp-18);
   display: block;
 }
 .skel-card {
-  padding: 14px;
+  padding: var(--sp-14);
   border-radius: var(--r-card);
   background: var(--color-card);
   box-shadow: var(--sh-card);
 }
 .skel-card .line {
   height: 12px;
-  margin-top: 10px;
+  margin-top: var(--sp-10);
   border-radius: 6px;
 }
 .more {
@@ -389,7 +389,7 @@ watch(() => route.query.compose, onQueryCompose);
 }
 .end {
   text-align: center;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   margin: 0;
 }
 /* 横向卡右侧 24px 渐隐，提示可以滑动（UI-REVIEW #12） */
@@ -408,11 +408,11 @@ watch(() => route.query.compose, onQueryCompose);
 }
 @media (max-width: 640px) {
   .page {
-    padding: 10px 14px calc(96px + env(safe-area-inset-bottom));
-    gap: 14px;
+    padding: var(--sp-10) var(--sp-14) calc(96px + env(safe-area-inset-bottom));
+    gap: var(--sp-14);
   }
   .tab {
-    font-size: 14px;
+    font-size: var(--fs-body-s);
   }
 }
 @media (min-width: 1024px) {
@@ -420,9 +420,9 @@ watch(() => route.query.compose, onQueryCompose);
     display: none;
   }
   .page {
-    padding: 24px 32px 56px;
+    padding: var(--sp-24) var(--sp-32) var(--sp-56);
     max-width: 880px;
-    gap: 20px;
+    gap: var(--sp-20);
   }
   /* 每列不小于 300px；放不下就单列（卡片 max 640） */
   .list.masonry {

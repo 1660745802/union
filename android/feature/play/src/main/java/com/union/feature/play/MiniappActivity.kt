@@ -346,32 +346,32 @@ class MiniappActivity : ComponentActivity() {
                     val cap = params.str("capability")
                     if (ensureGranted(cap)) reply(mapOf("granted" to true)) else denied(id, cap)
                 }
-                "state.get" -> {
+                "state.get" -> if (ensureGranted("storage")) {
                     val st = repo.state(slug)
                     reply(buildJsonObject {
                         putJson("state", buildJsonObject {
                             st.forEach { (k, v) -> putJson(k, buildJsonObject { put("value", v.value); put("rev", v.rev) }) }
                         })
                     })
-                }
-                "state.set" -> {
+                } else denied(id, "storage")
+                "state.set" -> if (ensureGranted("storage")) {
                     val key = params.str("key")
                     val value = params.str("value")
                     val expected = (params["expected_rev"] as? JsonPrimitive)?.content?.toIntOrNull()
                     val (k, rev) = repo.setState(slug, key, value, expected)
                     reply(mapOf("key" to k, "rev" to rev))
-                }
-                "state.clear" -> {
+                } else denied(id, "storage")
+                "state.clear" -> if (ensureGranted("storage")) {
                     repo.clearState(slug)
                     reply(mapOf("cleared" to true))
-                }
-                "scores.submit" -> {
+                } else denied(id, "storage")
+                "scores.submit" -> if (ensureGranted("scores")) {
                     val score = (params["score"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 0.0
                     val meta = params["meta"]?.let { runCatching { json.decodeFromString<Map<String, Any?>>(it.toString()) }.getOrNull() }
                     val (s, best) = repo.submitScore(slug, score, meta)
                     reply(mapOf("score" to s, "best" to best))
-                }
-                "scores.list" -> {
+                } else denied(id, "scores")
+                "scores.list" -> if (ensureGranted("scores")) {
                     val limit = (params["limit"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 20
                     val rows = repo.scores(slug, limit)
                     reply(buildJsonObject {
@@ -386,7 +386,7 @@ class MiniappActivity : ComponentActivity() {
                             }
                         })
                     })
-                }
+                } else denied(id, "scores")
                 "photos.random" -> {
                     if (ensureGranted("photos")) {
                         val count = (params["count"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1
@@ -414,7 +414,7 @@ class MiniappActivity : ComponentActivity() {
                         reply(mapOf("uid" to repo.publish(slug, content, uids)))
                     } else denied(id, "timeline")
                 }
-                "realtime.connect" -> {
+                "realtime.connect" -> if (ensureGranted("realtime")) {
                     if (!connected) {
                         connected = true
                         eventsJob = lifecycleScope.launch {
@@ -439,16 +439,20 @@ class MiniappActivity : ComponentActivity() {
                         }
                     }
                     reply(mapOf("connected" to true))
-                }
-                "realtime.send" -> reply(mapOf("delivered" to repo.publishEvent(slug, params["payload"])))
-                "realtime.presence" -> reply(mapOf("count" to repo.presence(slug)))
+                } else denied(id, "realtime")
+                "realtime.send" -> if (ensureGranted("realtime")) {
+                    reply(mapOf("delivered" to repo.publishEvent(slug, params["payload"])))
+                } else denied(id, "realtime")
+                "realtime.presence" -> if (ensureGranted("realtime")) {
+                    reply(mapOf("count" to repo.presence(slug)))
+                } else denied(id, "realtime")
                 "notify" -> {
                     if (ensureGranted("notify")) {
                         handler.post { Toast.makeText(this, params.str("text"), Toast.LENGTH_SHORT).show() }
                         reply(mapOf("ok" to true))
                     } else denied(id, "notify")
                 }
-                "haptic" -> {
+                "haptic" -> if (ensureGranted("haptic")) {
                     val style = params.str("style")
                     handler.post {
                         @Suppress("DEPRECATION")
@@ -458,7 +462,7 @@ class MiniappActivity : ComponentActivity() {
                         )
                     }
                     reply(mapOf("ok" to true))
-                }
+                } else denied(id, "haptic")
                 "title" -> {
                     val t = params.str("title")
                     handler.post { currentTitle = t }

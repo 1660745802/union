@@ -29,19 +29,46 @@
       --color-vis-couple: #ae4824;
   --color-vis-private: #5a534b;
   --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --font-serif: 'LXGW WenKai', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif;
+  /* 站点不打包字库：只列系统常见的中文衬线字体，缺字时退到 serif，
+     不再列 LXGW WenKai / Noto Serif SC 这类未加载的网页字体名（曾因此在多数设备上意外落到 SimSun）。 */
+  --font-serif: 'Songti SC', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  /* 站点不自带等宽/展示字库，统一落到系统字体，避免各处引用未定义变量后各退各的 */
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Noto Sans SC', monospace;
+  --font-display: var(--font-serif);
 }
 
 :root {
   color-scheme: light;
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 20px;
-  --s-6: 24px;
-  --s-8: 32px;
-  --s-10: 40px;
+  /* 间距刻度：--sp-<px> 为原始刻度（32px 以内按 2px 步进，以上按 8px 步进）；--s-N 是 N×4px 的别名。
+     组件的 gap / padding / margin 用 --sp-*，不要写裸 px（tools/check-type-scale.mjs 检查）。 */
+  --sp-2: 2px;
+  --sp-4: 4px;
+  --sp-6: 6px;
+  --sp-8: 8px;
+  --sp-10: 10px;
+  --sp-12: 12px;
+  --sp-14: 14px;
+  --sp-16: 16px;
+  --sp-18: 18px;
+  --sp-20: 20px;
+  --sp-22: 22px;
+  --sp-24: 24px;
+  --sp-26: 26px;
+  --sp-28: 28px;
+  --sp-30: 30px;
+  --sp-32: 32px;
+  --sp-40: 40px;
+  --sp-48: 48px;
+  --sp-56: 56px;
+  --sp-60: 60px;
+  --s-1: var(--sp-4);
+  --s-2: var(--sp-8);
+  --s-3: var(--sp-12);
+  --s-4: var(--sp-16);
+  --s-5: var(--sp-20);
+  --s-6: var(--sp-24);
+  --s-8: var(--sp-32);
+  --s-10: var(--sp-40);
   --r-xs: 6px;
   --r-sm: 10px;
   --r-md: 14px;
@@ -54,13 +81,27 @@
   --t-base: 200ms;
   --t-slow: 520ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --fs-display: 32px;
-  --fs-title-1: 24px;
-  --fs-title-2: 20px;
-  --fs-title-3: 17px;
-  --fs-body: 16px;
-  --fs-body-s: 14px;
+  /* 字号刻度：--fs-<px> 为原始刻度；--fs-<语义> 是语义别名。
+     组件里不要写裸 px，只用这两个之一（tools/check-type-scale.mjs 检查）。 */
+  --fs-9: 9px;
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-18: 18px;
+  --fs-22: 22px;
+  --fs-28: 28px;
+  --fs-34: 34px;
+  --fs-40: 40px;
+  --fs-44: 44px;
+  --fs-64: 64px;
+  --fs-84: 84px;
+  --fs-96: 96px;
   --fs-caption: 12px;
+  --fs-body-s: 14px;
+  --fs-body: 16px;
+  --fs-title-3: 17px;
+  --fs-title-2: 20px;
+  --fs-title-1: 24px;
+  --fs-display: 32px;
   /* ---- 视觉升级（docs/design/VISUAL-UPGRADE.md §3）---- */
   --card2: #fbf6ea;
   --surface-hero-a: var(--color-a-soft);
@@ -454,3 +495,8 @@ textarea.field {
     padding: 24px 32px 56px;
   }
 }
+
+/* 危险操作的二次确认按钮（行内确认用） */
+.btn.danger-text { color: var(--color-danger); font-weight: 600; }
+.reset-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+.reset-row .field { flex: 1 1 180px; min-width: 0; }

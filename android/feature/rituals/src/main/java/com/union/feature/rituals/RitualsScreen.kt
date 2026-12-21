@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import android.icu.util.ChineseCalendar
 import android.os.Build
 import android.provider.Settings
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import coil3.SingletonImageLoader
@@ -208,7 +210,7 @@ fun RitualsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = hPad, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
             ) {
                 // 顶栏标题 + 右上角「我」头像入口
                 Row(
@@ -218,7 +220,7 @@ fun RitualsScreen(
                 ) {
                     Text(
                         "我们",
-                        fontSize = 26.sp,
+                        fontSize = UnionType.n28,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
                         color = c.ink,
@@ -257,7 +259,7 @@ fun RitualsScreen(
                     ) {
                         Text(
                             feedback,
-                            fontSize = 13.sp,
+                            fontSize = UnionType.note,
                             color = if (state.error != null) c.danger else c.aInk,
                         )
                     }
@@ -271,7 +273,7 @@ fun RitualsScreen(
                                 .height(220.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("正在整理你们的记录…", fontSize = 14.sp, color = c.ink2)
+                            Text("正在整理你们的记录…", fontSize = UnionType.body, color = c.ink2)
                         }
                     }
                     !state.bound -> {
@@ -400,7 +402,7 @@ private fun CoupleHeaderCard(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = if (state.bound) "${state.myName} & ${state.partnerName}" else "${state.myName} · 还没绑定 ta",
-                fontSize = 17.sp,
+                fontSize = UnionType.title3,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
@@ -416,8 +418,8 @@ private fun CoupleHeaderCard(
             }
             Text(
                 text = sub,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                fontSize = UnionType.note,
+                lineHeight = UnionType.line18,
                 color = c.ink2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -428,7 +430,7 @@ private fun CoupleHeaderCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 "去绑定 →",
-                fontSize = 13.sp,
+                fontSize = UnionType.note,
                 fontWeight = FontWeight.Medium,
                 color = c.aInk,
             )
@@ -509,7 +511,7 @@ private fun SegmentedTabs(
             .fillMaxWidth()
             .height(56.dp)
             .softCard(RoundedCornerShape(Union.radius.pill), c.sunken, dark)
-            .padding(3.dp),
+            .padding(UnionSpacing.x3),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val tabWidth = maxWidth / tabs.size
@@ -547,7 +549,7 @@ private fun SegmentedTabs(
                         ) {
                             Text(
                                 tab.label,
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (active) c.ink else c.ink2,
                             )
@@ -598,7 +600,7 @@ private fun UnboundTabBody(
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16)) {
         SoloGuideCard(
             art = art,
             title = title,
@@ -616,8 +618,8 @@ private fun UnboundTabBody(
         ) {
             Text(
                 "未绑定期间，你随时可以先用「写一页」记下日常碎碎念（默认仅自己可见，绑定后可选情侣可见）；等 ta 加入后，专属的今日一问、99 件小事、纪念日和回忆都会自动开启。",
-                fontSize = 13.sp,
-                lineHeight = 21.sp,
+                fontSize = UnionType.note,
+                lineHeight = UnionType.line20,
                 color = c.ink2,
             )
         }
@@ -648,7 +650,7 @@ private fun SoloGuideCard(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
         ) {
             Image(
                 painter = painterResource(art),
@@ -660,7 +662,7 @@ private fun SoloGuideCard(
             )
             Text(
                 title,
-                fontSize = 20.sp,
+                fontSize = UnionType.title1,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
@@ -668,14 +670,14 @@ private fun SoloGuideCard(
             )
             Text(
                 body,
-                fontSize = 14.sp,
-                lineHeight = 23.sp,
+                fontSize = UnionType.body,
+                lineHeight = UnionType.line22,
                 color = c.ink2,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -687,7 +689,7 @@ private fun SoloGuideCard(
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(primaryLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+                    Text(primaryLabel, fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
                 }
                 Box(
                     modifier = Modifier
@@ -698,7 +700,7 @@ private fun SoloGuideCard(
                         .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(secondaryLabel, fontSize = 14.sp, color = c.ink2)
+                    Text(secondaryLabel, fontSize = UnionType.body, color = c.ink2)
                 }
             }
         }
@@ -717,7 +719,7 @@ private fun QuestionTabBody(
     val dark = isSystemInDarkTheme()
     val q = state.question
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16)) {
         if (q == null) {
             UnionEmpty(
                 art = R.drawable.empty_timeline,
@@ -735,8 +737,8 @@ private fun QuestionTabBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(UnionSpacing.x20),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     // 顶行：日期 + 连续/累计天数 pill（金底金墨）
                     Row(
@@ -744,7 +746,7 @@ private fun QuestionTabBody(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(formatMonthDayWeekday(q.day), fontSize = 13.sp, color = c.ink2)
+                        Text(formatMonthDayWeekday(q.day), fontSize = UnionType.note, color = c.ink2)
                         val stats = state.questionStats
                         if (stats != null && stats.totalDays > 0) {
                             val label = buildString {
@@ -759,7 +761,7 @@ private fun QuestionTabBody(
                             ) {
                                 Text(
                                     label,
-                                    fontSize = 12.sp,
+                                    fontSize = UnionType.label,
                                     fontWeight = FontWeight.Medium,
                                     color = c.goldInk,
                                 )
@@ -770,10 +772,10 @@ private fun QuestionTabBody(
                     // 24sp 衬线题目（核心排版要求）
                     Text(
                         q.text,
-                        fontSize = 24.sp,
+                        fontSize = UnionType.head,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = 36.sp,
+                        lineHeight = UnionType.line38,
                         color = c.ink,
                     )
 
@@ -802,8 +804,8 @@ private fun QuestionTabBody(
                         )
                         Text(
                             "双方都写完了，答案已揭晓，并生成了一条共享一页。",
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
+                            fontSize = UnionType.note,
+                            lineHeight = UnionType.line20,
                             color = c.ink2,
                         )
                     } else {
@@ -820,7 +822,7 @@ private fun QuestionTabBody(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                         ) {
                             BlurredHalfCard(
                                 modifier = Modifier.weight(1f),
@@ -855,7 +857,7 @@ private fun QuestionTabBody(
                                     .background(c.card2)
                                     .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                             ) {
                                 Icon(
                                     Icons.Outlined.HourglassEmpty,
@@ -865,8 +867,8 @@ private fun QuestionTabBody(
                                 )
                                 Text(
                                     "双方都写完了才会同时揭晓；你的答案已写好，等${state.partnerName}写完就一起看。",
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = UnionType.note,
+                                    lineHeight = UnionType.line20,
                                     color = c.ink,
                                 )
                             }
@@ -874,8 +876,8 @@ private fun QuestionTabBody(
                             if (q.partnerAnswered) {
                                 Text(
                                     "${state.partnerName} 已经写好了，写下你的答案就可以一起看。",
-                                    fontSize = 14.sp,
-                                    lineHeight = 21.sp,
+                                    fontSize = UnionType.body,
+                                    lineHeight = UnionType.line20,
                                     color = c.aInk,
                                 )
                             }
@@ -884,16 +886,16 @@ private fun QuestionTabBody(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .softCard(RoundedCornerShape(Union.radius.inner), c.paper, dark)
-                                    .padding(14.dp),
+                                    .padding(UnionSpacing.x14),
                             ) {
                                 Box(Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
                                     if (answerDraft.isEmpty()) {
-                                        Text("写下你的答案（最多 500 字）", fontSize = 15.sp, color = c.ink2)
+                                        Text("写下你的答案（最多 500 字）", fontSize = UnionType.bodyXL, color = c.ink2)
                                     }
                                     BasicTextField(
                                         value = answerDraft,
                                         onValueChange = onAnswerDraft,
-                                        textStyle = TextStyle(fontSize = 15.sp, lineHeight = 23.sp, color = c.ink),
+                                        textStyle = TextStyle(fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink),
                                         cursorBrush = SolidColor(c.aInk),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -904,7 +906,7 @@ private fun QuestionTabBody(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("${answerDraft.length}/500", fontSize = 12.sp, color = c.ink2)
+                                Text("${answerDraft.length}/500", fontSize = UnionType.label, color = c.ink2)
                                 val enabled = answerDraft.isNotBlank() && !state.answering
                                 Box(
                                     modifier = Modifier
@@ -917,7 +919,7 @@ private fun QuestionTabBody(
                                 ) {
                                     Text(
                                         if (state.answering) "提交中…" else "提交答案",
-                                        fontSize = 14.sp,
+                                        fontSize = UnionType.body,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (enabled) c.onPrimary else c.ink2,
                                     )
@@ -925,8 +927,8 @@ private fun QuestionTabBody(
                             }
                             Text(
                                 "双方都写完了才会同时揭晓；想到什么就写，不用顾虑对方怎么看。",
-                                fontSize = 13.sp,
-                                lineHeight = 20.sp,
+                                fontSize = UnionType.note,
+                                lineHeight = UnionType.line20,
                                 color = c.ink2,
                             )
                         }
@@ -946,16 +948,16 @@ private fun QuestionTabBody(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(UnionSpacing.x20),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 ) {
-                    Text("往年的今天 · ${formatMonthDayWeekday(replay.day)}", fontSize = 13.sp, color = c.goldInk)
+                    Text("往年的今天 · ${formatMonthDayWeekday(replay.day)}", fontSize = UnionType.note, color = c.goldInk)
                     Text(
                         replay.text,
-                        fontSize = 18.sp,
+                        fontSize = UnionType.title1,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = 27.sp,
+                        lineHeight = UnionType.line27,
                         color = c.ink,
                     )
                     replay.mine?.takeIf { it.isNotBlank() }?.let {
@@ -964,11 +966,11 @@ private fun QuestionTabBody(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Union.radius.inner))
                                 .background(c.aSoft)
-                                .padding(14.dp),
+                                .padding(UnionSpacing.x14),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(state.myName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.a)
-                                Text(it, fontSize = 15.sp, lineHeight = 22.sp, color = c.ink)
+                            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4)) {
+                                Text(state.myName, fontSize = UnionType.label, fontWeight = FontWeight.SemiBold, color = c.a)
+                                Text(it, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
                             }
                         }
                     }
@@ -978,11 +980,11 @@ private fun QuestionTabBody(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Union.radius.inner))
                                 .background(c.bSoft)
-                                .padding(14.dp),
+                                .padding(UnionSpacing.x14),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(state.partnerName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.b)
-                                Text(it, fontSize = 15.sp, lineHeight = 22.sp, color = c.ink)
+                            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4)) {
+                                Text(state.partnerName, fontSize = UnionType.label, fontWeight = FontWeight.SemiBold, color = c.b)
+                                Text(it, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
                             }
                         }
                     }
@@ -1020,7 +1022,7 @@ private fun PastQuestionsSection(
     val aName = if (state.mySlot == com.union.core.designsystem.MemberSlot.A) state.myName else state.partnerName
     val bName = if (state.mySlot == com.union.core.designsystem.MemberSlot.B) state.myName else state.partnerName
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1028,13 +1030,13 @@ private fun PastQuestionsSection(
         ) {
             Text(
                 "往期回答",
-                fontSize = 16.sp,
+                fontSize = UnionType.bodyXL,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
             )
             Text(
                 if (past.isNotEmpty()) "最近 ${past.size} 天" else "每天 1 题",
-                fontSize = 12.sp,
+                fontSize = UnionType.label,
                 color = c.ink2,
             )
         }
@@ -1061,7 +1063,7 @@ private fun PastQuestionsSection(
                             .heightIn(min = 64.dp)
                             .clickable(role = Role.Button) { onOpenPastQuestion(item) }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1070,7 +1072,7 @@ private fun PastQuestionsSection(
                         ) {
                             Text(
                                 formatMonthDayWeekday(item.day),
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 color = c.ink2,
                             )
                             Icon(
@@ -1082,7 +1084,7 @@ private fun PastQuestionsSection(
                         }
                         Text(
                             item.text,
-                            fontSize = 15.sp,
+                            fontSize = UnionType.bodyXL,
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
@@ -1091,7 +1093,7 @@ private fun PastQuestionsSection(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1101,7 +1103,7 @@ private fun PastQuestionsSection(
                             )
                             Text(
                                 "$aName：${item.mine ?: "未作答"}",
-                                fontSize = 13.sp,
+                                fontSize = UnionType.note,
                                 color = c.ink2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1109,7 +1111,7 @@ private fun PastQuestionsSection(
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1119,7 +1121,7 @@ private fun PastQuestionsSection(
                             )
                             Text(
                                 "$bName：${item.partner ?: "未揭晓"}",
-                                fontSize = 13.sp,
+                                fontSize = UnionType.note,
                                 color = c.ink2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1139,7 +1141,7 @@ private fun PastQuestionsSection(
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     Icon(
                         Icons.Outlined.HourglassEmpty,
@@ -1149,7 +1151,7 @@ private fun PastQuestionsSection(
                     )
                     Text(
                         "明天 00:00 有新的一问",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
@@ -1160,20 +1162,20 @@ private fun PastQuestionsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .softCard(RoundedCornerShape(Union.radius.card), c.card, dark, elevation = 4.dp)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(UnionSpacing.x20),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
                 Text(
                     "还没有往期回答",
-                    fontSize = 16.sp,
+                    fontSize = UnionType.bodyXL,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
                 Text(
                     "每天只有一道新问题。从明天起，答完的每一问都会自动收进这里，随时点开回看你们当时写下的话。",
-                    fontSize = 13.sp,
-                    lineHeight = 21.sp,
+                    fontSize = UnionType.note,
+                    lineHeight = UnionType.line20,
                     color = c.ink2,
                 )
                 Box(
@@ -1187,7 +1189,7 @@ private fun PastQuestionsSection(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     Icon(
                         Icons.Outlined.HourglassEmpty,
@@ -1197,7 +1199,7 @@ private fun PastQuestionsSection(
                     )
                     Text(
                         "明天 00:00 有新的一问",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
@@ -1226,7 +1228,7 @@ private fun WeekRhythmRow(
     val revealed = todayQuestion?.revealed == true
     val halfAnswered = !revealed && (todayQuestion?.answered == true || todayQuestion?.partnerAnswered == true)
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1256,7 +1258,7 @@ private fun WeekRhythmRow(
                 ) {
                     Text(
                         label,
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
                         color = when {
                             isToday && revealed -> c.goldInk
@@ -1274,7 +1276,7 @@ private fun WeekRhythmRow(
                 halfAnswered -> "今天已有一人写好，等对方写完这一格就会点亮。"
                 else -> "写完今天的一问，就会点亮本周的第一格。"
             },
-            fontSize = 12.sp,
+            fontSize = UnionType.label,
             color = c.ink2,
         )
     }
@@ -1298,8 +1300,8 @@ private fun PastQuestionDetailDialog(
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(UnionSpacing.x22),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1308,13 +1310,13 @@ private fun PastQuestionDetailDialog(
                 ) {
                     Text(
                         formatMonthDayWeekday(item.day),
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.goldInk,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         "关闭",
-                        fontSize = 14.sp,
+                        fontSize = UnionType.body,
                         color = c.ink2,
                         modifier = Modifier
                             .clip(RoundedCornerShape(Union.radius.pill))
@@ -1324,10 +1326,10 @@ private fun PastQuestionDetailDialog(
                 }
                 Text(
                     item.text,
-                    fontSize = 21.sp,
+                    fontSize = UnionType.titleXL,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 31.sp,
+                    lineHeight = UnionType.line31,
                     color = c.ink,
                 )
                 RevealedAnswerCard(
@@ -1368,25 +1370,25 @@ private fun RevealedAnswerCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Union.radius.inner))
             .background(bg)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(UnionSpacing.x14),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
         ) {
             SlotAvatar(name = name, slot = slot, avatarUid = avatarUid, size = 24.dp)
             Text(
                 if (isMe) "$name · 我" else name,
-                fontSize = 13.sp,
+                fontSize = UnionType.note,
                 fontWeight = FontWeight.SemiBold,
                 color = accent,
             )
         }
         Text(
             answer,
-            fontSize = 16.sp,
-            lineHeight = 25.sp,
+            fontSize = UnionType.bodyXL,
+            lineHeight = UnionType.line24,
             color = c.ink,
         )
     }
@@ -1414,17 +1416,17 @@ private fun BlurredHalfCard(
             .heightIn(min = 148.dp)
             .clip(RoundedCornerShape(Union.radius.inner))
             .background(bg)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(UnionSpacing.x12),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
         ) {
             SlotAvatar(name = label, slot = slot, avatarUid = avatarUid, size = 20.dp)
             Text(
                 label,
-                fontSize = 12.sp,
+                fontSize = UnionType.label,
                 fontWeight = FontWeight.SemiBold,
                 color = accent,
                 maxLines = 1,
@@ -1435,8 +1437,8 @@ private fun BlurredHalfCard(
         if (canSeeMine) {
             Text(
                 myAnswerText.orEmpty(),
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
+                fontSize = UnionType.body,
+                lineHeight = UnionType.line20,
                 color = c.ink,
             )
         } else {
@@ -1449,8 +1451,8 @@ private fun BlurredHalfCard(
             ) {
                 Text(
                     "答案藏在这里等你们一起翻开，写完以后就能看到彼此的心意。",
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
+                    fontSize = UnionType.note,
+                    lineHeight = UnionType.line20,
                     color = c.ink2,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1474,7 +1476,7 @@ private fun BlurredHalfCard(
                         .background(bg.copy(alpha = 0.88f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                 ) {
                     Icon(
                         Icons.Outlined.Lock,
@@ -1484,7 +1486,7 @@ private fun BlurredHalfCard(
                     )
                     Text(
                         caption,
-                        fontSize = 12.sp,
+                        fontSize = UnionType.label,
                         fontWeight = FontWeight.Medium,
                         color = accent,
                         maxLines = 1,
@@ -1527,15 +1529,15 @@ private fun WishesTabBody(
         label = "wishProgress",
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14)) {
         // 进度环卡
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, dark, elevation = 5.dp)
-                .padding(18.dp),
+                .padding(UnionSpacing.x18),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
         ) {
             Box(modifier = Modifier.size(66.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1565,27 +1567,27 @@ private fun WishesTabBody(
                 }
                 Text(
                     "${state.wishesDone}/$totalLimit",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4)) {
                 Text(
                     "一起做的 99 件小事",
-                    fontSize = 18.sp,
+                    fontSize = UnionType.title1,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
                 Text(
                     "已完成 ${state.wishesDone} 件 · 清单 $listCount 件",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     color = c.ink2,
                 )
                 Text(
                     "完成一件会自动生成一条里程碑。",
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                     color = c.ink2,
                 )
             }
@@ -1594,7 +1596,7 @@ private fun WishesTabBody(
         // 三个操作按钮：随机加 10 件 / 抽一张 / 模板库
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
         ) {
             ActionPill(
                 text = if (state.bulkBusy) "正在加…" else "随机加 10 件",
@@ -1626,24 +1628,24 @@ private fun WishesTabBody(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Union.radius.card))
                     .background(c.goldSoft)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(UnionSpacing.x18),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
             ) {
                 Text(
                     FALLBACK_WISH_CATS.firstOrNull { it.first == tpl.cat }?.second ?: "小事模板",
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                     fontWeight = FontWeight.Medium,
                     color = c.goldInk,
                 )
                 Text(
                     tpl.title,
-                    fontSize = 19.sp,
+                    fontSize = UnionType.title1,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 28.sp,
+                    lineHeight = UnionType.line27,
                     color = c.ink,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
                     ActionPill(
                         text = "加入清单",
                         primary = true,
@@ -1666,19 +1668,19 @@ private fun WishesTabBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(UnionSpacing.x16),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
             ) {
                 Text(
                     "模板库",
-                    fontSize = 17.sp,
+                    fontSize = UnionType.title3,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                 ) {
                     FALLBACK_WISH_CATS.forEach { (key, label) ->
                         val active = state.selectedTemplateCat == key
@@ -1693,7 +1695,7 @@ private fun WishesTabBody(
                         ) {
                             Text(
                                 label,
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (active) c.aInk else c.ink2,
                             )
@@ -1715,13 +1717,13 @@ private fun WishesTabBody(
                         ) {
                             Text(
                                 tpl.title,
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 color = if (already) c.ink2 else c.ink,
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(8.dp))
                             if (already) {
-                                Text("已在清单", fontSize = 12.sp, color = c.ink2)
+                                Text("已在清单", fontSize = UnionType.label, color = c.ink2)
                             } else {
                                 Box(
                                     modifier = Modifier
@@ -1730,7 +1732,7 @@ private fun WishesTabBody(
                                         .padding(horizontal = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("加入", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.aInk)
+                                    Text("加入", fontSize = UnionType.note, fontWeight = FontWeight.SemiBold, color = c.aInk)
                                 }
                             }
                         }
@@ -1749,17 +1751,17 @@ private fun WishesTabBody(
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
         ) {
             Box(modifier = Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
                 if (wishTitle.isEmpty()) {
-                    Text("想一起做的事…", fontSize = 15.sp, color = c.ink2)
+                    Text("想一起做的事…", fontSize = UnionType.bodyXL, color = c.ink2)
                 }
                 BasicTextField(
                     value = wishTitle,
                     onValueChange = onWishTitle,
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+                    textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
                     cursorBrush = SolidColor(c.aInk),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1778,7 +1780,7 @@ private fun WishesTabBody(
             ) {
                 Text(
                     "加入",
-                    fontSize = 14.sp,
+                    fontSize = UnionType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = if (canAdd) c.onPrimary else c.ink2,
                 )
@@ -1799,7 +1801,7 @@ private fun WishesTabBody(
             val activeWishes = state.wishes.filter { !it.done }
             val doneWishes = state.wishes.filter { it.done }
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
                 if (activeWishes.isNotEmpty()) {
                     Column(
                         modifier = Modifier
@@ -1847,17 +1849,17 @@ private fun WishesTabBody(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                             ) {
                                 Text(
                                     "已完成 ${doneWishes.size}",
-                                    fontSize = 14.sp,
+                                    fontSize = UnionType.body,
                                     fontWeight = FontWeight.Medium,
                                     color = c.ink2,
                                 )
                                 Text(
                                     if (showDone) "收起" else "展开",
-                                    fontSize = 12.sp,
+                                    fontSize = UnionType.label,
                                     color = c.ink2,
                                 )
                             }
@@ -1973,7 +1975,7 @@ private fun WishRow(
             ) {
                 Text(
                     "删除",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     fontWeight = FontWeight.Medium,
                     color = c.danger,
                 )
@@ -2037,14 +2039,14 @@ private fun WishRow(
                 Column(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
                     Text(
                         wish.title,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
+                        fontSize = UnionType.bodyXL,
+                        lineHeight = UnionType.line22,
                         color = if (wish.done) c.ink2 else c.ink,
                         textDecoration = if (wish.done) TextDecoration.LineThrough else TextDecoration.None,
                     )
                     wish.note?.takeIf { it.isNotBlank() }?.let { note ->
                         Spacer(Modifier.height(2.dp))
-                        Text(note, fontSize = 12.sp, lineHeight = 18.sp, color = c.ink2)
+                        Text(note, fontSize = UnionType.label, lineHeight = UnionType.line18, color = c.ink2)
                     }
                 }
 
@@ -2068,7 +2070,7 @@ private fun WishRow(
                         containerColor = c.card,
                     ) {
                         DropdownMenuItem(
-                            text = { Text("删除这件小事", fontSize = 14.sp, color = c.danger) },
+                            text = { Text("删除这件小事", fontSize = UnionType.body, color = c.danger) },
                             onClick = {
                                 menuOpen = false
                                 onRequestDelete()
@@ -2083,7 +2085,7 @@ private fun WishRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 44.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     Box(
                         modifier = Modifier
@@ -2094,20 +2096,20 @@ private fun WishRow(
                     ) {
                         Box(Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
                             if (completeNote.isEmpty()) {
-                                Text("补一句话（可选）", fontSize = 13.sp, color = c.ink2)
+                                Text("补一句话（可选）", fontSize = UnionType.note, color = c.ink2)
                             }
                             BasicTextField(
                                 value = completeNote,
                                 onValueChange = onCompleteNote,
                                 singleLine = true,
-                                textStyle = TextStyle(fontSize = 13.sp, color = c.ink),
+                                textStyle = TextStyle(fontSize = UnionType.note, color = c.ink),
                                 cursorBrush = SolidColor(c.aInk),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ActionPill(
@@ -2147,20 +2149,20 @@ private fun WishDeleteConfirmDialog(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(UnionSpacing.x22),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
                 Text(
                     "删除这件小事？",
-                    fontSize = 20.sp,
+                    fontSize = UnionType.title1,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
                 )
                 Text(
                     "确定删除「${wish.title}」吗？删除后不会再出现在清单里。",
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp,
+                    fontSize = UnionType.body,
+                    lineHeight = UnionType.line22,
                     color = c.ink2,
                 )
                 Row(
@@ -2175,7 +2177,7 @@ private fun WishDeleteConfirmDialog(
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("取消", fontSize = 14.sp, color = c.ink2)
+                        Text("取消", fontSize = UnionType.body, color = c.ink2)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
@@ -2187,7 +2189,7 @@ private fun WishDeleteConfirmDialog(
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("确认删除", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+                        Text("确认删除", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
                     }
                 }
             }
@@ -2207,7 +2209,7 @@ private fun EventsTabBody(
     val c = Union.colors
     val dark = isSystemInDarkTheme()
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14)) {
         // 在一起天数金卡
         val togetherShape = RoundedCornerShape(Union.radius.card)
         Box(
@@ -2220,11 +2222,11 @@ private fun EventsTabBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
             ) {
                 Text(
                     if (state.togetherDays > 0) "在一起第 ${state.togetherDays} 天" else "我们的纪念日",
-                    fontSize = 24.sp,
+                    fontSize = UnionType.head,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
@@ -2234,7 +2236,7 @@ private fun EventsTabBody(
                         state.startDate?.takeIf { it.isNotBlank() }?.let { append("从 ${com.union.core.designsystem.formatCoupleStart(it)} 起 · ") }
                         append("共记录了 ${state.events.size} 个重要日子")
                     },
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     color = c.goldInk,
                 )
             }
@@ -2250,7 +2252,7 @@ private fun EventsTabBody(
                 .clickable(role = Role.Button, onClick = onOpenAdd),
             contentAlignment = Alignment.Center,
         ) {
-            Text("＋ 添加纪念日", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+            Text("＋ 添加纪念日", fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
         }
 
         if (state.events.isEmpty()) {
@@ -2305,8 +2307,8 @@ private fun EventCard(
         modifier = Modifier
             .fillMaxWidth()
             .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(UnionSpacing.x16),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
     ) {
         // 收起时只留：名称 + 日期 + 「还有 N 天」；其余进详情
         Row(
@@ -2316,17 +2318,17 @@ private fun EventCard(
                 .clip(RoundedCornerShape(Union.radius.inner))
                 .clickable(role = Role.Button, onClickLabel = if (expanded) "收起详情" else "展开详情") { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
                 Text(
                     event.title,
-                    fontSize = 17.sp,
+                    fontSize = UnionType.title3,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
-                Text(dateText, fontSize = 13.sp, color = c.ink2)
+                Text(dateText, fontSize = UnionType.note, color = c.ink2)
             }
             Box(
                 modifier = Modifier
@@ -2334,7 +2336,7 @@ private fun EventCard(
                     .background(c.goldSoft)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text(countdown, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.goldInk, maxLines = 1)
+                Text(countdown, fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.goldInk, maxLines = 1)
             }
         }
 
@@ -2355,12 +2357,12 @@ private fun EventCard(
                 if (event.remind7) "提前 7 天" else null,
                 if (event.remind1) "提前 1 天" else null,
             ).joinToString(" · ").ifEmpty { "不提醒" }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(meta, fontSize = 13.sp, color = c.ink2)
-                Text("提醒：$remind", fontSize = 13.sp, color = c.ink2)
+            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4)) {
+                Text(meta, fontSize = UnionType.note, color = c.ink2)
+                Text("提醒：$remind", fontSize = UnionType.note, color = c.ink2)
                 Text(
                     if (creatorName != null) "${creatorName}添加的 · 双方都能编辑" else "双方都能编辑",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     color = c.ink2,
                 )
                 if (event.calendar == "lunar" && cleanLunar != null && cleanLunar.startsWith("闰")) {
@@ -2369,48 +2371,48 @@ private fun EventCard(
                     val matchedMonth = monthNames.firstOrNull { nonLeap.startsWith(it) }
                     Text(
                         if (matchedMonth != null) "没有闰${matchedMonth}月的年份按${nonLeap}提醒" else "没有闰月的年份按${nonLeap}提醒",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
                 if (event.note.isNotBlank()) {
-                    Text(event.note, fontSize = 14.sp, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(event.note, fontSize = UnionType.body, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x4), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Union.radius.pill)).clickable(role = Role.Button, onClick = onEdit).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("编辑", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.aInk) }
+                ) { Text("编辑", fontSize = UnionType.body, fontWeight = FontWeight.Medium, color = c.aInk) }
                 Box(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Union.radius.pill)).clickable(role = Role.Button, onClick = onToggleMemories).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(if (memoriesLoaded) "收起往年" else "往年", fontSize = 14.sp, color = c.ink2) }
+                ) { Text(if (memoriesLoaded) "收起往年" else "往年", fontSize = UnionType.body, color = c.ink2) }
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Union.radius.pill)).clickable(role = Role.Button, onClick = onDelete).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("删除", fontSize = 14.sp, color = c.danger) }
+                ) { Text("删除", fontSize = UnionType.body, color = c.danger) }
             }
         }
 
         if (expanded && memoriesLoaded) {
             when {
-                memories == null -> Text("正在整理往年记录…", fontSize = 13.sp, color = c.ink2)
-                memories.isEmpty() -> Text("还没有往年这一天的记录。", fontSize = 13.sp, color = c.ink2)
-                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                memories == null -> Text("正在整理往年记录…", fontSize = UnionType.note, color = c.ink2)
+                memories.isEmpty() -> Text("还没有往年这一天的记录。", fontSize = UnionType.note, color = c.ink2)
+                else -> Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                     memories.forEach { yearGroup ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Union.radius.inner))
                                 .background(c.card2)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                .padding(UnionSpacing.x12),
+                            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                         ) {
                             Text(
                                 "${yearGroup.year} 年 · ${yearGroup.date}",
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 fontWeight = FontWeight.SemiBold,
                                 color = c.goldInk,
                             )
@@ -2421,8 +2423,8 @@ private fun EventCard(
                                     ?: "一条记录"
                                 Text(
                                     "· $line",
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = UnionType.note,
+                                    lineHeight = UnionType.line20,
                                     color = c.ink,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -2450,24 +2452,24 @@ private fun MemoriesTabBody(
     val recap = state.recap
     val yr = state.yearRecap
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14)) {
         // 年度回顾入口（读 /api/v1/recap/year/:year，与 Web 对齐）
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, dark, elevation = 2.dp)
                 .clickable(role = Role.Button, onClick = onOpenYearRecap)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(UnionSpacing.x18),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
                     Text(
                         "${state.selectedYear} 年度回顾",
-                        fontSize = 18.sp,
+                        fontSize = UnionType.title1,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
                         color = c.ink,
@@ -2479,7 +2481,7 @@ private fun MemoriesTabBody(
                         } else {
                             "查看这一年的数字、12 月节奏、照片墙与两人摘录"
                         },
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
@@ -2494,7 +2496,7 @@ private fun MemoriesTabBody(
                 ) {
                     Text(
                         "看回顾 ›",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         fontWeight = FontWeight.SemiBold,
                         color = c.aInk,
                     )
@@ -2507,22 +2509,22 @@ private fun MemoriesTabBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(UnionSpacing.x18),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         ) {
             Text(
                 "那年今日",
-                fontSize = 18.sp,
+                fontSize = UnionType.title1,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
             )
             if (otd == null || otd.years.isEmpty()) {
-                Text("去年的今天还没有记录。", fontSize = 14.sp, color = c.ink2)
+                Text("去年的今天还没有记录。", fontSize = UnionType.body, color = c.ink2)
             } else {
                 otd.years.forEach { year ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${year.year} 年", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
+                        Text("${year.year} 年", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.ink)
                         year.items.forEach { item ->
                             val slot = com.union.core.designsystem.MemberRoles.slotFor(item.authorUid, null, item.authorName)
                             val bg = if (slot == com.union.core.designsystem.MemberSlot.B) c.bSoft else c.aSoft
@@ -2532,15 +2534,15 @@ private fun MemoriesTabBody(
                                     .clip(RoundedCornerShape(Union.radius.inner))
                                     .background(bg)
                                     .clickable { onOpenEntry(item.uid) }
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    .padding(UnionSpacing.x12),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                             ) {
                                 Text(
                                     "${item.authorName} · ${item.title.ifBlank { "这一页" }}",
-                                    fontSize = 12.sp,
+                                    fontSize = UnionType.label,
                                     color = c.ink2,
                                 )
-                                Text(item.content, fontSize = 15.sp, lineHeight = 22.sp, color = c.ink)
+                                Text(item.content, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
                             }
                         }
                     }
@@ -2553,17 +2555,17 @@ private fun MemoriesTabBody(
             modifier = Modifier
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(UnionSpacing.x18),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
         ) {
             Text(
                 "随手翻一页",
-                fontSize = 18.sp,
+                fontSize = UnionType.title1,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 color = c.ink,
             )
-            Text("随机从你们过去写过的页里翻出一张。", fontSize = 13.sp, color = c.ink2)
+            Text("随机从你们过去写过的页里翻出一张。", fontSize = UnionType.note, color = c.ink2)
             ActionPill(
                 text = if (state.randomBusy) "正在翻…" else "随机翻开一页",
                 primary = true,
@@ -2581,16 +2583,16 @@ private fun MemoriesTabBody(
                         .clip(RoundedCornerShape(Union.radius.inner))
                         .background(c.card2)
                         .clickable { onOpenEntry(entry.uid) }
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(UnionSpacing.x14),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                 ) {
                     Text(
                         "${entry.author.nickname.ifBlank { entry.author.username }} · ${entry.kind}",
-                        fontSize = 12.sp,
+                        fontSize = UnionType.label,
                         color = c.ink2,
                     )
-                    Text(snippet, fontSize = 16.sp, lineHeight = 24.sp, color = c.ink)
-                    Text("点开看整页 ›", fontSize = 12.sp, color = c.aInk)
+                    Text(snippet, fontSize = UnionType.bodyXL, lineHeight = UnionType.line24, color = c.ink)
+                    Text("点开看整页 ›", fontSize = UnionType.label, color = c.aInk)
                 }
             }
         }
@@ -2601,17 +2603,17 @@ private fun MemoriesTabBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(UnionSpacing.x18),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
             ) {
                 Text(
                     "这个月的我们 · ${recap.month}",
-                    fontSize = 18.sp,
+                    fontSize = UnionType.title1,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
                     color = c.ink,
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                     listOf(
                         "${recap.entryCount}" to "记录",
                         "${recap.photoCount}" to "照片",
@@ -2628,27 +2630,27 @@ private fun MemoriesTabBody(
                         ) {
                             Text(
                                 num,
-                                fontSize = 22.sp,
+                                fontSize = UnionType.titleXL,
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Bold,
                                 color = c.ink,
                             )
                             Spacer(Modifier.height(2.dp))
-                            Text(label, fontSize = 12.sp, color = c.ink2)
+                            Text(label, fontSize = UnionType.label, color = c.ink2)
                         }
                     }
                 }
                 if (recap.tags.isNotEmpty()) {
                     Text(
                         "常写的标签：" + recap.tags.joinToString("  ") { "#${it.tag}(${it.count})" },
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
                 if (recap.locations.isNotEmpty()) {
                     Text(
                         "一起去过：" + recap.locations.joinToString("、"),
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
@@ -2660,11 +2662,11 @@ private fun MemoriesTabBody(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Union.radius.inner))
                             .background(bg)
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(UnionSpacing.x12),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                     ) {
-                        Text(q.name.ifBlank { if (slot == com.union.core.designsystem.MemberSlot.A) "成员 A" else "成员 B" }, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.ink2)
-                        Text(cleanQuoteText(q.text), fontSize = 15.sp, lineHeight = 22.sp, color = c.ink)
+                        Text(q.name.ifBlank { if (slot == com.union.core.designsystem.MemberSlot.A) "成员 A" else "成员 B" }, fontSize = UnionType.label, fontWeight = FontWeight.SemiBold, color = c.ink2)
+                        Text(cleanQuoteText(q.text), fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
                     }
                 }
             }
@@ -2698,9 +2700,9 @@ private fun YearRecapDialog(
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.sheet), c.paper, dark, elevation = 8.dp)
                 .clickable(enabled = false) {}
-                .padding(22.dp)
+                .padding(UnionSpacing.x22)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
         ) {
             // 顶栏：标题 + 年份切换 + 关闭
             Row(
@@ -2709,7 +2711,7 @@ private fun YearRecapDialog(
             ) {
                 Text(
                     "${state.selectedYear} 年度回顾",
-                    fontSize = 22.sp,
+                    fontSize = UnionType.titleXL,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
@@ -2717,7 +2719,7 @@ private fun YearRecapDialog(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                 ) {
                     Box(
                         modifier = Modifier
@@ -2730,13 +2732,13 @@ private fun YearRecapDialog(
                     ) {
                         Text(
                             "‹",
-                            fontSize = 20.sp,
+                            fontSize = UnionType.title1,
                             color = if (state.selectedYear > 2024) c.ink else c.line,
                         )
                     }
                     Text(
                         "${state.selectedYear}",
-                        fontSize = 15.sp,
+                        fontSize = UnionType.bodyXL,
                         fontWeight = FontWeight.SemiBold,
                         color = c.ink,
                     )
@@ -2751,7 +2753,7 @@ private fun YearRecapDialog(
                     ) {
                         Text(
                             "›",
-                            fontSize = 20.sp,
+                            fontSize = UnionType.title1,
                             color = if (state.selectedYear < currentYear) c.ink else c.line,
                         )
                     }
@@ -2764,17 +2766,17 @@ private fun YearRecapDialog(
                             .clickable(role = Role.Button, onClick = onClose),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("✕", fontSize = 16.sp, color = c.ink)
+                        Text("✕", fontSize = UnionType.bodyXL, color = c.ink)
                     }
                 }
             }
 
             if (state.yearRecapLoading && yr == null) {
-                Text("正在整理这一年的记录…", fontSize = 14.sp, color = c.ink2)
+                Text("正在整理这一年的记录…", fontSize = UnionType.body, color = c.ink2)
             } else if (yr == null) {
                 Text(
                     state.error ?: "这一年还没有可以汇总的记录。",
-                    fontSize = 14.sp,
+                    fontSize = UnionType.body,
                     color = c.ink2,
                 )
             } else {
@@ -2787,11 +2789,11 @@ private fun YearRecapDialog(
                     add("${yr.wishesDone}" to "完成小事")
                     add("${yr.events.size}" to "纪念日")
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                     metrics.chunked(3).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                         ) {
                             rowItems.forEach { (value, label) ->
                                 Column(
@@ -2802,16 +2804,16 @@ private fun YearRecapDialog(
                                         .border(1.dp, c.line.copy(alpha = 0.6f), RoundedCornerShape(Union.radius.inner))
                                         .padding(vertical = 12.dp, horizontal = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2),
                                 ) {
                                     Text(
                                         value,
-                                        fontSize = 24.sp,
+                                        fontSize = UnionType.head,
                                         fontFamily = FontFamily.Serif,
                                         fontWeight = FontWeight.Bold,
                                         color = c.ink,
                                     )
-                                    Text(label, fontSize = 12.sp, color = c.ink2)
+                                    Text(label, fontSize = UnionType.label, color = c.ink2)
                                 }
                             }
                             repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
@@ -2825,12 +2827,12 @@ private fun YearRecapDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Union.radius.card))
                         .background(c.card)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(UnionSpacing.x16),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 ) {
                     Text(
                         "12 个月节奏",
-                        fontSize = 16.sp,
+                        fontSize = UnionType.bodyXL,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
                         color = c.ink,
@@ -2844,7 +2846,7 @@ private fun YearRecapDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(148.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x5),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         byMonth.forEach { (month, count) ->
@@ -2861,7 +2863,7 @@ private fun YearRecapDialog(
                                 verticalArrangement = Arrangement.Bottom,
                             ) {
                                 if (count > 0) {
-                                    Text("$count", fontSize = 12.sp, color = c.ink2)
+                                    Text("$count", fontSize = UnionType.label, color = c.ink2)
                                     Spacer(Modifier.height(2.dp))
                                 }
                                 Box(
@@ -2874,7 +2876,7 @@ private fun YearRecapDialog(
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     "${month}月",
-                                    fontSize = 12.sp,
+                                    fontSize = UnionType.label,
                                     color = if (month == peakMonth) c.aInk else c.ink2,
                                     maxLines = 1,
                                 )
@@ -2889,8 +2891,8 @@ private fun YearRecapDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Union.radius.card))
                         .background(c.card)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(UnionSpacing.x16),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2898,25 +2900,25 @@ private fun YearRecapDialog(
                     ) {
                         Text(
                             "这一年里的照片",
-                            fontSize = 16.sp,
+                            fontSize = UnionType.bodyXL,
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
                             modifier = Modifier.weight(1f),
                         )
-                        Text("${yr.photoCount} 张", fontSize = 12.sp, color = c.ink2)
+                        Text("${yr.photoCount} 张", fontSize = UnionType.label, color = c.ink2)
                     }
                     val wall = yr.photos.take(9)
                     if (wall.isEmpty()) {
-                        Text("这一年还没有放进相册的照片。", fontSize = 13.sp, color = c.ink2)
+                        Text("这一年还没有放进相册的照片。", fontSize = UnionType.note, color = c.ink2)
                     } else {
                         val context = LocalContext.current
                         val loader = remember(context) { SingletonImageLoader.get(context) }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                             wall.chunked(3).forEach { rowUids ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                                 ) {
                                     rowUids.forEach { uid ->
                                         val url = mediaUrl("/api/v1/attachments/$uid")
@@ -2957,7 +2959,7 @@ private fun YearRecapDialog(
                                                     ) {
                                                         Text(
                                                             "重试",
-                                                            fontSize = 12.sp,
+                                                            fontSize = UnionType.label,
                                                             color = c.ink2,
                                                         )
                                                     }
@@ -2985,19 +2987,19 @@ private fun YearRecapDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Union.radius.card))
                         .background(c.card)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(UnionSpacing.x16),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 ) {
                     Text(
                         "两人各一句",
-                        fontSize = 16.sp,
+                        fontSize = UnionType.bodyXL,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
                         color = c.ink,
                     )
                     val quotes = listOfNotNull(yr.quoteA, yr.quoteB)
                     if (quotes.isEmpty()) {
-                        Text("这一年还没有写下值得摘录的一句话。", fontSize = 13.sp, color = c.ink2)
+                        Text("这一年还没有写下值得摘录的一句话。", fontSize = UnionType.note, color = c.ink2)
                     } else {
                         quotes.forEach { q ->
                             val slot = com.union.core.designsystem.MemberRoles.slotFor(q.uid, null, q.name)
@@ -3008,20 +3010,20 @@ private fun YearRecapDialog(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(Union.radius.inner))
                                     .background(bg)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    .padding(UnionSpacing.x14),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                             ) {
                                 Text(
                                     q.name.ifBlank { if (slot == com.union.core.designsystem.MemberSlot.A) "成员 A" else "成员 B" },
-                                    fontSize = 13.sp,
+                                    fontSize = UnionType.note,
                                     fontWeight = FontWeight.SemiBold,
                                     color = accent,
                                 )
                                 Text(
                                     "「${cleanQuoteText(q.text)}」",
-                                    fontSize = 16.sp,
+                                    fontSize = UnionType.bodyXL,
                                     fontFamily = FontFamily.Serif,
-                                    lineHeight = 24.sp,
+                                    lineHeight = UnionType.line24,
                                     color = c.ink,
                                 )
                             }
@@ -3033,7 +3035,7 @@ private fun YearRecapDialog(
                 if (yr.tags.isNotEmpty()) {
                     Text(
                         "这一年的关键词：" + yr.tags.take(6).joinToString("  ") { "#${it.tag}(${it.count})" },
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.ink2,
                     )
                 }
@@ -3073,7 +3075,7 @@ private fun ActionPill(
     ) {
         Text(
             text,
-            fontSize = 14.sp,
+            fontSize = UnionType.body,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Medium,
             color = fg,
             maxLines = 1,
@@ -3196,15 +3198,15 @@ private fun EventEditorDialog(
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
-                    .padding(22.dp),
+                    .padding(UnionSpacing.x22),
             ) {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
                 ) {
                     Text(
                         if (existing == null) "添加纪念日" else "编辑纪念日",
-                        fontSize = 20.sp,
+                        fontSize = UnionType.title1,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
                         color = c.ink,
@@ -3219,12 +3221,12 @@ private fun EventEditorDialog(
                                 .clip(RoundedCornerShape(Union.radius.inner))
                                 .background(c.card2)
                                 .border(1.dp, c.line, RoundedCornerShape(Union.radius.inner))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                .padding(UnionSpacing.x12),
+                            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                         ) {
                             Text(
                                 "选择农历日期",
-                                fontSize = 13.sp,
+                                fontSize = UnionType.note,
                                 fontWeight = FontWeight.SemiBold,
                                 color = c.ink,
                             )
@@ -3233,7 +3235,7 @@ private fun EventEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("农历年份", fontSize = 13.sp, color = c.ink2)
+                                Text("农历年份", fontSize = UnionType.note, color = c.ink2)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
@@ -3244,11 +3246,11 @@ private fun EventEditorDialog(
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("‹", fontSize = 20.sp, color = if (lunarYear > 2000) c.ink else c.line)
+                                        Text("‹", fontSize = UnionType.title1, color = if (lunarYear > 2000) c.ink else c.line)
                                     }
                                     Text(
                                         "${lunarYear} 年",
-                                        fontSize = 15.sp,
+                                        fontSize = UnionType.bodyXL,
                                         fontWeight = FontWeight.SemiBold,
                                         color = c.ink,
                                     )
@@ -3261,16 +3263,16 @@ private fun EventEditorDialog(
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("›", fontSize = 20.sp, color = if (lunarYear < 2040) c.ink else c.line)
+                                        Text("›", fontSize = UnionType.title1, color = if (lunarYear < 2040) c.ink else c.line)
                                     }
                                 }
                             }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                                 LunarPickerHelper.MONTHS.chunked(6).forEachIndexed { rowIdx, rowMonths ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                                     ) {
                                         rowMonths.forEachIndexed { colIdx, label ->
                                             val mNum = rowIdx * 6 + colIdx + 1
@@ -3291,7 +3293,7 @@ private fun EventEditorDialog(
                                             ) {
                                                 Text(
                                                     label,
-                                                    fontSize = 12.sp,
+                                                    fontSize = UnionType.label,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                     color = if (selected) c.aInk else c.ink2,
                                                     maxLines = 1,
@@ -3307,7 +3309,7 @@ private fun EventEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("农历日期", fontSize = 13.sp, color = c.ink2)
+                                Text("农历日期", fontSize = UnionType.note, color = c.ink2)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val minD = LunarPickerHelper.maxDayOf(lunarYear, lunarMonth)
                                     Box(
@@ -3319,11 +3321,11 @@ private fun EventEditorDialog(
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("‹", fontSize = 20.sp, color = if (lunarDay > 1) c.ink else c.line)
+                                        Text("‹", fontSize = UnionType.title1, color = if (lunarDay > 1) c.ink else c.line)
                                     }
                                     Text(
                                         LunarPickerHelper.dayLabel(lunarDay),
-                                        fontSize = 15.sp,
+                                        fontSize = UnionType.bodyXL,
                                         fontWeight = FontWeight.SemiBold,
                                         color = c.ink,
                                     )
@@ -3336,14 +3338,14 @@ private fun EventEditorDialog(
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("›", fontSize = 20.sp, color = if (lunarDay < minD) c.ink else c.line)
+                                        Text("›", fontSize = UnionType.title1, color = if (lunarDay < minD) c.ink else c.line)
                                     }
                                 }
                             }
 
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                             ) {
                                 listOf(1 to "初一", 7 to "初七", 15 to "十五", 20 to "二十", 25 to "廿五").forEach { (dNum, dLabel) ->
                                     val selected = dNum == lunarDay
@@ -3363,7 +3365,7 @@ private fun EventEditorDialog(
                                     ) {
                                         Text(
                                             dLabel,
-                                            fontSize = 12.sp,
+                                            fontSize = UnionType.label,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                             color = if (selected) c.aInk else c.ink2,
                                         )
@@ -3373,7 +3375,7 @@ private fun EventEditorDialog(
 
                             Text(
                                 "对应公历 $date",
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 color = c.ink2,
                             )
                         }
@@ -3381,8 +3383,8 @@ private fun EventEditorDialog(
                         DialogField(value = date, onValue = { date = it }, hint = "日期（YYYY-MM-DD，如 2025-12-20）")
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                             TogglePill("每年重复", repeat) { repeat = !repeat }
                             TogglePill("按农历每年过", lunar) {
                                 val next = !lunar
@@ -3394,7 +3396,7 @@ private fun EventEditorDialog(
                                 lunar = next
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                             TogglePill("7 天前提醒", remind7) { remind7 = !remind7 }
                             TogglePill("1 天前提醒", remind1) { remind1 = !remind1 }
                         }
@@ -3412,7 +3414,7 @@ private fun EventEditorDialog(
                                 .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("取消", fontSize = 14.sp, color = c.ink2)
+                            Text("取消", fontSize = UnionType.body, color = c.ink2)
                         }
                         Spacer(Modifier.width(8.dp))
                         val canSave = title.isNotBlank() && date.trim().matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
@@ -3429,7 +3431,7 @@ private fun EventEditorDialog(
                         ) {
                             Text(
                                 "保存",
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (canSave) c.onPrimary else c.ink2,
                             )
@@ -3459,20 +3461,20 @@ private fun DeleteEventConfirmDialog(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(UnionSpacing.x22),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
                 Text(
                     "删除纪念日？",
-                    fontSize = 20.sp,
+                    fontSize = UnionType.title1,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
                 )
                 Text(
                     "确定删除「${event.title}」吗？删除后不再出现在日历与提醒中。",
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp,
+                    fontSize = UnionType.body,
+                    lineHeight = UnionType.line22,
                     color = c.ink2,
                 )
                 Row(
@@ -3487,7 +3489,7 @@ private fun DeleteEventConfirmDialog(
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("取消", fontSize = 14.sp, color = c.ink2)
+                        Text("取消", fontSize = UnionType.body, color = c.ink2)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
@@ -3499,7 +3501,7 @@ private fun DeleteEventConfirmDialog(
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("确认删除", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+                        Text("确认删除", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
                     }
                 }
             }
@@ -3540,7 +3542,7 @@ private fun TogglePill(
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = UnionType.note,
             fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
             color = if (checked) c.aInk else c.ink2,
         )

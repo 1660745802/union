@@ -69,25 +69,25 @@ onMounted(() => {
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 16px 14px 30px;
+  padding: var(--sp-16) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .grow {
   flex: 1;
 }
 .hint {
-  font-size: 13px;
+  font-size: var(--fs-13);
   margin: 0;
 }
 .list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 </style>

@@ -7,14 +7,14 @@ kotlinx.serialization、DataStore 存会话、WorkManager 同步、Glance 小组
 ## 模块
 
 ```
-app/                 外壳：MainActivity、底部导航（今天/我们/玩乐/关系/我）、路由
+app/                 外壳：MainActivity、底部导航（今天/我们/工具箱/关系/我）、路由
 core/                网络（Retrofit + 鉴权刷新）、DTO、DataStore、Room、设计系统
 feature/auth/        登录 / 注册 / 首次 setup、服务器地址设置
 feature/timeline/    并集时间轴、条目卡片、条目详情与评论、撰写（图片/胶囊/可见性）
 feature/rituals/     我们：今日一问 / 99 件小事 / 纪念日 / 那年今日 / 随机翻页 / 月刊
 feature/social/      关系：情侣绑定、屏蔽、搜索用户
 feature/me/          我：资料、默认可见性、改密、回收站、服务器地址、退出
-feature/play/        玩乐：小应用列表 + WebView 宿主（window.union 桥 + SSE 实时）
+feature/play/        工具箱：小应用列表 + WebView 宿主（window.union 桥 + SSE 实时）
 ```
 
 feature 之间不互相依赖，只依赖 `core`。
@@ -63,6 +63,6 @@ cd android
 
 ## 已知说明
 
-- 离线优先的 pending_ops 队列与 change_log 增量同步已设计在 ARCHITECTURE.md，客户端当前实现到
-  「在线拉取 + 本地缓存」，离线写队列在后续里程碑补齐。
-- 桌面小组件（Glance）与分享直达在 M5 计划中，尚未实现。
+- 离线写队列（`PendingQueue`）已实现；change_log 增量流与 `/sync/snapshot` 重对齐客户端尚未接入，当前是「在线拉取 + 本地缓存」。
+- 桌面小组件（Glance，1×2 / 2×2 / 4×2）与系统分享直达已实现（M4）。
+- App 内更新安装后的自启动未在真机验证（见 `../docs/TODO.md`）。

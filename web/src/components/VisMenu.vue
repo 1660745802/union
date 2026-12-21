@@ -126,14 +126,14 @@ onBeforeUnmount(() => {
 .vm-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-6);
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--sp-12);
   border-radius: var(--r-pill);
   border: 1px solid var(--color-line-ctl);
   background: var(--color-card);
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -144,10 +144,10 @@ onBeforeUnmount(() => {
   flex: none;
 }
 .vm.compact .vm-btn {
-  padding: 0 10px;
+  padding: 0 var(--sp-10);
   min-width: 44px;
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-6);
 }
 .vm-dot {
   display: none;
@@ -158,14 +158,14 @@ onBeforeUnmount(() => {
 }
 /* 徽标：任何宽度都是 图标 16 + 文字 12（UI-REVIEW #4） */
 .vm.compact .vm-btn svg { width: 16px; height: 16px; }
-.vm.compact .vm-txt { font-size: 12px; }
+.vm.compact .vm-txt { font-size: var(--fs-caption); }
 .vm.compact .vm-dot { display: none; }
 .vm-label {
   color: var(--color-ink-2);
-  font-size: 13px;
+  font-size: var(--fs-13);
 }
 .caret {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .vm-txt {
@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
   min-width: 248px;
   max-width: min(300px, 86vw);
   margin: 0;
-  padding: 6px;
+  padding: var(--sp-6);
   list-style: none;
   background: var(--color-card);
   border: 1px solid var(--color-line);
@@ -194,10 +194,10 @@ onBeforeUnmount(() => {
 .vm-opt {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-10);
   width: 100%;
   min-height: 56px;
-  padding: 6px 10px;
+  padding: var(--sp-6) var(--sp-10);
   border: 0;
   border-radius: 12px;
   background: none;
@@ -231,11 +231,11 @@ onBeforeUnmount(() => {
   line-height: 1.35;
 }
 .vm-name {
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-weight: 600;
 }
 .vm-hint {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .vm-opt.locked {
@@ -246,8 +246,8 @@ onBeforeUnmount(() => {
   color: var(--color-ink-2);
 }
 .vm-why {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .vm-check {
@@ -255,11 +255,11 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 .vm-note {
-  padding: 8px 10px 6px;
-  font-size: 13px;
+  padding: var(--sp-8) var(--sp-10) var(--sp-6);
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
   border-top: 1px dashed var(--color-line);
-  margin-top: 4px;
+  margin-top: var(--sp-4);
 }
 .vm-pop-enter-active {
   transition: opacity 160ms var(--e-out), transform 160ms var(--e-out);

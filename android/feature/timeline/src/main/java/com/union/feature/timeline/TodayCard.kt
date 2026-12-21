@@ -72,6 +72,8 @@ import com.union.core.designsystem.MemberSlot
 import com.union.core.designsystem.PaperGrain
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
 import com.union.core.network.dto.TodaySummary
@@ -103,7 +105,7 @@ fun TodayHeader(
     onRetryToday: () -> Unit = {},
     onCompose: (ComposeMode) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16)) {
         TodayHero(
             todayFailed = todayFailed,
             onRetryToday = onRetryToday,
@@ -179,7 +181,7 @@ private fun TodayHero(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("今天的信息没拉到", fontSize = 14.sp, color = c.ink2)
+            Text("今天的信息没拉到", fontSize = UnionType.body, color = c.ink2)
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier
@@ -190,7 +192,7 @@ private fun TodayHero(
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("重试", fontSize = 14.sp, color = c.ink)
+                Text("重试", fontSize = UnionType.body, color = c.ink)
             }
         }
         return
@@ -240,11 +242,11 @@ private fun TodayHero(
 
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(todayLabel(), fontSize = 13.sp, color = c.ink2, modifier = Modifier.weight(1f))
+                Text(todayLabel(), fontSize = UnionType.note, color = c.ink2, modifier = Modifier.weight(1f))
                 togetherHeroBadge(today)?.let { badgeText ->
                     Text(
                         badgeText,
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = c.goldInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -259,47 +261,47 @@ private fun TodayHero(
             }
             Spacer(Modifier.height(14.dp))
             if (firstDay) {
-                Text("今天开始记录", fontFamily = UnionSerif, fontSize = 40.sp, lineHeight = 48.sp, color = c.ink)
-                Text("从今天起，一起写下去", fontSize = 14.sp, color = c.ink2, modifier = Modifier.padding(top = 4.dp))
+                Text("今天开始记录", fontFamily = UnionSerif, fontSize = UnionType.n40, lineHeight = UnionType.line44, color = c.ink)
+                Text("从今天起，一起写下去", fontSize = UnionType.body, color = c.ink2, modifier = Modifier.padding(top = 4.dp))
             } else if (!bound && soloMode) {
                 // P-C10 单人模式首页：一个人，也很好
-                Text("一个人，也很好", fontFamily = UnionSerif, fontSize = 34.sp, lineHeight = 42.sp, color = c.ink)
+                Text("一个人，也很好", fontFamily = UnionSerif, fontSize = UnionType.n32, lineHeight = UnionType.line44, color = c.ink)
                 Spacer(Modifier.height(4.dp))
                 if (soloFirstDay) {
-                    Text("今天开始记录", fontFamily = UnionSerif, fontSize = 36.sp, lineHeight = 44.sp, color = c.ink)
+                    Text("今天开始记录", fontFamily = UnionSerif, fontSize = UnionType.n40, lineHeight = UnionType.line44, color = c.ink)
                 } else {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("已记录 ", fontSize = 14.sp, color = c.ink2, modifier = Modifier.padding(bottom = 14.dp))
+                        Text("已记录 ", fontSize = UnionType.body, color = c.ink2, modifier = Modifier.padding(bottom = 14.dp))
                         Text(
                             "$number",
                             fontFamily = UnionSerif,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 64.sp,
-                            lineHeight = 68.sp,
+                            fontSize = UnionType.n64,
+                            lineHeight = UnionType.line68,
                             color = c.ink,
                         )
-                        Text("天", fontSize = 16.sp, color = c.ink2, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
+                        Text("天", fontSize = UnionType.bodyXL, color = c.ink2, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
                     }
                 }
             } else {
-                Text(if (bound) "在一起" else "已经记录", fontSize = 14.sp, color = c.ink2)
+                Text(if (bound) "在一起" else "已经记录", fontSize = UnionType.body, color = c.ink2)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         "$number",
                         fontFamily = UnionSerif,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 72.sp,
-                        lineHeight = 76.sp,
+                        fontSize = UnionType.n72,
+                        lineHeight = UnionType.line76,
                         color = c.ink,
                     )
-                    Text("天", fontSize = 16.sp, color = c.ink2, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
+                    Text("天", fontSize = UnionType.bodyXL, color = c.ink2, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
                 }
             }
             if (bound && streak > 0) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "连续 $streak 天一起答题",
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     fontWeight = FontWeight.Medium,
                     color = c.goldInk,
                     modifier = Modifier
@@ -339,11 +341,11 @@ private fun TodayHero(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(greet.icon, fontSize = 16.sp, color = if (greet.done) c.goldInk else c.aInk)
+                    Text(greet.icon, fontSize = UnionType.bodyXL, color = if (greet.done) c.goldInk else c.aInk)
                     Spacer(Modifier.width(8.dp))
-                    Text(greet.text, fontSize = 13.sp, color = c.ink)
+                    Text(greet.text, fontSize = UnionType.note, color = c.ink)
                     Spacer(Modifier.width(10.dp))
-                    Text(greet.actionHint, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (greet.done) c.goldInk else c.aInk)
+                    Text(greet.actionHint, fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = if (greet.done) c.goldInk else c.aInk)
                 }
             }
             if (!bound && today != null) {
@@ -354,14 +356,14 @@ private fun TodayHero(
                         pendingPartnerName != null -> "已邀请 $pendingPartnerName，等 ta 确认。在 ta 接受前，写下的内容只有你能看到。"
                         else -> "现在是单人模式：写下的内容默认只有你能看到。"
                     },
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp,
+                    fontSize = UnionType.body,
+                    lineHeight = UnionType.line22,
                     color = c.ink2,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 ) {
                     if (soloMode) {
                         Box(
@@ -373,7 +375,7 @@ private fun TodayHero(
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("写一页", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.onPrimary)
+                            Text("写一页", fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.onPrimary)
                         }
                         Box(
                             modifier = Modifier
@@ -385,7 +387,7 @@ private fun TodayHero(
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("和 ta 一起用", fontSize = 15.sp, color = c.ink)
+                            Text("和 ta 一起用", fontSize = UnionType.bodyXL, color = c.ink)
                         }
                     } else {
                         Box(
@@ -397,7 +399,7 @@ private fun TodayHero(
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("把 ta 请进来", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.onPrimary)
+                            Text("把 ta 请进来", fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.onPrimary)
                         }
                         Box(
                             modifier = Modifier
@@ -409,7 +411,7 @@ private fun TodayHero(
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("先自己用", fontSize = 15.sp, color = c.ink)
+                            Text("先自己用", fontSize = UnionType.bodyXL, color = c.ink)
                         }
                     }
                 }
@@ -435,7 +437,7 @@ private fun PairLine(
         PersonChip(name = myName, avatarUid = myAvatarUid, slot = mySlot, bg = c.card)
         if (bound) {
             Spacer(Modifier.width(8.dp))
-            Text("·", fontSize = 14.sp, color = c.ink2)
+            Text("·", fontSize = UnionType.body, color = c.ink2)
             Spacer(Modifier.width(8.dp))
             PersonChip(name = partnerName ?: "ta", avatarUid = partnerAvatarUid, slot = partnerSlot, bg = c.card)
         } else {
@@ -467,10 +469,10 @@ private fun PairLine(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("+", fontSize = 16.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = c.ink2)
+                    Text("+", fontSize = UnionType.bodyXL, lineHeight = UnionType.line16, fontWeight = FontWeight.Medium, color = c.ink2)
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("还没有绑定", fontSize = 13.sp, color = c.ink2)
+                Text("还没有绑定", fontSize = UnionType.note, color = c.ink2)
             }
         }
     }
@@ -516,8 +518,8 @@ private fun PersonChip(name: String, avatarUid: String?, slot: MemberSlot, bg: C
                 ) {
                     Text(
                         text = name.trim().ifBlank { "·" }.take(1),
-                        fontSize = 12.sp,
-                        lineHeight = 12.sp,
+                        fontSize = UnionType.label,
+                        lineHeight = UnionType.line16,
                         color = memberColor,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
@@ -530,7 +532,7 @@ private fun PersonChip(name: String, avatarUid: String?, slot: MemberSlot, bg: C
             }
         }
         Spacer(Modifier.width(6.dp))
-        Text(name, fontSize = 13.sp, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, fontSize = UnionType.note, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -544,7 +546,7 @@ private fun QuickCards(today: TodaySummary, onOpenEntry: (String) -> Unit, onOpe
     // 宽屏卡片宽度：页边 16×2、卡间 12×(n-1) 后等分；窄屏固定 176dp 横向滑动
     val cardW = if (wide && count > 0) ((maxWidthDp() - 32 - 12 * (count - 1)) / count).dp else 176.dp
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
         contentPadding = PaddingValues(end = 4.dp),
         userScrollEnabled = !wide,
         modifier = if (wide) Modifier.fillMaxWidth() else Modifier,
@@ -617,16 +619,16 @@ private fun MiniCard(
                 ),
             )
         }
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxSize().padding(UnionSpacing.x14), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (accent) Box(Modifier.size(7.dp).clip(CircleShape).background(c.a))
                 if (accent) Spacer(Modifier.width(6.dp))
-                Text(label, fontSize = 12.sp, color = if (url != null) Color.White.copy(alpha = 0.85f) else c.ink2)
+                Text(label, fontSize = UnionType.label, color = if (url != null) Color.White.copy(alpha = 0.85f) else c.ink2)
             }
             Text(
                 title,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
+                fontSize = UnionType.bodyXL,
+                lineHeight = UnionType.line22,
                 color = if (url != null) Color.White else c.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -653,7 +655,7 @@ private fun EntryBar(onCompose: (ComposeMode) -> Unit) {
         Text(
             "今天想记点什么？",
             fontFamily = UnionSerif,
-            fontSize = 18.sp,
+            fontSize = UnionType.title1,
             color = c.ink2,
             modifier = Modifier.weight(1f),
         )

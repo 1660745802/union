@@ -51,7 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.designsystem.PaperGrain
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
+import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.softCard
 import com.union.core.R as CoreR
 
@@ -91,11 +93,11 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                     modifier = Modifier
                         .widthIn(max = 420.dp)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Image(
@@ -105,14 +107,14 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                         )
                         Text(
                             "并集",
-                            fontSize = 28.sp,
+                            fontSize = UnionType.n28,
                             fontFamily = UnionSerif,
                             fontWeight = FontWeight.Bold,
                             color = c.ink,
                         )
                         Text(
                             if (isRegister) "创建账号，开启你们的私密空间" else "登录你们的私密空间",
-                            fontSize = 14.sp,
+                            fontSize = UnionType.body,
                             color = c.ink2,
                         )
                     }
@@ -122,7 +124,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                             .fillMaxWidth()
                             .softCard(RoundedCornerShape(Union.radius.card), c.card, dark, elevation = 6.dp)
                             .padding(horizontal = 20.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
                     ) {
                         // 模式分段胶囊：登录 / 注册
                         Row(
@@ -131,7 +133,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                 .clip(RoundedCornerShape(Union.radius.pill))
                                 .background(c.card2)
                                 .border(1.dp, c.line, RoundedCornerShape(Union.radius.pill))
-                                .padding(3.dp),
+                                .padding(UnionSpacing.x3),
                         ) {
                             ModeSegment(
                                 label = "登录",
@@ -161,8 +163,8 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                     .clip(RoundedCornerShape(Union.radius.md))
                                     .background(c.card2)
                                     .border(1.dp, c.line, RoundedCornerShape(Union.radius.md))
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(UnionSpacing.x12),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                             ) {
                                 AuthTextField(
                                     value = url,
@@ -174,7 +176,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                 if (url.trim().startsWith("http://", ignoreCase = true)) {
                                     Text(
                                         "当前为明文 HTTP，内容在传输中不加密",
-                                        fontSize = 12.sp,
+                                        fontSize = UnionType.label,
                                         color = c.ink2,
                                     )
                                 }
@@ -187,7 +189,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                         .clickable { vm.setServerUrl(url) },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("保存并检测", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
+                                    Text("保存并检测", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
                                 }
                             }
                         }
@@ -225,7 +227,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                         }
 
                         state.error?.let { err ->
-                            Text(err, fontSize = 13.sp, color = c.danger, lineHeight = 19.sp)
+                            Text(err, fontSize = UnionType.note, color = c.danger, lineHeight = UnionType.line18)
                         }
 
                         Box(
@@ -249,7 +251,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                             } else {
                                 Text(
                                     if (isRegister) "注册" else "登录",
-                                    fontSize = 15.sp,
+                                    fontSize = UnionType.bodyXL,
                                     fontWeight = FontWeight.SemiBold,
                                     color = c.onPrimary,
                                 )
@@ -271,7 +273,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                         ) {
                             Text(
                                 if (showServer) "收起服务器设置" else "服务器设置",
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 color = c.ink2,
                             )
                         }
@@ -280,7 +282,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                     state.status?.let { st ->
                         Text(
                             "${st.siteName} · ${if (st.invitesRequired) "邀请码注册" else "开放注册"}",
-                            fontSize = 12.sp,
+                            fontSize = UnionType.label,
                             color = c.ink2,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
@@ -310,7 +312,7 @@ private fun ModeSegment(
     ) {
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = UnionType.body,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) c.ink else c.ink2,
         )

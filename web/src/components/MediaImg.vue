@@ -74,8 +74,8 @@ defineExpose({ url });
 }
 .again {
   min-height: 44px;
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 var(--sp-8);
+  font-size: var(--fs-caption);
   color: var(--color-ink-2);
   background: none;
   border: 0;

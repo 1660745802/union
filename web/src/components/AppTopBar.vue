@@ -48,9 +48,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sp-2);
   height: var(--topbar-h);
-  padding: 0 8px 0 16px;
+  padding: 0 var(--sp-8) 0 var(--sp-16);
   background: var(--glass);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -62,7 +62,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
   box-shadow: 0 4px 18px rgba(38, 35, 31, 0.07);
 }
 .brand {
-  font-size: 22px;
+  font-size: var(--fs-22);
   font-weight: 800;
   letter-spacing: 2px;
   text-decoration: none;

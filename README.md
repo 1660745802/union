@@ -14,7 +14,7 @@ docker compose up -d     # 构建镜像并启动（也可先单独 docker compos
 
 更新部署：`./update.sh`（读 `~/.config/union/union.env`，先备份数据库，再构建、重启并等健康检查通过）。容器用宿主网络（`network_mode: host`），直接监听宿主 `UNION_PORT`，能访问只绑 127.0.0.1 的本机服务（如 AI 网关）。构建也走宿主网络；需要代理时设 `BUILD_PROXY=http://127.0.0.1:<端口>`，不要依赖 `~/.docker/config.json` 里的 `host.docker.internal`（Linux 默认解析不了）。
 
-首次访问 `/setup`，由管理员自行设置账号和密码。数据保存在 `UNION_DATA_DIR`（默认 `~/.union`，容器内 `/data`）。可选环境变量（`UNION_PORT`、`TZ`、`ALLOW_REGISTRATION`、`PUBLIC_FEED_ENABLED`、`SITE_NAME`、`SITE_URL`、`CORS_ORIGINS`）见 `.env.example`。推送用 `NTFY_URL`、`NTFY_TOKEN`，详见 `docs/ARCHITECTURE.md`。
+首次访问 `/setup`，由管理员自行设置账号和密码。数据保存在 `UNION_DATA_DIR`（默认 `~/.union`，容器内 `/data`）。可选环境变量（`UNION_PORT`、`TZ`、`ALLOW_REGISTRATION`、`SITE_NAME`、`SITE_URL`、`CORS_ORIGINS`）见 `.env.example`。推送用 `NTFY_URL`、`NTFY_TOKEN`，详见 `docs/ARCHITECTURE.md`。
 
 本地开发：
 

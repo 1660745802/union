@@ -16,14 +16,14 @@ defineEmits<{ (e: 'retry'): void }>();
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-12);
   flex-wrap: wrap;
-  padding: 14px 16px;
+  padding: var(--sp-14) var(--sp-16);
   border: 1px solid var(--color-line);
   border-radius: var(--r-card);
   background: var(--color-card);
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: var(--fs-body-s);
 }
 .ie-t { color: var(--color-ink-2); }
 </style>

@@ -27,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
 import com.union.core.designsystem.timeAgo
 import com.union.core.network.dto.UserBrief
@@ -37,14 +38,14 @@ fun ConnectionsScreen(vm: ConnectionsViewModel = hiltViewModel()) {
 
     UnionTheme {
         when {
-            state.loading && state.couple == null -> com.union.core.designsystem.CardSkeleton(Modifier.padding(16.dp))
+            state.loading && state.couple == null -> com.union.core.designsystem.CardSkeleton(Modifier.padding(UnionSpacing.x16))
             state.couple == null && state.error != null -> com.union.core.designsystem.ErrorBlock(
                 message = "没能加载，再试一次",
                 onRetry = vm::load,
             )
             else -> LazyColumn(
                 contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item { Text("绑定与屏蔽", style = MaterialTheme.typography.titleLarge) }
@@ -95,7 +96,7 @@ fun ConnectionsScreen(vm: ConnectionsViewModel = hiltViewModel()) {
 @Composable
 private fun CoupleSection(state: ConnectionsUiState, vm: ConnectionsViewModel) {
     UnionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
             Text("情侣", style = MaterialTheme.typography.titleMedium)
             val c = state.couple
             when {
@@ -106,7 +107,7 @@ private fun CoupleSection(state: ConnectionsUiState, vm: ConnectionsViewModel) {
                     if (couple.unbindRequestedAt != null) {
                         MutedText(if (couple.unbindRequestedByMe) "你已请求解绑，等待对方确认" else "对方请求了解绑")
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         if (couple.unbindRequestedAt != null && !couple.unbindRequestedByMe) {
                             com.union.core.designsystem.UnionButton("确认解绑", onClick = { vm.confirmUnbind(couple.uid) }, style = com.union.core.designsystem.UnionButtonStyle.Danger)
                         } else if (couple.unbindRequestedAt != null) {
@@ -120,7 +121,7 @@ private fun CoupleSection(state: ConnectionsUiState, vm: ConnectionsViewModel) {
                 c?.status == "pending" && c.couple != null -> {
                     val couple = c.couple!!
                     Text("等待 ${couple.partner?.nickname ?: "对方"} 确认", fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                         if (!couple.requestedByMe) {
                             com.union.core.designsystem.UnionButton("接受绑定", onClick = { vm.acceptCouple(couple.uid) }, style = com.union.core.designsystem.UnionButtonStyle.Primary)
                         }

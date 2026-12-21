@@ -19,6 +19,7 @@ export interface AdminSettingsView {
   /** 库里存的 key 解不开（通常是 JWT_SECRET 变了），需要管理员重新填写 */
   api_key_unreadable: boolean;
   helper_posts: boolean;
+  helper_comments: boolean;
   source: ResolvedSettings['source'];
 }
 
@@ -40,12 +41,19 @@ export function adminSettingsView(): AdminSettingsView {
     api_key_masked: maskKey(r.apiKey),
     api_key_unreadable: r.keyUnreadable,
     helper_posts: helperOn(),
+    helper_comments: helperCommentsOn(),
     source: r.source,
   };
 }
 
 function helperOn(): boolean {
   const row = getDb().prepare(`SELECT value FROM ai_settings WHERE key = 'helper_posts'`).get() as { value: string } | undefined;
+  return row?.value !== 'off';
+}
+
+/** 小助手回帖与发帖各一个开关：默认开，管理员可单独关。 */
+function helperCommentsOn(): boolean {
+  const row = getDb().prepare(`SELECT value FROM ai_settings WHERE key = 'helper_comments'`).get() as { value: string } | undefined;
   return row?.value !== 'off';
 }
 
@@ -57,6 +65,7 @@ export interface SettingsInput {
   /** 新 key；不传或 undefined 表示不改；空串表示清空 */
   api_key?: string;
   helper_posts?: boolean;
+  helper_comments?: boolean;
 }
 
 function validBaseUrl(raw: string): string {
@@ -81,6 +90,7 @@ export function saveAiSettings(input: SettingsInput): AdminSettingsView {
   if (input.enabled !== undefined) setSetting(CFG_KEYS.enabled, input.enabled ? 'on' : 'off');
   if (input.api_key !== undefined) setSetting(CFG_KEYS.apiKeyEnc, encryptSecret(input.api_key.trim()));
   if (input.helper_posts !== undefined) setSetting('helper_posts', input.helper_posts ? 'on' : 'off');
+  if (input.helper_comments !== undefined) setSetting('helper_comments', input.helper_comments ? 'on' : 'off');
   return adminSettingsView();
 }
 

@@ -18,7 +18,7 @@ interface Item {
 const items = computed<Item[]>(() => [
   { path: '/', label: '今天', icon: 'M4 10h16M4 6h16M4 14h10', active: ['/', '/me-space', '/feed', '/square'].includes(route.path) },
   { path: '/calendar', label: '日历', icon: 'M7 3v3m10-3v3M4 8h16M5 6h14v14H5z', active: route.path.startsWith('/calendar') },
-  { path: '/play', label: '玩乐', icon: 'M6 12h4M8 10v4M15 13h.01M17 11h.01M6 7h12a3 3 0 013 3v5a3 3 0 01-3 3H6a3 3 0 01-3-3v-5a3 3 0 013-3z', active: route.path.startsWith('/play') },
+  { path: '/play', label: '工具箱', icon: 'M3 9h18v10H3zM9 9V6h6v3M3 13h18', active: route.path.startsWith('/play') },
   { path: '/rituals', label: '我们', icon: 'M9 12a4 4 0 100-.01M15 12a4 4 0 100-.01M9 8a4 4 0 110 8M15 8a4 4 0 110 8', active: route.path.startsWith('/rituals') },
   { path: '/me', label: '我', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 0114 0', active: route.path === '/me' || route.path.startsWith('/connections') || route.path.startsWith('/admin') },
 ]);
@@ -82,20 +82,20 @@ function compose(): void {
   .sidebar {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--sp-14);
     box-sizing: border-box;
     height: 100vh;
-    padding: 22px 16px 18px;
+    padding: var(--sp-22) var(--sp-16) var(--sp-18);
     background: var(--color-paper);
     border-right: 1px solid var(--color-line);
   }
 }
 .brand {
-  font-size: 26px;
+  font-size: var(--fs-28);
   font-weight: 800;
   letter-spacing: 3px;
   text-decoration: none;
-  padding: 4px 10px;
+  padding: var(--sp-4) var(--sp-10);
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -110,13 +110,13 @@ function compose(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-8);
   height: 48px;
   border: 0;
   border-radius: var(--r-pill);
   background: var(--color-a-ink);
   color: var(--color-on-primary);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 8px 20px color-mix(in srgb, var(--color-a-ink) 30%, transparent);
@@ -127,25 +127,25 @@ function compose(): void {
 }
 .nav {
   list-style: none;
-  margin: 4px 0 0;
+  margin: var(--sp-4) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-4);
 }
 .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-12);
   width: 100%;
   height: 48px;
-  padding: 0 14px;
+  padding: 0 var(--sp-14);
   border: 0;
   border-radius: 16px;
   background: transparent;
   color: var(--color-ink-2);
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-family: inherit;
   cursor: pointer;
   transition: background-color 160ms var(--e-out), color 160ms var(--e-out);
@@ -176,8 +176,8 @@ function compose(): void {
 .me {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: var(--sp-10);
+  padding: var(--sp-8) var(--sp-10);
   border-radius: 16px;
   text-decoration: none;
   color: inherit;
@@ -193,14 +193,14 @@ function compose(): void {
   line-height: 1.3;
 }
 .me-name {
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .me-sub {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--color-ink-2);
   overflow: hidden;
   text-overflow: ellipsis;

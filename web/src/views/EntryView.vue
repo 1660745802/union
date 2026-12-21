@@ -143,37 +143,37 @@ onMounted(load);
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 14px 14px 30px;
+  padding: var(--sp-14) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .back {
   color: var(--color-ink-2);
   text-decoration: none;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
 }
 .empty {
-  padding: 24px;
+  padding: var(--sp-24);
   text-align: center;
 }
 .comments {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .t {
-  font-size: 15px;
+  font-size: var(--fs-15);
   margin: 0;
 }
 .empty-c {
-  font-size: 13px;
+  font-size: var(--fs-13);
   margin: 0;
 }
 .comment {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .c-body {
   flex: 1;
@@ -182,28 +182,28 @@ onMounted(load);
 .c-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .c-name {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--fs-13);
   text-decoration: none;
   color: inherit;
 }
 .c-time {
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 .c-text {
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .reply {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   border-top: 1px solid var(--color-line);
-  padding-top: 12px;
+  padding-top: var(--sp-12);
 }
 .reply .btn {
   min-width: 64px;
@@ -212,7 +212,7 @@ onMounted(load);
 }
 .more {
   align-self: flex-start;
-  margin-top: 2px;
+  margin-top: var(--sp-2);
   min-height: 44px;
   color: var(--color-ink-2);
 }

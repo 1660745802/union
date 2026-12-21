@@ -353,9 +353,9 @@ async function main() {
   }
   console.log('已写入小事', wishes.length, '件，完成', doneIdx.size, '件');
 
-  // 小应用：只装 3 个现有示例
+  // 小应用：装现有示例（双人工具箱等）
   const dir = path.join(root, 'dist-miniapps');
-  for (const slug of ['lucky-wheel', 'gomoku', 'memory-flip']) {
+  for (const slug of ['couple-toolbox', 'love-ledger', 'good-morning-night']) {
     const zip = path.join(dir, `${slug}.zip`);
     if (!fs.existsSync(zip)) { console.log('跳过（缺包）', slug); continue; }
     const form = new FormData();
@@ -364,18 +364,6 @@ async function main() {
     console.log('已安装小应用', r.app?.slug ?? slug);
   }
 
-  // 分数榜（memory-flip，示例已安装）
-  for (const who of ['xiaoyu', 'azhe']) {
-    await call('POST', '/miniapps/memory-flip/grants', { body: { capability: 'scores' }, token: tokens[who] });
-    for (const score of who === 'xiaoyu' ? [612, 704, 774] : [530, 688]) {
-      try {
-        await call('POST', '/miniapps/memory-flip/scores', { body: { score, meta: { moves: Math.round(1000 - score) / 12 } }, token: tokens[who] });
-      } catch (err) {
-        console.log('分数跳过（限流）', who, score);
-      }
-      await new Promise((r) => setTimeout(r, 1200));
-    }
-  }
   console.log('分数已写入');
 
   // 可选：灌完就把两个账号换成另一个密码（演示口令不留在脚本输出/文档里）

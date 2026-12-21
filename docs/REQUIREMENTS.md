@@ -22,7 +22,7 @@
 ### 4.1 账号与个人资料（A）
 - A1 注册（邀请码/开放）、登录、登出、刷新令牌（轮换；重用则撤销整族）、修改密码（`token_version++` 踢出其他设备）。
 - A2 资料：昵称、用户名（唯一）、头像、简介、`default_visibility`。
-- A3 个人主页 `/u/:username`：显示对方**对我可见**的条目与公开统计；未登录只显示 public；被屏蔽时 404。
+- A3 个人主页 `/u/:username`：接口需登录（`GET /api/v1/users/:username` 未登录 401，页面跳登录），显示对方**对我可见**的条目与公开统计；被屏蔽时只返回最小资料（`relation: 'blocked'`，不含条目与统计），不暴露关系细节。
 - A4 管理端：用户列表、停用/启用、重置密码；邀请码管理（可看全部）；注册模式切换；小助手设置（见 O4）。无角色调整（唯一管理员）。
 
 ### 4.2 条目（帖子）与回应（E）
@@ -46,18 +46,18 @@
 - R5 **一起做的 99 件小事**：愿望清单（`wishes`），勾选完成生成 `wish_done` 里程碑。
 - R6 **我们的月刊**：按月生成双色海报（可保存/分享），只含可见条目。
 - R7 （已移出 v1，见 §4.10）条目仅保留可选 `location` 字段，不做地图聚合页。
-- R8 以上仪式数据均按情侣关系隔离；未绑定情侣时不可用（或降级为单人版）。
+- R8 以上仪式数据均按情侣关系隔离；未绑定情侣时不可用（v1 单人模式只开放 private 日记与小应用；今日一问、99 件小事的单人开放见 TODO.md 后续候选）。
 
 ### 4.5 双人 H5 小应用平台（P）— 可在线更新的玩法
 - P1 **小应用包**：`miniapp.json`（slug、name、version semver、entry、icon、category、mode `solo|async|realtime|same-screen`、capabilities、sdkVersion）+ 静态资源；单包 ≤ 50MB、解压 ≤ 200MB、≤ 2000 文件；zip 校验（防穿越、符号链接）。
 - P2 **分发与版本**：admin 在 `/admin/miniapps` 上传/上架/下架/回滚/删除；客户端检查版本，按需下载新包到本地；服务端不执行小应用代码。
 - P3 **宿主**：Web 用不透明源 iframe（`sandbox="allow-scripts"`，`postMessage` 桥，CSP 禁外联）；Android 用 `WebView` + `WebViewAssetLoader` 本地域名 + JS Bridge；**JWT 永不进 WebView**；同一份 SDK（`window.union`）两端通用。
-- P4 **能力与授权**（SDK v1，manifest 声明 + 首次使用弹窗授权 + 可撤销）：
-  - 自动授权：`storage`（共享 KV，按 `couple_id` 隔离，支持 CAS/事务）、`realtime`（双人房间中继，房间 `couple:<id>:miniapp:<slug>`）、`scores`。
-  - 需授权：`photos.random`（只取我与伴侣的情侣级照片）、`timeline.post`（固定 `couple` 级发帖）、`notify.partner`（推送给情侣）、`haptic`、`screenshot.capture`、`storage.cas`、`setTitle/close`。
+- P4 **能力与授权**（SDK v1，manifest 声明 `capabilities` 默认 `[]`；`grantCapability` 只允许授权 manifest 声明过的能力）：
+  - 能力 id（`server/src/modules/miniapps/service.ts` `CAPABILITIES`）：`storage`（共享 KV，按情侣/个人作用域隔离，`expected_rev` 做 CAS）、`realtime`（双人房间中继，房间 `couple:<id>:miniapp:<slug>`）、`scores`、`photos`（只取我与伴侣的情侣级照片）、`timeline`（固定 `couple` 级发帖）、`notify`（给我和 ta 发一条提醒）、`haptic`。
+  - 授权规则：服务端对全部能力接口强制 `requireGrant`（`storage`/`scores`/`realtime`/`photos`/`timeline`）；宿主调用前先确保已授权：Android 对 `photos`/`timeline`/`notify` 弹确认（`SENSITIVE_CAPS`），其余自动记录授权；Web 对基础能力静默记录授权，敏感能力弹授权抽屉。
 - P5 **实时**：SSE（Bearer 鉴权，房间=小应用+情侣作用域）；消息不落库，≤4KB/条、每用户每房间 5 秒 ≤20 条；每房间 ≤8 连接、全实例 ≤200 连接；在线人数广播。
 - P6 **上架约束**：小应用之间、小应用与核心数据之间隔离；对局史/分数按 `couple_id` 隔离；未绑定情侣时仅展示单机小工具。
-- P7 **首发示例**：⏸ 暂停（小游戏内容待重新设计，只保留框架）；原示例五子棋（realtime）、照片翻牌（photos）、今晚吃什么（转盘）、默契问答，提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
+- P7 **示例**：现有 `examples/`：`couple-toolbox`（双人工具箱：共同清单/见面时差/旅行计划，storage）、`love-ledger`、`good-morning-night`；原五子棋/翻牌/转盘三个小游戏已移除；提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
 
 ### 4.6 数据导出（I）
 - I1 用户导出自己的全部条目与附件（`/api/v1/export`、`/api/v1/import`）——**v1 必做**（M2，见 §7）；流式 zip 导出包只含本人内容，可在新实例按 `client_id`/`uid` 去重还原（`couple` 降级为 `private`，`public` 保留，`private` 不变）。
@@ -71,20 +71,20 @@
 
 ### 4.8 Web 与 Android 客户端（C）
 - C1 Web（Vue 3 + Vite + TS，PWA，移动优先）：路由见 `web/src/router/` 与 design/SCREENS.md；含管理页、小应用宿主；未登录只能访问登录/注册与公开页。
-- C2 Android（Kotlin + Compose，多模块，minSdk 26）：登录/注册（邀请码）、关系页（绑定/解绑、屏蔽）、底栏 4 项（今天/日历/玩乐/我们）+ 居中「写一页」，「我」在右上头像；原「回忆」并入「今天」与「日历」）、发布页（三档可见性选择器、拍照、上传队列）、Glance 小组件、系统分享直达、**MiniappActivity 小应用容器**。
+- C2 Android（Kotlin + Compose，多模块，minSdk 26）：登录/注册（邀请码）、关系页（绑定/解绑、屏蔽）、底栏 4 项（今天/日历/工具箱/我们）+ 居中「写一页」，「我」在右上头像；原「回忆」并入「今天」与「日历」）、发布页（三档可见性选择器、拍照、上传队列）、Glance 小组件、系统分享直达、**MiniappActivity 小应用容器**。
 - C3 通知（可选，ntfy 或 WebPush），**仅 3 类，均可单独关闭**：① 伴侣新内容（仅 `couple` 级）② 纪念日临近 ③ 胶囊解锁。评论、印章、每日一问、绑定请求、小应用通知等不推送。
 
 ### 4.9 运维与管理（O）
 - O1 Docker 多阶段构建 + `docker compose`（端口 3100，数据卷 `${UNION_DATA_DIR:-~/.union}`，HEALTHCHECK）。
-- O2 环境变量：`PORT`、`UNION_DATA_DIR`、`JWT_SECRET`、`TZ`、`ALLOW_REGISTRATION`、`SITE_URL`、`NTFY_URL?`、`AI_BASE_URL?`（仅作小助手首次默认值）等（见 ARCHITECTURE.md §10）。
-- O3 管理后台：用户、邀请码、注册模式、小应用（上传/版本/回滚）、备份。APK 发布见 §4.10。
-- O4 小助手（服务端 AI，默认关闭）：管理员在 `/admin` 配置地址/Key（加密存库，只显示打码）/模型/每日上限/开关；普通用户没有任何 AI 设置或入口，界面不出现「AI」。只做服务器自己的事：每日一问补题、起笔提示库、通知文案变体、站务小助手在节日/节气发公开短帖（每天 ≤1 条，可关）、管理员运营周报（只用聚合数字）、公开内容疑似广告/辱骂标记给管理员（不自动删）。全部后台批量生成、存库、离线读取，不在用户请求里调模型；模型不读情侣/私密/胶囊内容与附件；失败静默退回内置内容。生成内容管理员可停用。App 内不做 AI 出图。
+- O2 环境变量（`.env.example`；详见 ARCHITECTURE.md §10）：部署用 `UNION_PORT`（compose 映射为容器内 `PORT`，默认 3100）、`UNION_DATA_DIR`、`JWT_SECRET`、`TZ`、`ALLOW_REGISTRATION`、`SITE_NAME`、`SITE_URL`、`CORS_ORIGINS`、`NTFY_URL?`、`NTFY_TOKEN?`、`RATE_LIMIT?`、`RATE_LIMIT_MAX?`、`AI_BASE_URL?`、`AI_API_KEY?`、`AI_MODEL?`、`AI_DAILY_LIMIT?`（AI 四项仅作小助手首次默认值）。
+- O3 管理后台：用户、邀请码、注册模式、小应用（上传/版本/回滚）、APK 发布（上传/停用）、备份。
+- O4 小助手（服务端 AI，默认关闭）：管理员在 `/admin` 配置地址/Key（加密存库，只显示打码）/模型/每日上限/开关；普通用户没有任何 AI 设置或入口，界面不出现「AI」。只做服务器自己的事：每日一问补题、起笔提示库、通知文案变体、站务小助手在节日/节气发公开短帖（每天 ≤1 条，可关），并在广场公开帖下温和回帖（每天 ≤3 条，同一帖只回一次，可单独关）、管理员运营周报（只用聚合数字）、公开内容疑似广告/辱骂标记给管理员（不自动删）。全部后台批量生成、存库、离线读取，不在用户请求里调模型；模型不读情侣/私密/胶囊内容与附件；失败静默退回内置内容。生成内容管理员可停用。App 内不做 AI 出图。
+- O5 应用内更新（M7）：管理员在 `/admin` 上传 APK（`POST /api/v1/admin/releases`，`version_code` 必须递增）；`GET /api/v1/app/latest` 返回最新未停用版本；`GET /api/v1/app/releases/:code.apk` 免登录、支持 Range。Android 在「我」页顶部提示（今天页不弹窗、不强制更新），用系统 DownloadManager 下载、校验 sha256 后调起系统安装器。接口见 [API.md §11](API.md)。
 
 ### 4.10 后续候选（非 v1，不排期）
 - 我们的地图：带位置的条目按地点聚合（原 R7）。v1 仅保留条目可选 `location` 字段；与「非目标：二人地图/实时定位」不冲突，只做静态聚合时再评估。
 - 用户自带 API Key 的写作助理（续写/润色）：用户量大时共享 key 撑不住，届时由用户填自己的 key（现在不做）。
-- APK 发布管理与应用内更新（M7）：`/admin` 上传 APK，`GET /api/v1/app/latest`；Android 用 DownloadManager 下载、校验 sha256 后直接调起系统安装，不跳浏览器，不强制更新。
-- 小应用静态 URL 版本化缓存、Android 离线包缓存、屏幕截取能力、`notify` 推给伴侣（原 M3 缺口）。小游戏板块暂停，待重新设计后再排期。
+- 小应用静态 URL 版本化缓存、Android 离线包缓存、屏幕截取能力（`screenshot.capture`）。小游戏板块暂停，待重新设计后再排期。
 
 ---
 
@@ -114,12 +114,12 @@
 ## 7. 里程碑与进度
 
 ### 7.0 v1 发布门槛
-1. M0–M6 全部 ✅（含 M2 数据导出）。
-2. P-C1 ~ P-C10 全部完成；P-C12 暂停（见 PRODUCT-DECISIONS §8）。
+1. M0–M7 全部 ✅（含 M2 数据导出、M7 迭代）。
+2. P-C1 ~ P-C10 全部完成；P-C12 已落地双人工具箱（见 PRODUCT-DECISIONS §8）。
 3. 视觉升级落地（§5 体验品质；[design/VISUAL-UPGRADE.md](design/VISUAL-UPGRADE.md)）。
 4. Android 与手机浏览器上主流程可用（含 ntfy 推送、小组件）。
 
-可选，不挡发布：M7 的小助手（未配置 Key 时整体关闭）。
+不挡发布：M7 的遗留真机验证（App 内更新安装后自启动、系统通知栏弹出，见 [TODO.md](TODO.md)）；小助手未配置 Key 时整体关闭。
 
 ### 7.1 里程碑（权威进度源，以代码为准）
 > README 与其他文档不再重复列进度。基线：`server` `npx vitest run` 全部通过；`web` `vue-tsc --noEmit` + `vite build` 通过；`android` 单测与 `./gradlew :app:assembleDebug` 通过。
@@ -129,11 +129,11 @@
 | M0 骨架 | ✅ | 多用户、邀请码、情侣绑定/解绑、屏蔽、三档可见性（`kernel/access`）、条目/评论/印章/附件、change_log 同步、Docker |
 | M1 Web 核心 | ✅ | 时间线/我的/广场/主页/详情/关系/日历/搜索/回收站/管理；评论分页（`cursor`，「查看更早的评论」）；`tools/e2e-smoke.mjs` |
 | M2 数据导出 | ✅ | `/api/v1/export` 流式 zip（仅本人条目/评论/附件，10 分钟 1 次）、`/api/v1/import` 去重还原并安全降级（`couple`→`private`，保留 `public`）；Web 与 Android「我」页均有「导出我的数据」 |
-| M3 小应用平台 | ✅ | 包校验与版本回滚、KV(CAS)、分数、授权、SSE 实时、photos、timeline.post、Web/Android 宿主、3 个示例包 |
+| M3 小应用平台 | ✅ | 包校验与版本回滚、KV(CAS)、分数、授权、SSE 实时、`photos`/`timeline`/`notify`/`haptic`、Web/Android 宿主、3 个示例包（`examples/couple-toolbox`、`love-ledger`、`good-morning-night`） |
 | M4 Android 首发 | ✅ | 登录/关系/时间线/发布(三档)/评论/我们/玩乐/回收站；Room 缓存与离线写队列；今天页；系统分享直达；Glance 小组件（1×2/2×2/4×2）；发布器（自绘抽屉/居中 Dialog） |
 | M5 独特体验 | ✅ | 胶囊、今日一问、纪念日（公历/农历）、99 件小事、那年今日、随机回忆、月度回顾与月刊海报图、共享日程、ntfy 三类通知 |
 | M6 打磨 | ✅ | P-C7–P-C10、年度回顾（Web 与 Android）、性能/无障碍/发布 |
-| M7 迭代 | 🟡 | 见下表 |
+| M7 迭代 | ✅ | 见下表；遗留真机验证见 [TODO.md](TODO.md) |
 
 M7 明细：
 
@@ -142,11 +142,11 @@ M7 明细：
 | 可见性三档 | public（登录可见）/ couple / private；好友功能整体删除（`friendships` 保留不读）；旧值 `registered`/`friends` 写入按 public | ✅ |
 | 文案亲切化 | 对 ta 说话，不对用户讲产品卖点/技术词；见 [design/COPY.md](design/COPY.md) | ✅ |
 | 写作页 | 手机全屏、平板居中大卡；工具栏贴键盘（照片/#标签/心情/地点/胶囊 + 可见性胶囊）；草稿按账号隔离；起笔提示读 `/prompts/today` | ✅ Web 与 Android |
-| 用户邀请 + 唯一管理员 | 见 R-REL-7、R-REL-9（迁移 0015） | 🟡 服务端与 Web 邀请卡完成；Android「我」页入口未做 |
+| 用户邀请 + 唯一管理员 | 见 R-REL-7、R-REL-9（迁移 0015） | ✅ 服务端、Web 邀请卡、Android「我」页邀请卡 |
 | 服务端小助手 | 见 O4；接口见 [API.md §10](API.md)；小助手发帖默认关 | ✅ 服务端 + Web 管理页 |
-| 早晚安回执 | `POST /api/v1/greetings`、`/today.greetings`；两人互相看到回执，不依赖小应用 | 🟡 服务端与 Web 完成；Android 入口未做 |
-| App 内更新 | `/api/v1/app/latest`、APK 下载（Range）、管理员上传；Android 下载后校验 sha256 并调起安装 | 🟡 服务端完成（API.md §11）；Android 开发中 |
-| 默认服务器地址 | release 打包时注入，地址不进仓库（见 android/README.md） | 🟡 Android 开发中 |
+| 早晚安回执 | `POST /api/v1/greetings`、`/today.greetings`；两人互相看到回执，不依赖小应用 | ✅ 服务端、Web、Android（今天页回执卡） |
+| App 内更新 | `/api/v1/app/latest`、APK 下载（Range）、管理员上传；Android 下载后校验 sha256 并调起安装 | ✅ 服务端（API.md §11）、Android「我」页更新卡；安装后自启动未真机验证（TODO.md） |
+| 默认服务器地址 | release 打包时注入，地址不进仓库（见 android/README.md） | ✅ `BuildConfig.DEFAULT_BASE_URL`（`-PunionServerUrl` / `UNION_SERVER_URL` / 签名属性 `defaultServerUrl`） |
 
 ### 7.2 产品舒适性项（来源：PRODUCT-DECISIONS.md）
 
@@ -163,18 +163,23 @@ M7 明细：
 | P-C9 | M6 | 「N 年前的今天」主页卡 + 月度回顾（照片墙 + 关键词）+ 年度回顾 | ✅ Web（含 1080×1920 分享图）、Android；引语只取日常帖正文 |
 | P-C10 | M6 | 三步绑定引导 + 未绑定单人模式（private 日记 + 小应用） | ✅ Web、Android；发起方可「撤回请求」，接收方「接受绑定 / 拒绝」 |
 | P-C11 | — | 外部数据导入向导 | ❌ 取消（不做外部数据迁移适配） |
-| P-C12 | M6 | 示例小应用只加「恋爱记账」「早晚安」 | ⏸ 暂停，待重新设计（已有示例 `examples/love-ledger`、`examples/good-morning-night` 保留） |
+| P-C12 | — | 小应用生态承载「养成/记账/闹钟」；示例小应用 `love-ledger`、`good-morning-night` 保留；双人工具箱 `couple-toolbox`（共同清单/见面时差/旅行计划） | ✅ 双人工具箱已落地（`examples/couple-toolbox`，storage） |
 | P-C13 | — | 共同小屋 lite：主题房间 + 纪念事件解锁摆件（无货币、无购买、无偷菜） | 后续候选，非 v1 门槛 |
 | P-C14 | — | 一起种一颗：双方各点一次、定时成熟、开出一张回忆卡，不收费 | 后续候选，非 v1 门槛 |
+| X1 | — | 旧照片批量导入：读取 JPEG EXIF 拍摄时间，按本地日期归档为条目（`POST /api/v1/photos/import`） | ✅ 服务端（`media/exif.ts`、`entries/photo-import.ts`、迁移 0019）、Web「我 → 旧照片导入」；Android 暂无导入 UI |
+| X2 | — | 关系里程碑自动回顾：第 100/365/520/1000 天、恋爱周年、重复纪念日，自动汇总区间统计与引语（`/milestones`） | ✅ 服务端（`rituals/milestones.ts`）、Web 里程碑页与首页提示；Android 暂无入口 |
 
 ### 7.3 工程约束与已知限制
 - 管理员与普通用户受同样可见性约束，不提供「以管理员身份查看他人内容」（规则见 ARCHITECTURE §2.5，`server/tests/admin-visibility.test.ts` 覆盖条目、附件、评论、时间线、搜索、sync、export 与后台元数据接口）。
 - 删除根条目会连带删除其下全部评论（含 ta 的），确认框写明条数；时间线上已开启的胶囊显示「封存于 X · 于 Y 开启」。
 - Web 不做离线发布队列（见 P-C4）；Safari 暂无设备覆盖测试。
+- 小应用能力授权已两端对齐：服务端全部能力接口强制 `requireGrant`；Android/Web 宿主在调用前确保已授权（Android 对 `photos`/`timeline`/`notify` 弹确认，其余自动记录；Web 基础能力静默记录、敏感能力弹抽屉）。
+- 旧照片导入目前仅 Web 有入口；EXIF 只解析 JPEG 的 `DateTimeOriginal`/`DateTimeDigitized`/`DateTime`（含 `OffsetTimeOriginal`），不解析 GPS。
+- 里程碑自动回顾目前仅 Web 有页面（`/milestones` 与首页「今天」提示）；Android 暂无入口。
 - 无障碍基线：200% 缩放下无横向滚动与文字截断；纯键盘可完成「写一页→选可见性→发布」，发布器有焦点陷阱，Esc 关闭后焦点回到「写一页」；全站 `:focus-visible` 为 2px 主色实线；`prefers-reduced-motion` 下无位移动效；触摸目标 ≥44px（详见 design/ACCESSIBILITY.md）。
 - 视觉升级（英雄区 / 底栏 / 六种卡片 / 可见性菜单 / 发布器）取值见 [design/DESIGN-SYSTEM.md](design/DESIGN-SYSTEM.md)；Android 衬线暂用系统 Serif，未内置霞鹜文楷。
-- 底栏 4 项（今天/日历/玩乐/我们）+ 居中「写一页」，「我」在右上头像；「关系」入口在「我」页。
-- 接口：today / calendar / widget / events / 通知见 [API.md](API.md)；邀请票（`GET /api/v1/couple/ticket`）见 design/SCREENS.md §10。
+- 底栏 4 项（今天/日历/工具箱/我们）+ 居中「写一页」，「我」在右上头像；「关系」入口在「我」页。
+- 接口：today / calendar / widget / events / 通知 / 邀请（`/api/v1/invites`）见 [API.md](API.md)；「邀请朋友」界面见 [design/SCREENS.md §12](design/SCREENS.md)。SCREENS 中的「邀请票」升级提案未实现。
 
 ## 8. 默认决策
 
@@ -183,4 +188,4 @@ M7 明细：
 3. 共享日程默认 `couple`；ta 新增/修改安排会推送「加了/改了一个安排」，受「ta 发了新内容」开关控制（P-C2）
 4. 今日一问提醒默认关（P-C8）
 5. 通知只 3 类，默认只开「ta 发来新内容」（P-C6）
-6. 小应用能力默认 `[]`，逐项授权（P-C12）
+6. 小应用能力默认 `[]`，需用户授权后可用（v1 强制范围见 P4 / §7.3）

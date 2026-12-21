@@ -64,7 +64,7 @@ function isLeapYear(y: number): boolean {
 }
 
 /** 纪念日在某个公历年里的发生日期；不重复的只在原年份出现。 */
-function occurrenceInYear(
+export function occurrenceInYear(
   row: Pick<EventRow, 'date' | 'repeat' | 'calendar' | 'lunar_month' | 'lunar_day'>,
   year: number,
 ): string[] {

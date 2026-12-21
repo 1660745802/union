@@ -21,17 +21,17 @@ const { items } = useToast();
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   pointer-events: none;
   z-index: 60;
-  padding: 0 16px;
+  padding: 0 var(--sp-16);
 }
 .toast {
   background: var(--color-ink);
   color: var(--color-paper);
-  padding: 9px 16px;
+  padding: var(--sp-10) var(--sp-16);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: var(--fs-13);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }
 .toast.tone-error {

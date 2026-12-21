@@ -27,6 +27,7 @@ export interface Attachment {
   size_bytes: number;
   width: number | null;
   height: number | null;
+  captured_at?: number | null;
   created_at: number;
   url?: string;
 }

@@ -48,7 +48,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
+import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.softCard
 import com.union.core.network.dto.UserBrief
 import kotlinx.coroutines.delay
@@ -111,7 +113,7 @@ fun BindGuideScreen(
                         .width(contentW)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     // 顶栏：返回 + 标题
                     Row(
@@ -120,7 +122,7 @@ fun BindGuideScreen(
                     ) {
                         Text(
                             "‹ 返回",
-                            fontSize = 15.sp,
+                            fontSize = UnionType.bodyXL,
                             color = c.ink,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Union.radius.pill))
@@ -132,26 +134,26 @@ fun BindGuideScreen(
                         Text(
                             "绑定引导",
                             fontFamily = UnionSerif,
-                            fontSize = 22.sp,
+                            fontSize = UnionType.titleXL,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
                         )
                     }
 
                     // 引导标题与说明
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                         Text(
                             "和 ta 一起用，只需要 3 步",
                             fontFamily = UnionSerif,
-                            fontSize = 26.sp,
-                            lineHeight = 34.sp,
+                            fontSize = UnionType.n28,
+                            lineHeight = UnionType.line31,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
                         )
                         Text(
                             "你们的页只有你们两个人能看到 · 不绑定也能用，之后随时可以绑定",
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
+                            fontSize = UnionType.note,
+                            lineHeight = UnionType.line20,
                             color = c.ink2,
                         )
                     }
@@ -164,8 +166,8 @@ fun BindGuideScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .softCard(RoundedCornerShape(Union.radius.card), c.card, dark, elevation = 6.dp)
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                            .padding(UnionSpacing.x20),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
                     ) {
                         when (step) {
                             1 -> Step1Content(
@@ -202,7 +204,7 @@ fun BindGuideScreen(
                     state.error?.let { err ->
                         Text(
                             err,
-                            fontSize = 14.sp,
+                            fontSize = UnionType.body,
                             color = c.danger,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -215,7 +217,7 @@ fun BindGuideScreen(
                         state.message?.let { msg ->
                             Text(
                                 msg,
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 color = c.ok,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -239,7 +241,7 @@ private fun StepDots(currentStep: Int) {
     val labels = listOf("找到 ta", "等 ta 确认", "写第一页")
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
     ) {
         labels.forEachIndexed { index, label ->
             val number = index + 1
@@ -256,7 +258,7 @@ private fun StepDots(currentStep: Int) {
                         }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
             ) {
                 // 三态：完成=绿实心对勾，当前=A 色粗描边，未到=灰线框
                 Box(
@@ -280,7 +282,7 @@ private fun StepDots(currentStep: Int) {
                     } else {
                         Text(
                             "$number",
-                            fontSize = 14.sp,
+                            fontSize = UnionType.body,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (active) c.aInk else c.ink2,
                         )
@@ -288,7 +290,7 @@ private fun StepDots(currentStep: Int) {
                 }
                 Text(
                     label,
-                    fontSize = 13.sp,
+                    fontSize = UnionType.note,
                     fontWeight = if (active || done) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) c.aInk else c.ink2,
                     maxLines = 1,
@@ -309,11 +311,11 @@ private fun Step1Content(
 ) {
     val c = Union.colors
     val dark = isSystemInDarkTheme()
-    Text("找到 ta", fontFamily = UnionSerif, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+    Text("找到 ta", fontFamily = UnionSerif, fontSize = UnionType.titleXL, fontWeight = FontWeight.SemiBold, color = c.ink)
     Text(
         "在下面搜索 ta 的账号，发出请求就行。不着急，先自己用也可以。",
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
+        fontSize = UnionType.body,
+        lineHeight = UnionType.line22,
         color = c.ink2,
     )
 
@@ -325,20 +327,20 @@ private fun Step1Content(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         if (query.isEmpty()) {
-            Text("搜名字或账号", fontSize = 15.sp, color = c.ink2)
+            Text("搜名字或账号", fontSize = UnionType.bodyXL, color = c.ink2)
         }
         BasicTextField(
             value = query,
             onValueChange = onQuery,
             singleLine = true,
-            textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+            textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
             cursorBrush = SolidColor(c.aInk),
             modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp),
         )
     }
 
     if (query.isNotBlank() && results.isEmpty()) {
-        Text("没搜到这个账号，检查一下拼写吧。", fontSize = 13.sp, color = c.ink2)
+        Text("没搜到这个账号，检查一下拼写吧。", fontSize = UnionType.note, color = c.ink2)
     }
 
     results.forEach { u ->
@@ -349,7 +351,7 @@ private fun Step1Content(
                 .background(c.card2)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         ) {
             Box(
                 modifier = Modifier.size(34.dp).clip(CircleShape).background(c.bSoft),
@@ -357,14 +359,14 @@ private fun Step1Content(
             ) {
                 Text(
                     (u.nickname.ifBlank { u.username }).take(1),
-                    fontSize = 14.sp,
+                    fontSize = UnionType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = c.b,
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(u.nickname.ifBlank { u.username }, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.ink)
-                Text("@${u.username}", fontSize = 12.sp, color = c.ink2)
+                Text(u.nickname.ifBlank { u.username }, fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.ink)
+                Text("@${u.username}", fontSize = UnionType.label, color = c.ink2)
             }
             Box(
                 modifier = Modifier
@@ -375,7 +377,7 @@ private fun Step1Content(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("绑定", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.onPrimary)
+                Text("绑定", fontSize = UnionType.body, fontWeight = FontWeight.Medium, color = c.onPrimary)
             }
         }
     }
@@ -393,7 +395,7 @@ private fun Step1Content(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("先自己用", fontSize = 14.sp, color = c.ink)
+            Text("先自己用", fontSize = UnionType.body, color = c.ink)
         }
     }
 }
@@ -416,7 +418,7 @@ private fun Step2Content(
     Text(
         if (requestedByMe) "已经邀请${partnerName}了" else "${partnerName}想和你绑定",
         fontFamily = UnionSerif,
-        fontSize = 22.sp,
+        fontSize = UnionType.titleXL,
         fontWeight = FontWeight.SemiBold,
         color = c.ink,
     )
@@ -426,14 +428,14 @@ private fun Step2Content(
         } else {
             "ta 想和你绑定。你可以现在接受，也可以先看看。"
         },
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
+        fontSize = UnionType.body,
+        lineHeight = UnionType.line22,
         color = c.ink2,
     )
 
     if (!requestedByMe) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("在一起的第一天（可不填，格式 2026-12-20）", fontSize = 12.sp, color = c.ink2)
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4)) {
+            Text("在一起的第一天（可不填，格式 2026-12-20）", fontSize = UnionType.label, color = c.ink2)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -441,13 +443,13 @@ private fun Step2Content(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 if (startDate.isEmpty()) {
-                    Text("例如 2025-12-20", fontSize = 15.sp, color = c.ink2)
+                    Text("例如 2025-12-20", fontSize = UnionType.bodyXL, color = c.ink2)
                 }
                 BasicTextField(
                     value = startDate,
                     onValueChange = onStartDate,
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+                    textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
                     cursorBrush = SolidColor(c.aInk),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp),
                 )
@@ -457,7 +459,7 @@ private fun Step2Content(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!requestedByMe && uid.isNotBlank()) {
@@ -470,7 +472,7 @@ private fun Step2Content(
                     .padding(horizontal = 20.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("接受绑定", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.onPrimary)
+                Text("接受绑定", fontSize = UnionType.body, fontWeight = FontWeight.Medium, color = c.onPrimary)
             }
         }
         Box(
@@ -482,13 +484,13 @@ private fun Step2Content(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("先自己用", fontSize = 14.sp, color = c.ink)
+            Text("先自己用", fontSize = UnionType.body, color = c.ink)
         }
     }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
     ) {
         if (requestedByMe && uid.isNotBlank()) {
             Box(
@@ -500,7 +502,7 @@ private fun Step2Content(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("撤回请求", fontSize = 14.sp, color = c.ink)
+                Text("撤回请求", fontSize = UnionType.body, color = c.ink)
             }
         }
         Box(
@@ -512,10 +514,10 @@ private fun Step2Content(
                 .padding(horizontal = 18.dp, vertical = 11.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("刷新状态", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.ink)
+            Text("刷新状态", fontSize = UnionType.body, fontWeight = FontWeight.Medium, color = c.ink)
         }
     }
-    Text("对方接受后会自动进入下一步，无需反复手点", fontSize = 12.sp, color = c.ink2)
+    Text("对方接受后会自动进入下一步，无需反复手点", fontSize = UnionType.label, color = c.ink2)
 }
 
 @Composable
@@ -529,19 +531,19 @@ private fun Step3Content(
     Text(
         "绑定好了，和${partnerName}在一起的日子开始了",
         fontFamily = UnionSerif,
-        fontSize = 22.sp,
+        fontSize = UnionType.titleXL,
         fontWeight = FontWeight.SemiBold,
         color = c.ink,
     )
     Text(
         "「今天」页会开始数你们在一起的日子。现在写下第一页吧，默认「情侣」可见，只有你们两个人能看到。",
-        fontSize = 14.sp,
-        lineHeight = 22.sp,
+        fontSize = UnionType.body,
+        lineHeight = UnionType.line22,
         color = c.ink2,
     )
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -553,7 +555,7 @@ private fun Step3Content(
                 .padding(horizontal = 22.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("写第一页", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.onPrimary)
+            Text("写第一页", fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.onPrimary)
         }
         Box(
             modifier = Modifier
@@ -564,7 +566,7 @@ private fun Step3Content(
                 .padding(horizontal = 18.dp, vertical = 11.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("回到今天", fontSize = 14.sp, color = c.ink)
+            Text("回到今天", fontSize = UnionType.body, color = c.ink)
         }
     }
     Box(
@@ -574,6 +576,6 @@ private fun Step3Content(
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text("去「我们」加一个纪念日 ›", fontSize = 14.sp, color = c.aInk)
+        Text("去「我们」加一个纪念日 ›", fontSize = UnionType.body, color = c.aInk)
     }
 }

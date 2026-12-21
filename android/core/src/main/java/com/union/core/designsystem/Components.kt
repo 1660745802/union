@@ -48,13 +48,13 @@ fun UnionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        Box(Modifier.padding(16.dp)) { content() }
+        Box(Modifier.padding(UnionSpacing.x16)) { content() }
     }
 }
 
 @Composable
 fun MutedText(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, color = Union.colors.ink2, fontSize = 13.sp)
+    Text(text, modifier = modifier, color = Union.colors.ink2, fontSize = UnionType.note)
 }
 
 fun timeAgo(ts: Long, now: Long = System.currentTimeMillis() / 1000): String {

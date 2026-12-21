@@ -59,7 +59,9 @@ import com.union.core.designsystem.AccountAvatarButton
 import com.union.core.designsystem.MemberRoles
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.VisibilityLevel
 import com.union.core.designsystem.softCard
 
@@ -112,7 +114,7 @@ fun TimelineScreen(
                 inUnion && state.loading && state.items.isEmpty() -> Column(
                     Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     com.union.core.designsystem.CardSkeleton()
                     com.union.core.designsystem.CardSkeleton()
@@ -151,7 +153,7 @@ fun TimelineScreen(
                     state = listState,
                     modifier = Modifier.widthIn(max = maxW).fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     item(key = "brand") {
                         Column {
@@ -165,7 +167,7 @@ fun TimelineScreen(
                                         pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.b)); append("集"); pop()
                                     },
                                     fontFamily = com.union.core.designsystem.UnionSerif,
-                                    fontSize = 22.sp,
+                                    fontSize = UnionType.titleXL,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -181,7 +183,7 @@ fun TimelineScreen(
                                 Text(
                                     n,
                                     color = Union.colors.goldInk,
-                                    fontSize = 13.sp,
+                                    fontSize = UnionType.note,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(Union.colors.goldSoft, RoundedCornerShape(Union.radius.inner))
@@ -198,7 +200,7 @@ fun TimelineScreen(
                         when {
                             f.loading && f.items.isEmpty() -> {
                                 item(key = "feed-skeleton") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16)) {
                                         com.union.core.designsystem.CardSkeleton()
                                         com.union.core.designsystem.CardSkeleton()
                                     }
@@ -326,12 +328,12 @@ fun TimelineScreen(
                             enabled = !state.draftImporting,
                             modifier = Modifier.heightIn(min = 44.dp),
                         ) {
-                            Text("取消", color = c.ink2, fontSize = 14.sp)
+                            Text("取消", color = c.ink2, fontSize = UnionType.body)
                         }
                         Text(
                             if (state.draftImporting) "正在保存图片到草稿…" else "已选 ${state.selectedUids.size} 项",
                             color = c.ink,
-                            fontSize = 14.sp,
+                            fontSize = UnionType.body,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                             modifier = Modifier.weight(1f),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -348,7 +350,7 @@ fun TimelineScreen(
                             Text(
                                 "写草稿",
                                 color = c.onPrimary,
-                                fontSize = 14.sp,
+                                fontSize = UnionType.body,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                             )
                         }
@@ -374,7 +376,7 @@ fun TimelineScreen(
                 posted.visibility == "private" -> "已发布 · 只有自己能看"
                 else -> "已发布 · ta 也能看到"
             }
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxSize().padding(UnionSpacing.x16), contentAlignment = Alignment.BottomCenter) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -490,13 +492,13 @@ private fun PendingCard(p: PendingEntry, onRetry: () -> Unit, onDiscard: () -> U
                 Text(
                     if (p.failed) "发送失败" else if (p.retryNote != null) "待送达 · ${p.retryNote}，稍后自动重试" else "待送达 · 联网后自动发出",
                     color = if (p.failed) MaterialTheme.colorScheme.error else Union.colors.aInk,
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     vis.label,
                     color = vis.color,
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                     modifier = Modifier
                         .background(vis.color.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -518,7 +520,7 @@ private fun PendingCard(p: PendingEntry, onRetry: () -> Unit, onDiscard: () -> U
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
                 TextButton(onClick = onRetry) { Text("重试") }
                 TextButton(onClick = onDiscard) { Text("丢弃") }
             }

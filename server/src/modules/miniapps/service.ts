@@ -486,6 +486,7 @@ export function setEnabled(adminId: number, slug: string, enabled: boolean): Min
 
 export function getState(userId: number, slug: string): Record<string, { value: string; rev: number }> {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'storage');
   const { scopeId } = scopeOf(userId);
   const rows = getDb()
     .prepare('SELECT key, value, rev FROM miniapp_state WHERE miniapp_uid = ? AND scope_id = ?')
@@ -505,6 +506,7 @@ export function setState(
   if (!/^[a-zA-Z0-9_.:-]{1,64}$/.test(key)) throw new AppError('VALIDATION', 'key 不合法');
   if (Buffer.byteLength(value) > MAX_STATE_VALUE) throw new AppError('VALIDATION', `value 超过 ${MAX_STATE_VALUE} 字节`);
   const app = bySlug(slug);
+  requireGrant(userId, app, 'storage');
   const { scopeId } = scopeOf(userId);
   return tx(() => {
     const conn = getDb();
@@ -539,6 +541,7 @@ export function setState(
 
 export function clearState(userId: number, slug: string): { cleared: number } {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'storage');
   const { scopeId } = scopeOf(userId);
   const r = getDb()
     .prepare('DELETE FROM miniapp_state WHERE miniapp_uid = ? AND scope_id = ?')
@@ -556,6 +559,7 @@ export function submitScore(
 ): { score: number; best: number } {
   if (!Number.isFinite(score)) throw new AppError('VALIDATION', 'score 不合法');
   const app = bySlug(slug);
+  requireGrant(userId, app, 'scores');
   const { scopeId } = scopeOf(userId);
   const now = nowSec();
   const maxScore = manifestOf(app).maxScore;
@@ -575,6 +579,7 @@ export function submitScore(
 
 export function listScores(userId: number, slug: string, limit = 20): Array<{ username: string; nickname: string; score: number; created_at: number }> {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'scores');
   const { scopeId } = scopeOf(userId);
   return getDb()
     .prepare(
@@ -703,6 +708,7 @@ export function subscribe(
   sub: Subscriber,
 ): { room: string; scopeId: number; leave: () => void } {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'realtime');
   const { scopeId } = scopeOf(userId);
   const key = roomKey(app.uid, scopeId);
   const set = rooms.get(key) ?? new Set<Subscriber>();
@@ -734,6 +740,7 @@ function broadcast(key: string, payload: unknown, except?: Subscriber): void {
 const sendLog = new Map<string, number[]>();
 export function publish(userId: number, slug: string, payload: unknown): { delivered: number } {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'realtime');
   const { scopeId } = scopeOf(userId);
   const key = roomKey(app.uid, scopeId);
   const size = Buffer.byteLength(JSON.stringify(payload ?? null));
@@ -757,6 +764,7 @@ export function publish(userId: number, slug: string, payload: unknown): { deliv
 
 export function roomPresence(userId: number, slug: string): { count: number } {
   const app = bySlug(slug);
+  requireGrant(userId, app, 'realtime');
   const { scopeId } = scopeOf(userId);
   return { count: rooms.get(roomKey(app.uid, scopeId))?.size ?? 0 };
 }

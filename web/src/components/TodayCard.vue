@@ -15,6 +15,15 @@ interface EventView {
   date: string;
   days_left: number | null;
 }
+interface MilestoneItem {
+  key: string;
+  type: string;
+  title: string;
+  date: string;
+  days_until: number;
+  reached: boolean;
+  is_today: boolean;
+}
 interface TodayData {
   bound: boolean;
   partner: UserBrief | null;
@@ -38,6 +47,7 @@ const router = useRouter();
 const toast = useToast();
 
 const data = ref<TodayData | null>(null);
+const milestones = ref<MilestoneItem[]>([]);
 const couple = ref<CoupleState | null>(null);
 const loading = ref(true);
 const failed = ref(false);
@@ -72,9 +82,14 @@ async function load(): Promise<void> {
   loading.value = true;
   failed.value = false;
   try {
-    const [t, c] = await Promise.all([apiGet<TodayData>('/today'), apiGet<CoupleState>('/couple').catch(() => null)]);
+    const [t, c, m] = await Promise.all([
+      apiGet<TodayData>('/today'),
+      apiGet<CoupleState>('/couple').catch(() => null),
+      apiGet<{ items: MilestoneItem[] }>('/milestones').catch(() => null),
+    ]);
     data.value = t;
     couple.value = c;
+    milestones.value = m?.items ?? [];
     if (t.bound) setSolo(false);
   } catch {
     failed.value = true;
@@ -98,6 +113,14 @@ const eventLine = computed(() => {
   const e = data.value?.next_event;
   if (!e || e.days_left === null) return null;
   return e.days_left === 0 ? `${e.title} · 就是今天` : `${e.title} · 还有 ${e.days_left} 天`;
+});
+
+const milestoneLine = computed(() => {
+  const items = milestones.value;
+  const today = items.find((i) => i.is_today);
+  if (today) return `${today.title} · 就是今天`;
+  const next = items.filter((i) => i.days_until > 0).sort((a, b) => a.days_until - b.days_until)[0];
+  return next ? `${next.title} · 还有 ${next.days_until} 天` : null;
 });
 
 const qState = computed(() => {
@@ -192,6 +215,12 @@ onMounted(load);
           </template>
         </button>
 
+        <button v-if="milestoneLine" class="zone event" type="button" @click="go('/milestones')">
+          <span class="ev-ic" aria-hidden="true">★</span>
+          <span class="grow">{{ milestoneLine }}</span>
+          <span class="link-ish">回顾</span>
+        </button>
+
         <button v-if="data.question && qState" class="zone q" type="button" @click="go('/rituals')">
           <span class="grow">
             <span class="cap">今日一问</span>
@@ -265,14 +294,14 @@ onMounted(load);
 .today {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .sk,
 .fail {
-  padding: 16px;
+  padding: var(--sp-16);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .fail {
   flex-direction: row;
@@ -297,10 +326,10 @@ onMounted(load);
 .zone {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-10);
   width: 100%;
   min-height: 56px;
-  padding: 10px 16px;
+  padding: var(--sp-10) var(--sp-16);
   border: 0;
   background: none;
   color: inherit;
@@ -324,24 +353,24 @@ onMounted(load);
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-areas: 'd p' 'n p';
-  row-gap: 2px;
-  padding-top: 14px;
-  padding-bottom: 14px;
+  row-gap: var(--sp-2);
+  padding-top: var(--sp-14);
+  padding-bottom: var(--sp-14);
 }
 .date {
   grid-area: d;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   color: var(--color-ink-2);
 }
 .days {
   grid-area: n;
-  font-size: 17px;
+  font-size: var(--fs-title-3);
 }
 .days b {
-  font-size: 32px;
+  font-size: var(--fs-display);
   font-weight: 600;
   color: var(--color-a-ink);
-  margin: 0 2px;
+  margin: 0 var(--sp-2);
 }
 .pair {
   grid-area: p;
@@ -365,11 +394,11 @@ onMounted(load);
   text-underline-offset: 3px;
 }
 .cap {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .qtext {
-  font-size: 16px;
+  font-size: var(--fs-body);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -377,15 +406,15 @@ onMounted(load);
   overflow: hidden;
 }
 .act {
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-weight: 600;
   color: var(--color-a-ink);
   white-space: nowrap;
 }
 .badge {
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-weight: 600;
-  padding: 2px 10px;
+  padding: var(--sp-2) var(--sp-10);
   border-radius: 999px;
   background: var(--color-sunken);
   color: var(--color-ink-2);
@@ -402,7 +431,7 @@ onMounted(load);
   background: var(--color-b);
 }
 .snip {
-  font-size: 15px;
+  font-size: var(--fs-15);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -413,13 +442,13 @@ onMounted(load);
   display: flex;
   align-items: center;
   min-height: 56px;
-  padding: 0 16px;
+  padding: 0 var(--sp-16);
   border: 1px solid var(--color-line);
   border-radius: var(--r-md);
   background: var(--color-card);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   cursor: pointer;
   text-align: left;
 }
@@ -427,36 +456,36 @@ onMounted(load);
   border: 0;
   border-top: 1px solid var(--color-line);
   border-radius: 0;
-  margin: 8px -16px -16px;
+  margin: var(--sp-8) -16px -16px;
   background: none;
   width: calc(100% + 32px);
 }
 .guide {
-  padding: 16px;
+  padding: var(--sp-16);
 }
 .guide.slim {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 8px 0 16px;
-  font-size: 14px;
+  padding: 0 var(--sp-8) 0 var(--sp-16);
+  font-size: var(--fs-body-s);
 }
 .guide.slim .grow {
   flex: 1;
 }
 .gt {
-  margin: 0 0 4px;
-  font-size: 17px;
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-title-3);
   font-weight: 600;
 }
 .gd {
-  margin: 0 0 10px;
-  font-size: 14px;
+  margin: 0 0 var(--sp-10);
+  font-size: var(--fs-body-s);
 }
 .steps {
   display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-12);
 }
 .steps i {
   width: 22px;
@@ -470,17 +499,17 @@ onMounted(load);
 }
 .gbtn {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .solo-card {
-  padding: 14px 16px 16px;
+  padding: var(--sp-14) var(--sp-16) var(--sp-16);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-2);
 }
 .solo-card .date {
-  font-size: 20px;
+  font-size: var(--fs-title-2);
   color: var(--color-ink);
 }
 </style>

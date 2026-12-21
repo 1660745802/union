@@ -20,21 +20,21 @@ const dateLine = formatDateWd(new Date());
 .rail {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sp-14);
 }
 .rail-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 2px;
+  padding: 0 var(--sp-2);
 }
 .rail-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--fs-22);
   font-weight: 700;
 }
 .date {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 </style>

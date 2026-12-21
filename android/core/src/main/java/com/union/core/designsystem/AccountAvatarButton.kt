@@ -79,7 +79,7 @@ fun AccountAvatarButton(
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .then(if (selected) Modifier.border(2.dp, c.b, CircleShape).padding(2.dp) else Modifier)
+                .then(if (selected) Modifier.border(2.dp, c.b, CircleShape).padding(UnionSpacing.x2) else Modifier)
                 .clip(CircleShape)
                 .background(bgColor),
             contentAlignment = Alignment.Center,
@@ -95,7 +95,7 @@ fun AccountAvatarButton(
             } else {
                 Text(
                     text = initial,
-                    fontSize = 15.sp,
+                    fontSize = UnionType.bodyXL,
                     fontWeight = FontWeight.SemiBold,
                     color = memberColor,
                 )

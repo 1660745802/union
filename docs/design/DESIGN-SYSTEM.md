@@ -39,7 +39,18 @@
 
 ## 2. 字体
 
-正文 `Noto Sans SC`；数字/标题 `Georgia, serif`；等宽 `ui-monospace`。
+正文 `Noto Sans SC`（`--font-sans`）；数字/标题用衬线（`--font-serif`）；等宽 `--font-mono`。
+
+Web 端字体栈只列系统字体（不打包字库、不请求外部字体）：
+
+| 变量 | 值 | 用途 |
+|---|---|---|
+| `--font-sans` | `Noto Sans SC, PingFang SC, Microsoft YaHei, system-ui` | 正文、按钮、表单 |
+| `--font-serif` | `Songti SC, STSong, Source Han Serif SC, Noto Serif CJK SC, SimSun, serif` | 日记正文与标题、一问、大数字 |
+| `--font-mono` | `ui-monospace, SF Mono, Cascadia Mono, Menlo, Consolas, Noto Sans SC` | 邀请码、统计数字（`tabular`） |
+| `--font-display` | = `--font-serif` | 展示型标题（`#milestones` 回顾页等） |
+
+曾把 `LXGW WenKai` / `Noto Serif SC` 写在衬线栈首位但站点从未加载这两个字体，导致未安装的系统直接退到 SimSun；已改为只列系统字体。
 
 ### 字号阶梯（px / 行高；Web `rem`，Android `sp`）
 
@@ -48,11 +59,24 @@
 ## 3. 间距、圆角、阴影、动效
 
 间距 4/8/12/16/20/24/32。圆角 10/14/18/999（卡片与弹层统一 18，底部抽屉 28）。
+
+Web 端把上述阶梯落成了 CSS 变量（`web/src/styles.css`），组件不再写裸 px：
+
+- 字号 `--fs-<px>`（9/13/15/18/22/28/34/40/44/64/84/96）与语义别名 `--fs-caption`(12) `--fs-body-s`(14) `--fs-body`(16) `--fs-title-3`(17) `--fs-title-2`(20) `--fs-title-1`(24) `--fs-display`(32)；近重复值已合并（12.5→12、13.5→13、19→20、21→22、26→28）。
+- 间距 `--sp-<px>`（32px 以内 2px 步进，以上 8px 步进）与别名 `--s-1..--s-10`；差 1px 的奇数值就近归档（3→4、5→6、7→8、9→10）。
+- 守门脚本 `node tools/check-type-scale.mjs`（或 `npm run check:scale`）会拦下组件里新增的裸 px；`calc()`/`env()`（安全区）与负值（出血、叠压）例外。
+
+Android 端同一套刻度落在 `android/core/src/main/java/com/union/core/designsystem/Theme.kt`：
+
+- `UnionType`：14 个字号名（`micro 8 / label 12 / note 13 / body 14 / bodyXL 16 / title3 17 / title1 20 / titleXL 22 / head 24 / n28 / n32 / n40 / n64 / n72`）与 11 个行高名（`line16…line76`）。归并规则：15→16、18/19→20、21→22、25→24、26→28、34→32、36→40；行高 19→18、21→20、23→22、25→24、26/28→27、34→31、36→38、42/48→44。
+- `UnionSpacing`：`x2…x22`，用于 `spacedBy` / `padding`。
+- `tools/check-type-scale.mjs` 同时检查两端（Kotlin 侧排除 `Theme.kt` 定义处）。
+- Android 已用 Gradle 编译验证（`./gradlew compileDebugKotlin`），本仓库 CI 未接入该检查。
 插画浅纸底板 `--color-art-plate`（浅 `#F3ECDF`，深色同值）：**有意决定**——深色模式下插画像「纸上剪贴画」一样垫一块浅纸底板，不随深色背景变深，两端统一，不是待办。阴影 4 级（卡/弹层/Toast/模态）。动效入场 240ms、抽屉 280ms、Toast 200ms；`prefers-reduced-motion` 时 0ms。
 
 ## 4. 导航
 
-手机底栏 4 项（今天 / 日历 / 玩乐 / 我们）+ 居中「写一页」FAB；「我」在右上头像，位于「我」页时头像带 2px 蓝环。桌面 1280 左侧栏 5 项同名（含「我」）。我们页下子 Tab：一问 / 小事 / 纪念日 / 回忆。
+手机底栏 4 项（今天 / 日历 / 工具箱 / 我们）+ 居中「写一页」FAB；「我」在右上头像，位于「我」页时头像带 2px 蓝环。桌面 1280 左侧栏 5 项同名（含「我」）。我们页下子 Tab：一问 / 小事 / 纪念日 / 回忆。
 
 ## 5. 组件规格
 

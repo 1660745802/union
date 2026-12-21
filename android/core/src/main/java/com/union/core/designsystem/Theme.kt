@@ -186,15 +186,68 @@ private fun scheme(c: UnionColors, dark: Boolean) = if (dark) {
 /** 衬线：设备上有思源宋体/霞鹜文楷时由系统回退，未内置字体文件。 */
 val UnionSerif: FontFamily = FontFamily.Serif
 
+/**
+ * 字号与行高刻度（唯一来源）。界面里不要再写裸 `.sp`：用这里的名字，调版面只改这一处。
+ * 字号语义：micro 极小装饰 / label 角标与时间 / note 说明 / body* 正文 / title* 标题 / head 段首 / n* 大数字与过渡档。
+ * 数字档（n19 等）是历史遗留的过渡值，新代码优先用语义名。
+ */
+object UnionType {
+    // 字号（14 档；15→16、18/19→20、21→22、25→24、26→28、34→32、36→40 已归并）
+    val micro = 8.sp
+    val label = 12.sp
+    val note = 13.sp
+    val body = 14.sp
+    val bodyXL = 16.sp
+    val title3 = 17.sp
+    val title1 = 20.sp
+    val titleXL = 22.sp
+    val head = 24.sp
+    val n28 = 28.sp
+    val n32 = 32.sp
+    val n40 = 40.sp
+    val n64 = 64.sp
+    val n72 = 72.sp
+
+    // 行高（11 档，与字号配套：正文类 ≈ 1.5–1.7 倍；19→18、21→20、23→22、25→24、26→27、28→27、34→31、36→38、42/48→44 已归并）
+    val line16 = 16.sp
+    val line18 = 18.sp
+    val line20 = 20.sp
+    val line22 = 22.sp
+    val line24 = 24.sp
+    val line27 = 27.sp
+    val line31 = 31.sp
+    val line38 = 38.sp
+    val line44 = 44.sp
+    val line68 = 68.sp
+    val line76 = 76.sp
+}
+
+/** 间距刻度：界面里 `spacedBy` / `padding` 用这里的名字，不要再写裸 `.dp` 的小间距。 */
+object UnionSpacing {
+    val x2 = 2.dp
+    val x3 = 3.dp
+    val x4 = 4.dp
+    val x5 = 5.dp
+    val x6 = 6.dp
+    val x8 = 8.dp
+    val x10 = 10.dp
+    val x12 = 12.dp
+    val x14 = 14.dp
+    val x16 = 16.dp
+    val x18 = 18.dp
+    val x20 = 20.dp
+    val x22 = 22.dp
+}
+
 private val UnionTypography = Typography(
-    displaySmall = TextStyle(fontFamily = UnionSerif, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold),
-    headlineSmall = TextStyle(fontFamily = UnionSerif, fontSize = 24.sp, lineHeight = 31.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontFamily = UnionSerif, fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 27.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 22.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+    displaySmall = TextStyle(fontFamily = UnionSerif, fontSize = UnionType.n32, lineHeight = UnionType.line38, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontFamily = UnionSerif, fontSize = UnionType.head, lineHeight = UnionType.line31, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontFamily = UnionSerif, fontSize = UnionType.title1, lineHeight = UnionType.line27, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = UnionType.title3, lineHeight = UnionType.line24, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = UnionType.bodyXL, lineHeight = UnionType.line27),
+    bodyMedium = TextStyle(fontSize = UnionType.body, lineHeight = UnionType.line22),
+    labelLarge = TextStyle(fontSize = UnionType.body, lineHeight = UnionType.line20, fontWeight = FontWeight.SemiBold),
+    labelSmall = TextStyle(fontSize = UnionType.label, lineHeight = UnionType.line18),
 )
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

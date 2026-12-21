@@ -78,6 +78,8 @@ import com.union.core.designsystem.MemberRoles
 import com.union.core.designsystem.MemberSlot
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.VisibilityIcon
 import com.union.core.designsystem.VisibilityLevel
 import kotlinx.coroutines.delay
@@ -183,7 +185,7 @@ internal fun ComposerSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
-                    Text("关闭", color = c.ink2, fontSize = 16.sp)
+                    Text("关闭", color = c.ink2, fontSize = UnionType.bodyXL)
                 }
                 Spacer(Modifier.weight(1f))
                 Box(
@@ -202,7 +204,7 @@ internal fun ComposerSheet(
                             posting -> "发布中…"
                             else -> "发布"
                         },
-                        fontSize = 15.sp,
+                        fontSize = UnionType.bodyXL,
                         fontWeight = FontWeight.SemiBold,
                         color = if (canSend) c.onPrimary else c.ink2,
                     )
@@ -225,8 +227,8 @@ internal fun ComposerSheet(
                             onValueChange = ::setText,
                             textStyle = TextStyle(
                                 fontFamily = UnionSerif,
-                                fontSize = 17.sp,
-                                lineHeight = 27.2.sp,
+                                fontSize = UnionType.title3,
+                                lineHeight = UnionType.line27,
                                 color = c.ink,
                             ),
                             cursorBrush = SolidColor(accent),
@@ -240,8 +242,8 @@ internal fun ComposerSheet(
                                         Text(
                                             "今天想记点什么？",
                                             fontFamily = UnionSerif,
-                                            fontSize = 17.sp,
-                                            lineHeight = 27.2.sp,
+                                            fontSize = UnionType.title3,
+                                            lineHeight = UnionType.line27,
                                             color = c.ink2,
                                         )
                                     }
@@ -254,7 +256,7 @@ internal fun ComposerSheet(
                     if (tfv.text.isEmpty() && draft.images.isEmpty()) {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                         ) {
                             (starterPrompts.ifEmpty { STARTER_PROMPTS }).forEach { text ->
                                 Box(
@@ -270,7 +272,7 @@ internal fun ComposerSheet(
                                             .border(1.dp, c.line, RoundedCornerShape(Union.radius.pill))
                                             .padding(horizontal = 14.dp),
                                         contentAlignment = Alignment.Center,
-                                    ) { Text(text, fontSize = 13.sp, color = c.ink2) }
+                                    ) { Text(text, fontSize = UnionType.note, color = c.ink2) }
                                 }
                             }
                         }
@@ -282,7 +284,7 @@ internal fun ComposerSheet(
                         var selectedPath by remember { mutableStateOf<String?>(null) }
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp, end = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                         ) {
                             draft.images.forEachIndexed { index, img ->
                                 Box(Modifier.size(72.dp)) {
@@ -305,11 +307,11 @@ internal fun ComposerSheet(
                                             img.error != null && img.uid == null && isOfflineImageNote(img.error) -> Box(
                                                 Modifier
                                                     .align(Alignment.BottomStart)
-                                                    .padding(4.dp)
+                                                    .padding(UnionSpacing.x4)
                                                     .clip(RoundedCornerShape(Union.radius.xs))
                                                     .background(c.ink.copy(alpha = 0.78f))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp),
-                                            ) { Text("等联网", fontSize = 12.sp, color = c.card) }
+                                            ) { Text("等联网", fontSize = UnionType.label, color = c.card) }
                                             img.uploading -> Box(
                                                 Modifier.fillMaxSize().background(c.scrim),
                                                 contentAlignment = Alignment.Center,
@@ -327,7 +329,7 @@ internal fun ComposerSheet(
                                             img.uid != null -> Box(
                                                 Modifier
                                                     .align(Alignment.BottomEnd)
-                                                    .padding(5.dp)
+                                                    .padding(UnionSpacing.x5)
                                                     .size(18.dp)
                                                     .clip(CircleShape)
                                                     .background(c.ink.copy(alpha = 0.55f)),
@@ -381,7 +383,7 @@ internal fun ComposerSheet(
                             Text(
                                 if (offline) OFFLINE_IMAGE_NOTE else err.error.orEmpty(),
                                 color = if (offline) c.ink2 else c.danger,
-                                fontSize = 12.sp,
+                                fontSize = UnionType.label,
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         }
@@ -390,7 +392,7 @@ internal fun ComposerSheet(
                     // 已选心情 / 地点
                     if (!draft.mood.isNullOrBlank() || !draft.place.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                             draft.mood?.takeIf { it.isNotBlank() }?.let { m ->
                                 InfoChip(m, "清除心情") { onChange { it.copy(mood = null) } }
                             }
@@ -405,14 +407,14 @@ internal fun ComposerSheet(
 
             // 提示
             if (hint != null) {
-                Text(hint, color = c.danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                Text(hint, color = c.danger, fontSize = UnionType.note, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
 
             // 标签补全
             if (suggestions.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     suggestions.forEach { tag ->
                         Box(
@@ -428,7 +430,7 @@ internal fun ComposerSheet(
                                 }
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text("#$tag", fontSize = 14.sp, color = c.ink) }
+                        ) { Text("#$tag", fontSize = UnionType.body, color = c.ink) }
                     }
                 }
             }
@@ -448,8 +450,8 @@ internal fun ComposerSheet(
                 ) {
                     Icon(Icons.Outlined.HourglassFull, null, tint = c.goldInk, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("封存到 ${formatUnlockDate(draft.capsuleDays)} 开启", color = c.goldInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text("改日期", color = c.goldInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("封存到 ${formatUnlockDate(draft.capsuleDays)} 开启", color = c.goldInk, fontSize = UnionType.body, modifier = Modifier.weight(1f))
+                    Text("改日期", color = c.goldInk, fontSize = UnionType.note, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -457,7 +459,7 @@ internal fun ComposerSheet(
             when (panel) {
                 Panel.Mood -> Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x2),
                 ) {
                     MOODS.forEach { m ->
                         Box(
@@ -470,7 +472,7 @@ internal fun ComposerSheet(
                                     panel = Panel.None
                                 },
                             contentAlignment = Alignment.Center,
-                        ) { Text(m, fontSize = 24.sp) }
+                        ) { Text(m, fontSize = UnionType.head) }
                     }
                 }
                 Panel.Place -> Row(
@@ -488,12 +490,12 @@ internal fun ComposerSheet(
                         value = draft.place.orEmpty(),
                         onValueChange = { v -> onChange { it.copy(place = v.take(60)) } },
                         singleLine = true,
-                        textStyle = TextStyle(fontSize = 16.sp, color = c.ink),
+                        textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
                         cursorBrush = SolidColor(accent),
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             Box {
-                                if (draft.place.isNullOrEmpty()) Text("在哪里？手写一个地点就好", fontSize = 16.sp, color = c.ink2)
+                                if (draft.place.isNullOrEmpty()) Text("在哪里？手写一个地点就好", fontSize = UnionType.bodyXL, color = c.ink2)
                                 inner()
                             }
                         },
@@ -501,11 +503,11 @@ internal fun ComposerSheet(
                     Box(
                         Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { panel = Panel.None }.padding(start = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("好", color = c.aInk, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                    ) { Text("好", color = c.aInk, fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium) }
                 }
                 Panel.Capsule -> Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     CAPSULE_QUICK_OPTIONS.forEach { (days, label) ->
                         val on = draft.capsuleDays == days
@@ -518,7 +520,7 @@ internal fun ComposerSheet(
                                 .clickable(role = Role.Button) { onChange { it.copy(capsuleDays = days) } }
                                 .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(label, fontSize = 14.sp, color = if (on) c.goldInk else c.ink) }
+                        ) { Text(label, fontSize = UnionType.body, color = if (on) c.goldInk else c.ink) }
                     }
                     Box(
                         Modifier
@@ -527,7 +529,7 @@ internal fun ComposerSheet(
                             .clickable(role = Role.Button) { onCapsule(false); panel = Panel.None }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("不封存", fontSize = 14.sp, color = c.ink2) }
+                    ) { Text("不封存", fontSize = UnionType.body, color = c.ink2) }
                 }
                 else -> Unit
             }
@@ -575,11 +577,11 @@ internal fun ComposerSheet(
                         .padding(horizontal = 14.dp)
                         .semantics { contentDescription = "谁能看到：${visLevel.label}，点开更改" },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                 ) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(visLevel.color))
-                    Text(visLevel.label, fontSize = 14.sp, color = c.ink)
-                    Text("▾", fontSize = 12.sp, color = c.ink2)
+                    Text(visLevel.label, fontSize = UnionType.body, color = c.ink)
+                    Text("▾", fontSize = UnionType.label, color = c.ink2)
                 }
                 Spacer(Modifier.size(4.dp))
             }
@@ -603,7 +605,7 @@ internal fun ComposerSheet(
                         .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                 ) {
-                    Text("谁能看到", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                    Text("谁能看到", fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = c.ink)
                     Spacer(Modifier.height(4.dp))
                     VISIBILITY_ORDER.forEach { lv ->
                         val ok = allowed(lv.key)
@@ -627,16 +629,16 @@ internal fun ComposerSheet(
                             VisibilityIcon(lv, tint = if (ok) lv.color else c.ink2, iconSize = 22.dp)
                             Spacer(Modifier.size(12.dp))
                             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                                Text(lv.label, fontSize = 16.sp, color = if (ok) c.ink else c.ink2)
-                                Text(lv.hint, fontSize = 13.sp, color = c.ink2)
-                                if (reason != null) Text(reason, fontSize = 13.sp, color = c.ink2, fontWeight = FontWeight.Medium)
+                                Text(lv.label, fontSize = UnionType.bodyXL, color = if (ok) c.ink else c.ink2)
+                                Text(lv.hint, fontSize = UnionType.note, color = c.ink2)
+                                if (reason != null) Text(reason, fontSize = UnionType.note, color = c.ink2, fontWeight = FontWeight.Medium)
                             }
                             if (lv.key == visKey) Icon(Icons.Filled.Check, "当前", tint = c.aInk, modifier = Modifier.size(20.dp))
                             if (lv == VisibilityLevel.Couple && !bound) {
                                 Text(
                                     "去绑定 ›",
                                     color = c.aInk,
-                                    fontSize = 13.sp,
+                                    fontSize = UnionType.note,
                                     modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { panel = Panel.None; onOpenBind() }.padding(start = 12.dp),
                                 )
                             }
@@ -701,9 +703,9 @@ private fun InfoChip(text: String, clearLabel: String, onClear: () -> Unit) {
             .padding(horizontal = 14.dp)
             .semantics { contentDescription = "$clearLabel：$text" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
     ) {
-        Text(text, fontSize = 14.sp, color = c.ink)
+        Text(text, fontSize = UnionType.body, color = c.ink)
         Icon(Icons.Filled.Close, null, tint = c.ink2, modifier = Modifier.size(14.dp))
     }
 }

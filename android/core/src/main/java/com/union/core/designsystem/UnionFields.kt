@@ -49,8 +49,8 @@ fun UnionTextField(
     val c = Union.colors
     val shape = RoundedCornerShape(Union.radius.md)
     var focused by remember { mutableStateOf(false) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (label != null) Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.ink2)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
+        if (label != null) Text(label, fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = c.ink2)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -61,13 +61,13 @@ fun UnionTextField(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, fontSize = 15.sp, color = c.ink2)
+            if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, fontSize = UnionType.bodyXL, color = c.ink2)
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = singleLine,
                 minLines = minLines,
-                textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+                textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
                 visualTransformation = visualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 cursorBrush = SolidColor(c.b),
@@ -118,6 +118,6 @@ fun UnionButton(
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg)
+        Text(label, fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = fg)
     }
 }

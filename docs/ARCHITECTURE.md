@@ -78,7 +78,7 @@ server/src/
 └── modules/   identity social entries media rituals miniapps(routes service sdk) sync(routes)
 server/tests/  helpers miniapps relations rituals trash visibility *.test.ts
 tools/         e2e-smoke.mjs  install-examples.mjs
-examples/      gomoku lucky-wheel memory-flip；dist-miniapps/*.zip 为打包产物
+examples/      couple-toolbox love-ledger good-morning-night；dist-miniapps/*.zip 为打包产物
 ```
 规划（未实现）：`kernel/events`、`kernel/jobs`、`workers/`、`contract/`。
 
@@ -141,7 +141,7 @@ examples/      gomoku lucky-wheel memory-flip；dist-miniapps/*.zip 为打包产
 | 屏蔽/找人 | `GET|POST /blocks`、`DELETE /blocks/:uid`、`GET /users/search`、`GET /users/:username` |
 | 条目 | `GET /timeline`（`scope=me|couple`）、`GET /feed`（广场，需登录；`scope` 参数忽略）、`GET|POST /entries`、`GET|PATCH|DELETE /entries/:uid`、`POST /entries/:uid/pin`、`GET /search`、`GET /trash`、`POST /entries/:uid/restore`、`DELETE /trash/:uid`、`POST /entries/:uid/reactions`、`DELETE /entries/:uid/reactions/:stamp`、`GET|POST /entries/:uid/comments` |
 | 媒体 | `POST /attachments`、`GET|DELETE /attachments/:uid`、`GET /avatars/:uid`、`POST /entries/:uid/attachments`、`DELETE /entries/:uid/attachments/:auid` |
-| 仪式 | `events` CRUD、`GET /together`、`wishes` CRUD + `POST /wishes/:uid/complete`、`GET /questions/today`、`POST /questions/today/answer`、`GET /questions/history`、`GET /on-this-day`、`GET /entries/random`、`GET /recap/:month` |
+| 仪式 | `events` CRUD、`GET /together`、`wishes` CRUD + `POST /wishes/:uid/complete`、`GET /questions/today`、`POST /questions/today/answer`、`GET /questions/history`、`GET /on-this-day`、`GET /entries/random`、`GET /recap/:month`、`GET /recap/year/:year`、`GET /milestones`、`GET /milestone-recap` |
 | 同步 | `GET /sync/state`、`GET /sync/changes?since=&rev=&limit=`（默认 200，最大 500）、`GET /sync/snapshot` |
 | 小应用 | 见 §6.2；另有 `GET /sdk/union.js`、`GET /miniapps/:slug/*`（非 `/api/v1` 前缀） |
 | 其他 | `GET /health` → `{status:'ok', version}` |
@@ -292,7 +292,7 @@ host → miniapp : { __union:1, type:'event', event, payload }          presence
 - 启动流程：点卡片 → 比对本地包版本与最近 manifest（最多 1 小时缓存，下拉强制刷新）→ 有新版先玩旧版后台下载，完成后提示"下次进入生效"，不打断对局。
 
 ### 6.5 小应用开发体验
-- 现有：`examples/{gomoku,lucky-wheel,memory-flip}` 源码与 `dist-miniapps/*.zip`；Web `/admin` 上传即测。
+- 现有：`examples/{couple-toolbox,love-ledger,good-morning-night}` 源码与 `dist-miniapps/*.zip`；Web `/admin` 上传即测。
 - 规划（均不存在）：`miniapp-templates/`、`scripts/pack-miniapp.sh`、`server/dev-miniapps/` 自动挂载、`docs/miniapp-SDK.md`、`docs/miniapp-porting.md`、`union-miniapp` CLI。
 
 ---

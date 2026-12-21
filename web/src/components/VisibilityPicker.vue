@@ -34,20 +34,20 @@ const shown = computed(() => VIS_ORDER.filter((v) => !props.hidden?.includes(v))
   /* 三档一行等分 */
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .vis-item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-6);
   min-height: 44px;
   border: 1px solid var(--color-line-ctl);
   background: var(--color-paper);
   color: var(--color-ink-2);
   border-radius: 999px;
-  padding: 0 10px;
-  font-size: 14px;
+  padding: 0 var(--sp-10);
+  font-size: var(--fs-body-s);
   cursor: pointer;
   white-space: nowrap;
 }

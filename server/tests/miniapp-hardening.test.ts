@@ -58,6 +58,9 @@ describe('配额', () => {
   it('共享存储键数有上限', async () => {
     const a = await setupAdmin(ctx.app, 'alice');
     await install({ slug: 'kv', capabilities: ['storage'] });
+    // 未授权 storage 拒绝读写
+    expect((await req(ctx.app, 'PUT', '/api/v1/miniapps/kv/state', { token: a.token, body: { key: 'k', value: '1' } })).status).toBe(403);
+    await req(ctx.app, 'POST', '/api/v1/miniapps/kv/grants', { token: a.token, body: { capability: 'storage' } });
     for (let i = 0; i < 200; i++) {
       const r = await req(ctx.app, 'PUT', '/api/v1/miniapps/kv/state', { token: a.token, body: { key: `k${i}`, value: '1' } });
       expect(r.status).toBe(200);
@@ -72,6 +75,8 @@ describe('配额', () => {
   it('分数受 manifest.maxScore 与提交频率限制', async () => {
     const a = await setupAdmin(ctx.app, 'alice');
     await install({ slug: 'sc', capabilities: ['scores'], maxScore: 100 });
+    expect((await req(ctx.app, 'POST', '/api/v1/miniapps/sc/scores', { token: a.token, body: { score: 50 } })).status).toBe(403);
+    await req(ctx.app, 'POST', '/api/v1/miniapps/sc/grants', { token: a.token, body: { capability: 'scores' } });
     const tooHigh = await req(ctx.app, 'POST', '/api/v1/miniapps/sc/scores', { token: a.token, body: { score: 101 } });
     expect(tooHigh.status).toBe(400);
     const ok = await req(ctx.app, 'POST', '/api/v1/miniapps/sc/scores', { token: a.token, body: { score: 50 } });
@@ -83,6 +88,8 @@ describe('配额', () => {
   it('实时消息有大小上限', async () => {
     const a = await setupAdmin(ctx.app, 'alice');
     await install({ slug: 'rt', capabilities: ['realtime'] });
+    expect((await req(ctx.app, 'POST', '/api/v1/miniapps/rt/events', { token: a.token, body: { payload: 1 } })).status).toBe(403);
+    await req(ctx.app, 'POST', '/api/v1/miniapps/rt/grants', { token: a.token, body: { capability: 'realtime' } });
     const big = await req(ctx.app, 'POST', '/api/v1/miniapps/rt/events', { token: a.token, body: { payload: 'x'.repeat(5000) } });
     expect(big.status).toBe(400);
   });

@@ -37,9 +37,9 @@ fun ErrorBlock(
     Column(
         modifier = modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
     ) {
-        Text(message, fontSize = 15.sp, color = Union.colors.ink2)
+        Text(message, fontSize = UnionType.bodyXL, color = Union.colors.ink2)
         UnionButton("再试一次", onClick = onRetry, style = UnionButtonStyle.Outline)
     }
 }
@@ -59,9 +59,9 @@ fun CardSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .softCard(shape, c.card, dark)
-            .padding(16.dp),
+            .padding(UnionSpacing.x16),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(barColor))
                 Spacer(Modifier.width(10.dp))
@@ -84,7 +84,7 @@ fun HeroSkeleton(modifier: Modifier = Modifier) {
             .background(Brush.linearGradient(listOf(c.heroA, c.heroMid, c.heroB)), RoundedCornerShape(Union.radius.sheet))
             .padding(horizontal = 22.dp, vertical = 20.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14)) {
             Box(Modifier.width(120.dp).height(14.dp).clip(RoundedCornerShape(Union.radius.xs)).background(c.sunken.copy(alpha = 0.7f)))
             Box(Modifier.width(160.dp).height(56.dp).clip(RoundedCornerShape(Union.radius.sm)).background(c.sunken.copy(alpha = 0.7f)))
             Box(Modifier.width(180.dp).height(28.dp).clip(RoundedCornerShape(Union.radius.pill)).background(c.sunken.copy(alpha = 0.7f)))

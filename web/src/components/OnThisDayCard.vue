@@ -60,7 +60,7 @@ const text = (m: Mem): string => (m.title || m.content || '（一张照片）').
 
 <style scoped>
 .otd {
-  padding: 4px 14px 10px;
+  padding: var(--sp-4) var(--sp-14) var(--sp-10);
 }
 .hd {
   width: 100%;
@@ -68,7 +68,7 @@ const text = (m: Mem): string => (m.title || m.content || '（一张照片）').
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-8);
   background: none;
   border: 0;
   text-align: left;
@@ -76,26 +76,26 @@ const text = (m: Mem): string => (m.title || m.content || '（一张照片）').
   color: inherit;
 }
 .t {
-  font-size: 17px;
+  font-size: var(--fs-title-3);
   font-weight: 600;
 }
 .sub {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .peek {
   list-style: none;
   margin: 0;
-  padding: 0 0 4px;
-  font-size: 14px;
+  padding: 0 0 var(--sp-4);
+  font-size: var(--fs-body-s);
   line-height: 1.6;
 }
 .all .mem {
-  margin: 4px 0;
-  font-size: 14px;
+  margin: var(--sp-4) 0;
+  font-size: var(--fs-body-s);
   line-height: 1.6;
 }
 .yr {
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-8);
 }
 .link {
   min-height: 44px;

@@ -45,6 +45,8 @@ import com.union.android.MainActivity
 import com.union.core.R as CoreR
 import com.union.core.data.WidgetCache
 import com.union.core.data.ResolvedWidgetState
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.network.SessionStore
 import com.union.core.network.dto.WidgetSummary
 import dagger.hilt.EntryPoint
@@ -211,7 +213,7 @@ private fun CenteredEmptyLayout(
 ) {
     // 平板桌面按缩放比渲染，插画按卡片约 40% 宽（146dp）给足视觉占比
     val imageSize = if (wide) 146.dp else 136.dp
-    Row(GlanceModifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(GlanceModifier.fillMaxSize().padding(UnionSpacing.x14), verticalAlignment = Alignment.CenterVertically) {
         Column(
             GlanceModifier.defaultWeight().fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
@@ -223,17 +225,17 @@ private fun CenteredEmptyLayout(
                 modifier = GlanceModifier.size(imageSize),
             )
             Spacer(GlanceModifier.height(8.dp))
-            Text(title, style = TextStyle(color = ColorProvider(INK), fontSize = 21.sp, fontWeight = FontWeight.Bold))
+            Text(title, style = TextStyle(color = ColorProvider(INK), fontSize = UnionType.titleXL, fontWeight = FontWeight.Bold))
             Spacer(GlanceModifier.height(4.dp))
             Text(
                 headline,
-                style = TextStyle(color = ColorProvider(headlineColor), fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = ColorProvider(headlineColor), fontSize = UnionType.title1, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
             Spacer(GlanceModifier.height(4.dp))
             Text(
                 sub,
-                style = TextStyle(color = ColorProvider(INK2), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(color = ColorProvider(INK2), fontSize = UnionType.body, fontWeight = FontWeight.Medium),
                 maxLines = if (wide) 2 else 1,
             )
         }
@@ -242,7 +244,7 @@ private fun CenteredEmptyLayout(
                 GlanceModifier.defaultWeight().fillMaxHeight().padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(extraLine, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+                Text(extraLine, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium), maxLines = 2)
             }
         }
     }
@@ -284,9 +286,9 @@ private fun SoloPhotoView(s: WidgetSummary, photo: Bitmap, wide: Boolean) {
                 GlanceModifier.defaultWeight().fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("我的 · $headline", style = TextStyle(color = ColorProvider(INK), fontSize = 21.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text("我的 · $headline", style = TextStyle(color = ColorProvider(INK), fontSize = UnionType.titleXL, fontWeight = FontWeight.Bold), maxLines = 1)
                 Spacer(GlanceModifier.height(6.dp))
-                Text(sub, style = TextStyle(color = ColorProvider(A_INK), fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+                Text(sub, style = TextStyle(color = ColorProvider(A_INK), fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium), maxLines = 2)
             }
         }
     } else {
@@ -298,15 +300,15 @@ private fun SoloPhotoView(s: WidgetSummary, photo: Bitmap, wide: Boolean) {
                 modifier = GlanceModifier.fillMaxSize(),
             )
             Column(
-                GlanceModifier.fillMaxSize().padding(10.dp),
+                GlanceModifier.fillMaxSize().padding(UnionSpacing.x10),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(
                     GlanceModifier.fillMaxWidth().background(SCRIM).cornerRadius(14.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(headline, style = TextStyle(color = ColorProvider(Color.White), fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(headline, style = TextStyle(color = ColorProvider(Color.White), fontSize = UnionType.title1, fontWeight = FontWeight.Bold), maxLines = 1)
                     Spacer(GlanceModifier.height(3.dp))
-                    Text(sub, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                    Text(sub, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = UnionType.body, fontWeight = FontWeight.Medium), maxLines = 1)
                 }
             }
         }
@@ -350,7 +352,7 @@ private fun BoundView(s: WidgetSummary, photo: Bitmap?, wide: Boolean) {
                     dayText,
                     style = TextStyle(
                         color = ColorProvider(INK),
-                        fontSize = 25.sp,
+                        fontSize = UnionType.head,
                         fontWeight = FontWeight.Bold,
                         fontFamily = androidx.glance.text.FontFamily.Serif,
                     ),
@@ -358,10 +360,10 @@ private fun BoundView(s: WidgetSummary, photo: Bitmap?, wide: Boolean) {
                 )
                 if (eventText != null) {
                     Spacer(GlanceModifier.height(8.dp))
-                    Text(eventText, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = 17.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                    Text(eventText, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = UnionType.title3, fontWeight = FontWeight.Medium), maxLines = 1)
                 }
                 Spacer(GlanceModifier.height(8.dp))
-                Text(caption, style = TextStyle(color = ColorProvider(INK2), fontSize = 15.sp), maxLines = 1)
+                Text(caption, style = TextStyle(color = ColorProvider(INK2), fontSize = UnionType.bodyXL), maxLines = 1)
             }
         }
     } else {
@@ -373,16 +375,16 @@ private fun BoundView(s: WidgetSummary, photo: Bitmap?, wide: Boolean) {
                 modifier = GlanceModifier.fillMaxSize(),
             )
             Column(
-                GlanceModifier.fillMaxSize().padding(10.dp),
+                GlanceModifier.fillMaxSize().padding(UnionSpacing.x10),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column(
                     GlanceModifier.fillMaxWidth().background(SCRIM).cornerRadius(14.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(dayText, style = TextStyle(color = ColorProvider(Color.White), fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(dayText, style = TextStyle(color = ColorProvider(Color.White), fontSize = UnionType.title1, fontWeight = FontWeight.Bold), maxLines = 1)
                     if (eventText != null) {
                         Spacer(GlanceModifier.height(3.dp))
-                        Text(eventText, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                        Text(eventText, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = UnionType.body, fontWeight = FontWeight.Medium), maxLines = 1)
                     }
                 }
             }
@@ -437,11 +439,11 @@ private fun Compact1x2Empty(headline: String, sub: String) {
             modifier = GlanceModifier.size(74.dp),
         )
         Spacer(GlanceModifier.height(6.dp))
-        Text("并集", style = TextStyle(color = ColorProvider(INK2), fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+        Text("并集", style = TextStyle(color = ColorProvider(INK2), fontSize = UnionType.note, fontWeight = FontWeight.Medium), maxLines = 1)
         Spacer(GlanceModifier.height(3.dp))
-        Text(headline, style = TextStyle(color = ColorProvider(INK), fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        Text(headline, style = TextStyle(color = ColorProvider(INK), fontSize = UnionType.bodyXL, fontWeight = FontWeight.Bold), maxLines = 1)
         Spacer(GlanceModifier.height(2.dp))
-        Text(sub, style = TextStyle(color = ColorProvider(A_INK), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+        Text(sub, style = TextStyle(color = ColorProvider(A_INK), fontSize = UnionType.label, fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -467,7 +469,7 @@ private fun Compact1x2Bound(s: WidgetSummary, photo: Bitmap?) {
                 dayText,
                 style = TextStyle(
                     color = ColorProvider(INK),
-                    fontSize = 16.sp,
+                    fontSize = UnionType.bodyXL,
                     fontWeight = FontWeight.Bold,
                     fontFamily = androidx.glance.text.FontFamily.Serif,
                 ),
@@ -475,10 +477,10 @@ private fun Compact1x2Bound(s: WidgetSummary, photo: Bitmap?) {
             )
             if (eventText != null) {
                 Spacer(GlanceModifier.height(3.dp))
-                Text(eventText, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+                Text(eventText, style = TextStyle(color = ColorProvider(GOLD_INK), fontSize = UnionType.label, fontWeight = FontWeight.Medium), maxLines = 2)
             } else {
                 Spacer(GlanceModifier.height(3.dp))
-                Text("并集", style = TextStyle(color = ColorProvider(INK2), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                Text("并集", style = TextStyle(color = ColorProvider(INK2), fontSize = UnionType.label, fontWeight = FontWeight.Medium), maxLines = 1)
             }
         }
     } else {
@@ -496,15 +498,15 @@ private fun Compact1x2PhotoOverlay(headline: String, sub: String, photo: Bitmap)
             modifier = GlanceModifier.fillMaxSize(),
         )
         Column(
-            GlanceModifier.fillMaxSize().padding(6.dp),
+            GlanceModifier.fillMaxSize().padding(UnionSpacing.x6),
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(
                 GlanceModifier.fillMaxWidth().background(SCRIM).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 7.dp),
             ) {
-                Text(headline, style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(headline, style = TextStyle(color = ColorProvider(Color.White), fontSize = UnionType.body, fontWeight = FontWeight.Bold), maxLines = 1)
                 Spacer(GlanceModifier.height(2.dp))
-                Text(sub, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+                Text(sub, style = TextStyle(color = ColorProvider(GOLD_SOFT), fontSize = UnionType.label, fontWeight = FontWeight.Medium), maxLines = 2)
             }
         }
     }

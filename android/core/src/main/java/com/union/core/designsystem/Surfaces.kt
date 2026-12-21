@@ -77,7 +77,7 @@ fun UnionEmpty(
     Column(
         modifier.fillMaxWidth().padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
     ) {
         Box(
             Modifier
@@ -95,8 +95,8 @@ fun UnionEmpty(
         Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Union.colors.ink)
         Text(
             body,
-            fontSize = 15.sp,
-            lineHeight = 24.sp,
+            fontSize = UnionType.bodyXL,
+            lineHeight = UnionType.line24,
             color = Union.colors.ink2,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 320.dp),
@@ -107,7 +107,7 @@ fun UnionEmpty(
                 modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
                 shape = RoundedCornerShape(Union.radius.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = Union.colors.aInk, contentColor = Union.colors.onPrimary),
-            ) { Text(label, fontSize = 16.sp) }
+            ) { Text(label, fontSize = UnionType.bodyXL) }
         }
         secondary?.let { (label, onClick) ->
             TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 44.dp)) {

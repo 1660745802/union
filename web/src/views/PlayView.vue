@@ -43,6 +43,22 @@ const entryUrl = computed(() => {
 
 const granted = ref<string[]>([]);
 const needsGrant = computed(() => (current.value?.app.capabilities ?? []).filter((c) => !granted.value.includes(c)));
+/** 需要用户当场同意的敏感能力（与 Android MiniappActivity.SENSITIVE_CAPS 一致）；其余基础能力静默授权 */
+const SENSITIVE_CAPS = ['photos', 'timeline', 'notify'];
+const METHOD_CAP: Record<string, string> = {
+  'state.get': 'storage',
+  'state.set': 'storage',
+  'state.clear': 'storage',
+  'scores.submit': 'scores',
+  'scores.list': 'scores',
+  'photos.random': 'photos',
+  'timeline.post': 'timeline',
+  'realtime.connect': 'realtime',
+  'realtime.send': 'realtime',
+  'realtime.presence': 'realtime',
+  notify: 'notify',
+  haptic: 'haptic',
+};
 /** 授权后 +1 重挂 iframe，让应用带着新授权立刻重开 */
 const frameKey = ref(0);
 /**
@@ -114,8 +130,14 @@ async function open(slug: string) {
     const detail = await miniappsApi.detail(slug);
     current.value = detail;
     granted.value = await miniappsApi.grants(slug).catch(() => []);
+    // 基础能力（storage / scores / realtime / haptic）与 Android 对齐：静默授予；敏感能力留给用户当场同意
+    const baseMissing = (detail.app.capabilities ?? []).filter((c) => !granted.value.includes(c) && !SENSITIVE_CAPS.includes(c));
+    for (const c of baseMissing) {
+      await miniappsApi.grant(slug, c).catch(() => {});
+    }
+    if (baseMissing.length) granted.value = await miniappsApi.grants(slug).catch(() => granted.value);
     scoreBoard.value = await miniappsApi.scoreList(slug, 10).catch(() => []);
-    grantSheet.value = true; // 首次打开先问一次；用户可「暂不」跳过
+    grantSheet.value = needsGrant.value.length > 0; // 只在有敏感能力待同意时弹抽屉；用户可「暂不」跳过
     frameReady.value = false;
     iframeTitle.value = detail.app.name;
   } catch (err) {
@@ -198,6 +220,34 @@ async function grantAll() {
   }
 }
 
+/**
+ * 使用能力前确认授权：基础能力静默授权并落库（服务端同样强制校验），
+ * 敏感能力打开抽屉等用户点「允许/暂不」，与 Android ensureGranted 一致。
+ */
+function ensureGranted(cap: string): Promise<boolean> {
+  const detail = current.value;
+  if (!detail) return Promise.resolve(false);
+  if (!(detail.app.capabilities ?? []).includes(cap)) return Promise.resolve(false);
+  if (granted.value.includes(cap)) return Promise.resolve(true);
+  if (!SENSITIVE_CAPS.includes(cap)) {
+    return miniappsApi
+      .grant(detail.app.slug, cap)
+      .then(() => miniappsApi.grants(detail.app.slug))
+      .then((g) => {
+        granted.value = g;
+        return true;
+      })
+      .catch(() => false);
+  }
+  return new Promise((resolve) => {
+    const list = pendingGrants.get(cap) ?? [];
+    list.push((data) => resolve(Boolean((data as { granted?: boolean } | null)?.granted)));
+    pendingGrants.set(cap, list);
+    if (!askedGrants.value.includes(cap)) askedGrants.value = [...askedGrants.value, cap];
+    grantSheet.value = true;
+  });
+}
+
 /** 「暂不」：只收起抽屉并回复应用「没允许」，不落库、不退出游戏 */
 function rejectGrant(): void {
   grantSheet.value = false;
@@ -217,7 +267,7 @@ function sendToFrame(msg: Record<string, unknown>) {
   target?.postMessage(plain, '*');
 }
 
-function onFrameMessage(ev: MessageEvent) {
+async function onFrameMessage(ev: MessageEvent) {
   const iframeEl = frame.value;
   if (!iframeEl || ev.source !== iframeEl.contentWindow) return;
   const msg = ev.data as { __union?: number; session?: string; type?: string; id?: number; method?: string; params?: Record<string, unknown> };
@@ -231,26 +281,22 @@ function onFrameMessage(ev: MessageEvent) {
   const reply = (data: unknown) => sendToFrame({ type: 'response', id: msg.id, data });
   const fail = (err: unknown) => sendToFrame({ type: 'response', id: msg.id, error: errorMessage(err, '没成功，再试一次') });
 
+  // 除 grant 外的能力方法都必须先拿到用户授权（服务端同时强制校验，两端行为一致）
+  const cap = METHOD_CAP[String(msg.method)];
+  if (cap && !(await ensureGranted(cap))) {
+    const declaredCap = (current.value.app.capabilities ?? []).includes(cap);
+    fail(new ApiError('FORBIDDEN', declaredCap ? '你没有允许这项权限，可以稍后再试' : '这个应用没有声明这项权限', 403));
+    return;
+  }
+
   switch (msg.method) {
     case 'ready':
       reply({ app: current.value.app, me: auth.user ? { uid: auth.user.uid, username: auth.user.username, nickname: auth.user.nickname } : null, couple: current.value.scope.couple });
       return;
     case 'grant': {
-      const cap = String(msg.params?.capability ?? '');
+      const capName = String(msg.params?.capability ?? '');
       // 只记录意图：已允许的立即回 true；未允许的放进抽屉，等用户点「允许/暂不」
-      if (granted.value.includes(cap)) {
-        reply({ granted: true });
-        return;
-      }
-      if (!(current.value.app.capabilities ?? []).includes(cap)) {
-        reply({ granted: false });
-        return;
-      }
-      const list = pendingGrants.get(cap) ?? [];
-      list.push(reply);
-      pendingGrants.set(cap, list);
-      if (!askedGrants.value.includes(cap)) askedGrants.value = [...askedGrants.value, cap];
-      grantSheet.value = true;
+      ensureGranted(capName).then((ok) => reply({ granted: ok }));
       return;
     }
     case 'state.get':
@@ -357,8 +403,8 @@ defineExpose({ loadApps, open });
 <template>
   <div class="page flex flex-col gap-4">
     <div>
-      <h1 class="h">玩乐</h1>
-      <p class="sub-h">两个人一起玩的小东西</p>
+      <h1 class="h">工具箱</h1>
+      <p class="sub-h">两个人一起用的小工具</p>
     </div>
 
     <section v-if="!current" class="flex flex-col gap-3">
@@ -366,11 +412,11 @@ defineExpose({ loadApps, open });
       <InlineError v-else-if="loadErr" @retry="loadApps" />
       <div v-else-if="!apps.length" class="card text-sm">
         <template v-if="auth.user?.role === 'admin'">
-          这里还没放好玩的东西。你可以在
+          这里还没有小工具。你可以在
           <RouterLink to="/admin" class="text-a-ink underline">管理后台</RouterLink>
           添加，添加好就会出现在这里。
         </template>
-        <template v-else>这里还没放好玩的东西，过几天再来看看。</template>
+        <template v-else>这里还没有小工具，过几天再来看看。</template>
       </div>
       <button
         v-for="app in apps"
@@ -500,7 +546,7 @@ defineExpose({ loadApps, open });
   background: var(--color-card);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--sh-pop);
-  padding: 0 18px calc(16px + env(safe-area-inset-bottom));
+  padding: 0 var(--sp-18) calc(var(--sp-16) + env(safe-area-inset-bottom));
   animation: gSheetUp 280ms var(--e-out) both;
 }
 @keyframes gSheetUp {
@@ -515,13 +561,13 @@ defineExpose({ loadApps, open });
   height: 5px;
   border-radius: 3px;
   background: var(--color-line-ctl);
-  margin: 10px auto 4px;
+  margin: var(--sp-10) auto var(--sp-4);
 }
 .g-app {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 2px 2px;
+  gap: var(--sp-10);
+  padding: var(--sp-8) var(--sp-2) var(--sp-2);
 }
 .g-app-ic {
   flex: none;
@@ -536,23 +582,23 @@ defineExpose({ loadApps, open });
 }
 .g-title {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--fs-title-2);
   font-weight: 700;
   color: var(--color-ink);
 }
 .g-list {
   list-style: none;
-  margin: 12px 0 0;
+  margin: var(--sp-12) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .g-item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--sp-12);
+  padding: var(--sp-12) var(--sp-14);
   border-radius: var(--r-in);
   background: var(--color-paper);
   border: 1px solid var(--color-line);
@@ -572,30 +618,30 @@ defineExpose({ loadApps, open });
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-2);
 }
 .g-name {
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
   color: var(--color-ink);
   line-height: 1.4;
 }
 .g-desc {
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
   line-height: 1.5;
 }
 .g-note {
-  margin: 12px 2px 0;
-  font-size: 13px;
+  margin: var(--sp-12) var(--sp-2) 0;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
   line-height: 1.6;
 }
 .g-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 14px;
+  gap: var(--sp-10);
+  margin-top: var(--sp-14);
 }
 .g-acts .btn {
   min-height: 48px;
@@ -605,11 +651,11 @@ defineExpose({ loadApps, open });
 @media (min-width: 641px) {
   .g-scrim {
     align-items: center;
-    padding: 24px;
+    padding: var(--sp-24);
   }
   .g-sheet {
     border-radius: var(--r-sheet);
-    padding: 22px 22px 20px;
+    padding: var(--sp-22) var(--sp-22) var(--sp-20);
   }
   .g-handle {
     display: none;

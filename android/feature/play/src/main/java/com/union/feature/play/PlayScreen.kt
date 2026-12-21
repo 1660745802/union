@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.softCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,7 @@ fun PlayScreen(
     UnionTheme {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             item {
@@ -68,8 +70,8 @@ fun PlayScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("玩乐", style = MaterialTheme.typography.headlineSmall, color = Union.colors.aInk)
-                        MutedText("两个人一起玩的小东西")
+                        Text("工具箱", style = MaterialTheme.typography.headlineSmall, color = Union.colors.aInk)
+                        MutedText("两个人一起用的小工具")
                     }
                     AccountAvatarButton(
                         name = state.myName,
@@ -94,7 +96,7 @@ fun PlayScreen(
                 }
                 if (!state.loading && state.error == null && state.apps.isEmpty()) {
                     item {
-                        MutedText("这里还没放好玩的东西。管理员可以在管理后台添加，添加好就会出现在这里。")
+                        MutedText("这里还没有小工具。管理员可以在管理后台添加，添加好就会出现在这里。")
                     }
                 }
                 items(state.apps, key = { it.slug }) { app ->
@@ -113,7 +115,7 @@ private fun MiniappRow(app: Miniapp, assetBase: String, onOpen: () -> Unit) {
             .fillMaxWidth()
             .softCard(RoundedCornerShape(Union.radius.card), c.card, androidx.compose.foundation.isSystemInDarkTheme())
             .clickable(onClickLabel = "打开 ${app.name}", onClick = onOpen)
-            .padding(14.dp),
+            .padding(UnionSpacing.x14),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MiniappIcon(app, assetBase)
@@ -147,10 +149,10 @@ private fun MiniappIcon(app: Miniapp, assetBase: String) {
                 onError = { imageFailed = true },
                 modifier = Modifier.fillMaxSize(),
             )
-            iconKind == MiniappIconKind.Emoji -> Text(app.icon, fontSize = 28.sp)
+            iconKind == MiniappIconKind.Emoji -> Text(app.icon, fontSize = UnionType.n28)
             else -> Text(
                 app.name.trim().firstOrNull()?.toString().orEmpty(),
-                fontSize = 24.sp,
+                fontSize = UnionType.head,
                 fontFamily = com.union.core.designsystem.UnionSerif,
                 color = pair.second,
             )

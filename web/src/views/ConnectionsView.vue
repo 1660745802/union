@@ -219,52 +219,52 @@ onMounted(load);
 </template>
 
 <style scoped>
-.confirm-box { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--r-md); background: var(--color-sunken); display: flex; flex-direction: column; gap: 8px; }
+.confirm-box { margin-top: var(--sp-10); padding: var(--sp-12) var(--sp-14); border: 1px solid var(--color-line); border-radius: var(--r-md); background: var(--color-sunken); display: flex; flex-direction: column; gap: var(--sp-8); }
 .guide-card { display: flex; flex-direction: column; align-items: stretch; }
-.guide-art { width: 132px; height: 132px; object-fit: contain; align-self: center; margin: 2px 0 4px; animation: rise 420ms var(--e-out) both; }
-:global(:root[data-theme='dark'] .guide-art) { background: var(--color-art-plate); border-radius: 26px; padding: 8px; box-sizing: content-box; }
+.guide-art { width: 132px; height: 132px; object-fit: contain; align-self: center; margin: var(--sp-2) 0 var(--sp-4); animation: rise 420ms var(--e-out) both; }
+:global(:root[data-theme='dark'] .guide-art) { background: var(--color-art-plate); border-radius: 26px; padding: var(--sp-8); box-sizing: content-box; }
 .page {
   max-width: 620px;
   margin: 0 auto;
-  padding: 16px 14px 30px;
+  padding: var(--sp-16) var(--sp-14) var(--sp-30);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .section {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .t {
-  font-size: 15px;
+  font-size: var(--fs-15);
   margin: 0;
 }
 .person {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
 }
 .name.link {
   text-decoration: none;
   color: inherit;
 }
 .sub {
-  font-size: 12.5px;
-  margin: 2px 0 0;
+  font-size: var(--fs-caption);
+  margin: var(--sp-2) 0 0;
 }
 .label-2 {
-  font-size: 13px;
-  margin: 4px 0 0;
+  font-size: var(--fs-13);
+  margin: var(--sp-4) 0 0;
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 .users {
@@ -273,7 +273,7 @@ onMounted(load);
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .spacer {
   flex: 1;
@@ -283,13 +283,13 @@ onMounted(load);
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 6px;
+  gap: var(--sp-6);
 }
 .steps li {
   flex: 1;
   text-align: center;
-  font-size: 13px;
-  padding: 8px 4px;
+  font-size: var(--fs-13);
+  padding: var(--sp-8) var(--sp-4);
   border-radius: 10px;
   background: var(--color-sunken, var(--color-paper));
   color: var(--color-ink-2);

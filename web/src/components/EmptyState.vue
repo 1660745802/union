@@ -49,14 +49,14 @@ function onSecondary(): void {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 6px;
-  padding: 28px 20px 24px;
+  gap: var(--sp-6);
+  padding: var(--sp-28) var(--sp-20) var(--sp-24);
 }
 .art-plate {
   display: grid;
   place-items: center;
   border-radius: 24px;
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-6);
   transition: background-color 220ms var(--e-out), padding 220ms var(--e-out);
 }
 .art {
@@ -69,18 +69,18 @@ function onSecondary(): void {
 /* 深色主题：透明底插画直接叠在墨色上会发脏，垫一块纸色圆角小板（ART-ASSETS.md）。 */
 :global(:root[data-theme='dark'] .art-plate) {
   background: var(--color-art-plate);
-  padding: 10px;
+  padding: var(--sp-10);
 }
 .title {
   margin: 0;
-  font-size: 21px;
+  font-size: var(--fs-22);
   font-weight: 700;
   color: var(--color-ink);
 }
 .text {
   margin: 0;
   max-width: 30ch;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   line-height: 1.75;
   color: var(--color-ink-2);
 }
@@ -88,16 +88,16 @@ function onSecondary(): void {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  margin-top: 12px;
+  gap: var(--sp-4);
+  margin-top: var(--sp-12);
 }
 .text-btn {
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--sp-12);
   border: 0;
   background: none;
   color: var(--color-a-ink);
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-family: inherit;
   cursor: pointer;
 }

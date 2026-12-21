@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +58,7 @@ import androidx.navigation.navArgument
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.UnionType
 import com.union.feature.auth.AuthScreen
 import com.union.feature.me.MeScreen
 import com.union.feature.play.PlayScreen
@@ -88,7 +89,7 @@ private val LeftTabs = listOf(
     Tab(Routes.Calendar, "日历", Icons.Filled.DateRange),
 )
 private val RightTabs = listOf(
-    Tab(Routes.Play, "玩乐", Icons.Filled.SportsEsports),
+    Tab(Routes.Play, "工具箱", Icons.Filled.Build),
     Tab(Routes.Rituals, "我们", Icons.Filled.Favorite),
 )
 
@@ -308,7 +309,7 @@ private fun RowScope.TabItem(tab: Tab, selected: Boolean, onTab: (String) -> Uni
                 .background(if (selected) Union.colors.gold else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(2.dp)),
         )
         Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.padding(top = 4.dp).size(22.dp))
-        Text(tab.label, color = color, fontSize = 12.sp)
+        Text(tab.label, color = color, fontSize = UnionType.label)
     }
 }
 

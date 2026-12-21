@@ -590,7 +590,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-24);
   background: var(--scrim);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -625,19 +625,19 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px 6px 8px;
+  padding: var(--sp-10) var(--sp-14) var(--sp-6) var(--sp-8);
   flex: none;
 }
 .cp-close {
   min-height: 44px;
   min-width: 56px;
-  padding: 0 14px;
+  padding: 0 var(--sp-14);
   border: 0;
   border-radius: 999px;
   background: none;
   color: var(--color-ink-2);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 .cp-close:hover {
@@ -652,10 +652,10 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 22px 8px;
+  padding: var(--sp-2) var(--sp-22) var(--sp-8);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-12);
 }
 .cp-text {
   display: block;
@@ -669,9 +669,9 @@ onBeforeUnmount(() => {
   resize: none;
   background: transparent;
   color: var(--color-ink);
-  font-size: 17px;
+  font-size: var(--fs-title-3);
   line-height: 1.6;
-  padding: 4px 0;
+  padding: var(--sp-4) 0;
   font-family: var(--font-serif);
   outline: none;
 }
@@ -685,19 +685,19 @@ onBeforeUnmount(() => {
 .prompts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .prompt {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
   min-height: 44px;
-  padding: 6px 14px;
+  padding: var(--sp-6) var(--sp-14);
   border-radius: 999px;
   border: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-paper) 60%, transparent);
   color: var(--color-ink);
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   font-family: var(--font-serif);
   text-align: left;
   cursor: pointer;
@@ -715,7 +715,7 @@ onBeforeUnmount(() => {
 }
 .previews {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
   flex: none;
 }
@@ -732,6 +732,11 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: -8px;
 }
+.preview .x::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
 .preview .x {
   position: absolute;
   top: 2px;
@@ -742,7 +747,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 16px;
+  font-size: var(--fs-body);
   line-height: 1;
   cursor: pointer;
   z-index: 2;
@@ -751,23 +756,23 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: var(--fs-13);
   background: var(--color-sunken);
   color: var(--color-ink-2);
 }
 .cap-quick {
   display: flex;
-  gap: 6px;
+  gap: var(--sp-6);
   flex-wrap: wrap;
 }
 .cap-chip {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--sp-14);
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-card);
   color: var(--color-ink);
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-family: inherit;
   cursor: pointer;
 }
@@ -778,8 +783,8 @@ onBeforeUnmount(() => {
 .capsule {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  gap: var(--sp-6);
+  padding: var(--sp-12);
   border-radius: var(--r-in);
   background: var(--color-gold-soft);
   flex: none;
@@ -787,20 +792,20 @@ onBeforeUnmount(() => {
 .cap-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .status,
 .hint {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-ink-2);
 }
 .status {
-  padding: 0 22px;
+  padding: 0 var(--sp-22);
 }
 .err {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-13);
   color: var(--color-danger);
 }
 .link {
@@ -809,7 +814,7 @@ onBeforeUnmount(() => {
   text-underline-offset: 3px;
   background: none;
   border: 0;
-  padding: 0 4px;
+  padding: 0 var(--sp-4);
   min-height: 44px;
   font: inherit;
   cursor: pointer;
@@ -818,25 +823,25 @@ onBeforeUnmount(() => {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 22px 6px;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-22) var(--sp-6);
 }
 .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   overflow-x: auto;
-  padding: 2px 0;
+  padding: var(--sp-2) 0;
 }
 .chip {
   flex: none;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--sp-14);
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-card);
   color: var(--color-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body-s);
   cursor: pointer;
 }
 .chip.on {
@@ -844,7 +849,7 @@ onBeforeUnmount(() => {
 }
 .moods {
   display: flex;
-  gap: 2px;
+  gap: var(--sp-2);
   overflow-x: auto;
 }
 .mood {
@@ -854,7 +859,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 999px;
   background: none;
-  font-size: 24px;
+  font-size: var(--fs-title-1);
   cursor: pointer;
 }
 .mood.on {
@@ -863,7 +868,7 @@ onBeforeUnmount(() => {
 .place-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-8);
 }
 .place-row .field {
   flex: 1;
@@ -873,8 +878,8 @@ onBeforeUnmount(() => {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px 10px 12px;
+  gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-14) var(--sp-10) var(--sp-12);
   border-top: 1px solid var(--color-line);
 }
 .tools {
@@ -888,15 +893,15 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-6);
   min-width: 44px;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--sp-8);
   border: 0;
   border-radius: var(--r-pill);
   background: none;
   color: var(--color-ink-2);
-  font-size: 13px;
+  font-size: var(--fs-13);
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -930,7 +935,7 @@ onBeforeUnmount(() => {
     display: inline;
   }
   .tool {
-    padding: 0 10px;
+    padding: 0 var(--sp-10);
   }
 }
 @media (max-width: 640px) {
@@ -960,18 +965,18 @@ onBeforeUnmount(() => {
     }
   }
   .cp-head {
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-top: calc(var(--sp-8) + env(safe-area-inset-top));
   }
   .cp-body {
-    padding: 2px 18px 8px;
+    padding: var(--sp-2) var(--sp-18) var(--sp-8);
   }
   .status,
   .cp-bottom {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: var(--sp-18);
+    padding-right: var(--sp-18);
   }
   .cp-foot {
-    padding: 6px 12px calc(8px + env(safe-area-inset-bottom)) 6px;
+    padding: var(--sp-6) var(--sp-12) calc(var(--sp-8) + env(safe-area-inset-bottom)) var(--sp-6);
     background: var(--color-card);
   }
 }

@@ -26,7 +26,7 @@ cd web && npm install && npm run dev      # :5173
 
 ## 4. 页面清单
 
-今天 `/` · 日历 `/calendar` · 玩乐 `/play` · 我们 `/us` · 我 `/me` · 广场 `/square` · 时间轴 `/feed` · 登录 `/login`。
+今天 `/` · 日历 `/calendar` · 工具箱 `/play` · 我们 `/us` · 我 `/me` · 广场 `/square` · 时间轴 `/feed` · 登录 `/login`。
 
 ## 5. 数据里有什么
 

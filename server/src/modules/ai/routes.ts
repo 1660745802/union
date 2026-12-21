@@ -19,6 +19,7 @@ const settingsSchema = z.object({
   daily_limit: z.number().int().min(0).max(100_000).optional(),
   api_key: z.string().max(500).optional(),
   helper_posts: z.boolean().optional(),
+  helper_comments: z.boolean().optional(),
 });
 const flagStatusSchema = z.object({ status: z.enum(['dismissed', 'handled', 'open']) });
 const flagQuerySchema = z.object({ status: z.enum(['open', 'dismissed', 'handled', 'all']).default('open') });
@@ -75,6 +76,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       failed_today: failed.n,
       daily_limit: v.daily_limit,
       helper_posts: v.helper_posts,
+      helper_comments: v.helper_comments,
       unused_questions: unusedQuestionCount(),
     });
   });

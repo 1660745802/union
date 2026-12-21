@@ -55,6 +55,13 @@ async function installDemo(app: Awaited<ReturnType<typeof makeApp>>['app'], toke
   return res;
 }
 
+async function grant(app: Awaited<ReturnType<typeof makeApp>>['app'], token: string, ...caps: string[]) {
+  for (const capability of caps) {
+    const r = await req(app, 'POST', '/api/v1/miniapps/demo-game/grants', { token, body: { capability } });
+    expect(r.status).toBe(201);
+  }
+}
+
 async function bindCouple(app: Awaited<ReturnType<typeof makeApp>>['app'], a: { token: string; uid: string }, b: { token: string; uid: string }) {
   const r = await req(app, 'POST', '/api/v1/couple/requests', { token: a.token, body: { username: b.username } });
   expect(r.status).toBe(201);
@@ -106,6 +113,10 @@ describe('小应用平台', () => {
     const admin = await setupAdmin(ctx.app);
     const alice = await inviteAndRegister(ctx.app, admin.token, 'alice');
     expect((await installDemo(ctx.app, admin.token)).statusCode).toBe(201);
+    // 未授权 storage → 403
+    expect((await req(ctx.app, 'PUT', '/api/v1/miniapps/demo-game/state', { token: alice.token, body: { key: 'board', value: '[]' } })).status).toBe(403);
+    expect((await req(ctx.app, 'GET', '/api/v1/miniapps/demo-game/state', { token: alice.token })).status).toBe(403);
+    await grant(ctx.app, alice.token, 'storage');
     const first = await req(ctx.app, 'PUT', '/api/v1/miniapps/demo-game/state', {
       token: alice.token,
       body: { key: 'board', value: '[1,2,3]', expected_rev: 0 },
@@ -140,6 +151,7 @@ describe('小应用平台', () => {
     const carol = await inviteAndRegister(ctx.app, admin.token, 'carol');
     expect((await installDemo(ctx.app, admin.token)).statusCode).toBe(201);
     await bindCouple(ctx.app, alice, bob);
+    for (const u of [alice, bob, carol]) await grant(ctx.app, u.token, 'storage', 'scores');
     await req(ctx.app, 'PUT', '/api/v1/miniapps/demo-game/state', { token: alice.token, body: { key: 'turn', value: 'alice' } });
     const bobState = await req(ctx.app, 'GET', '/api/v1/miniapps/demo-game/state', { token: bob.token });
     expect(bobState.body.data.state.turn.value).toBe('alice');
@@ -226,6 +238,7 @@ describe('小应用平台', () => {
     const carol = await inviteAndRegister(ctx.app, admin.token, 'carol');
     expect((await installDemo(ctx.app, admin.token)).statusCode).toBe(201);
     await bindCouple(ctx.app, alice, bob);
+    for (const u of [alice, bob, carol]) await grant(ctx.app, u.token, 'realtime');
     const app = ctx.app;
     // 直接用服务层模拟两个 SSE 订阅者
     const { getDb } = await import('../src/kernel/db/index.js');

@@ -91,6 +91,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.union.core.data.EntryRepository
 import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.isHelperAuthor
 import com.union.core.designsystem.MemberSlot
 import com.union.core.designsystem.MutedText
@@ -205,7 +207,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = c.paper, titleContentColor = c.ink),
-                title = { Text("这一页", fontFamily = UnionSerif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+                title = { Text("这一页", fontFamily = UnionSerif, fontSize = UnionType.title1, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.ink) }
                 },
@@ -241,13 +243,13 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (state.draft.isEmpty()) {
-                            Text("写条评论…", fontSize = 15.sp, color = c.ink2)
+                            Text("写条评论…", fontSize = UnionType.bodyXL, color = c.ink2)
                         }
                         BasicTextField(
                             value = state.draft,
                             onValueChange = vm::setDraft,
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+                            textStyle = TextStyle(fontSize = UnionType.bodyXL, color = c.ink),
                             cursorBrush = SolidColor(c.aInk),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -265,7 +267,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                     ) {
                         Text(
                             "发送",
-                            fontSize = 15.sp,
+                            fontSize = UnionType.bodyXL,
                             fontWeight = FontWeight.Medium,
                             color = if (canSend) c.onPrimary else c.ink2,
                         )
@@ -277,7 +279,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.loading && state.entry == null -> com.union.core.designsystem.CardSkeleton(
-                    Modifier.align(Alignment.TopCenter).padding(16.dp),
+                    Modifier.align(Alignment.TopCenter).padding(UnionSpacing.x16),
                 )
                 state.entry == null && state.error != null -> com.union.core.designsystem.ErrorBlock(
                     message = "没能加载，再试一次",
@@ -287,7 +289,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 ) {
                     state.entry?.let { e ->
                         item(key = "entry") {
@@ -306,17 +308,17 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(top = 8.dp, start = 4.dp, end = 4.dp, bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                             ) {
                                 Text(
                                     "还没有评论",
-                                    fontSize = 14.sp,
+                                    fontSize = UnionType.body,
                                     fontWeight = FontWeight.Medium,
                                     color = c.ink,
                                 )
                                 Text(
                                     "写下你想说的",
-                                    fontSize = 14.sp,
+                                    fontSize = UnionType.body,
                                     color = c.ink2,
                                 )
                             }
@@ -328,8 +330,8 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                 Modifier
                                     .fillMaxWidth()
                                     .softCard(RoundedCornerShape(Union.radius.inner), c.card, dark)
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(UnionSpacing.x14),
+                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
@@ -341,7 +343,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                     ) {
                                         Text(
                                             cm.author.nickname.ifBlank { cm.author.username }.take(1),
-                                            fontSize = 13.sp,
+                                            fontSize = UnionType.note,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (slot == MemberSlot.B) c.b else c.a,
                                         )
@@ -349,14 +351,14 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         cm.author.nickname.ifBlank { cm.author.username },
-                                        fontSize = 14.sp,
+                                        fontSize = UnionType.body,
                                         fontWeight = FontWeight.SemiBold,
                                         color = c.ink,
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text(timeAgo(cm.createdAt), fontSize = 12.sp, color = c.ink2)
+                                    Text(timeAgo(cm.createdAt), fontSize = UnionType.label, color = c.ink2)
                                 }
-                                Text(cm.content.orEmpty(), fontSize = 15.sp, color = c.ink, lineHeight = 22.sp)
+                                Text(cm.content.orEmpty(), fontSize = UnionType.bodyXL, color = c.ink, lineHeight = UnionType.line22)
                             }
                         }
                     }
@@ -408,7 +410,7 @@ private fun DetailEntryCard(
             PaperGrain()
             Column(
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
             ) {
                 Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                     AvatarDot(entry.author, if (entry.pinned) c.gold else null)
@@ -417,7 +419,7 @@ private fun DetailEntryCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 entry.author.nickname.ifBlank { entry.author.username },
-                                fontSize = 15.sp,
+                                fontSize = UnionType.bodyXL,
                                 fontWeight = FontWeight.SemiBold,
                                 color = c.ink,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -427,7 +429,7 @@ private fun DetailEntryCard(
                                 HelperTag()
                             }
                         }
-                        Text(timeAgo(entry.createdAt), fontSize = 12.sp, color = c.ink2)
+                        Text(timeAgo(entry.createdAt), fontSize = UnionType.label, color = c.ink2)
                     }
                     if (!isHelperAuthor(entry.author)) Row(
                         Modifier
@@ -439,7 +441,7 @@ private fun DetailEntryCard(
                     ) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(vis.color))
                         Spacer(Modifier.width(5.dp))
-                        Text(vis.label, fontSize = 12.sp, color = c.ink2, maxLines = 1)
+                        Text(vis.label, fontSize = UnionType.label, color = c.ink2, maxLines = 1)
                     }
                 }
 
@@ -450,16 +452,16 @@ private fun DetailEntryCard(
                             .clip(RoundedCornerShape(Union.radius.inner))
                             .background(c.goldSoft)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                     ) {
-                        Text("今日一问", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.goldInk)
+                        Text("今日一问", fontSize = UnionType.label, fontWeight = FontWeight.Medium, color = c.goldInk)
                         Text(
                             q.text,
                             fontFamily = UnionSerif,
-                            fontSize = 15.sp,
+                            fontSize = UnionType.bodyXL,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
-                            lineHeight = 22.sp,
+                            lineHeight = UnionType.line22,
                         )
                     }
                 }
@@ -477,25 +479,25 @@ private fun DetailEntryCard(
                         Text(
                             titleText,
                             fontFamily = UnionSerif,
-                            fontSize = 18.sp,
+                            fontSize = UnionType.title1,
                             fontWeight = FontWeight.SemiBold,
                             color = c.ink,
-                            lineHeight = 25.sp,
+                            lineHeight = UnionType.line24,
                         )
                     }
                     if (!contentText.isNullOrBlank()) {
                         Text(
                             contentText,
                             fontFamily = UnionSerif,
-                            fontSize = 16.sp,
+                            fontSize = UnionType.bodyXL,
                             color = c.ink,
-                            lineHeight = 26.sp,
+                            lineHeight = UnionType.line27,
                         )
                     }
                     if (photos.isNotEmpty()) {
                         Column(
                             Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                         ) {
                             photos.forEachIndexed { idx, att ->
                                 DetailOriginalPhoto(
@@ -539,7 +541,7 @@ private fun DetailEntryCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         "${heart?.count}",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         color = if (stamped) c.aInk else c.ink2,
                     )
                 }
@@ -612,19 +614,19 @@ private fun DetailOriginalPhoto(
             PhotoLoadState.Loading -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                 ) {
                     CircularProgressIndicator(color = c.lineCtl, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-                    Text("照片加载中…", fontSize = 13.sp, color = c.ink2)
+                    Text("照片加载中…", fontSize = UnionType.note, color = c.ink2)
                 }
             }
             PhotoLoadState.Error -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                 ) {
-                    Text("照片加载失败", fontSize = 14.sp, color = c.ink2)
-                    Text("点击重试", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.aInk)
+                    Text("照片加载失败", fontSize = UnionType.body, color = c.ink2)
+                    Text("点击重试", fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = c.aInk)
                 }
             }
         }
@@ -696,7 +698,7 @@ private fun FullScreenPhotoViewer(
                         Text(
                             "${pagerState.currentPage + 1} / ${photos.size}",
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = UnionType.note,
                             fontWeight = FontWeight.Medium,
                         )
                     }
@@ -712,7 +714,7 @@ private fun FullScreenPhotoViewer(
                         Text(
                             "${(currentZoom * 100).toInt()}%",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            fontSize = UnionType.label,
                             fontWeight = FontWeight.Medium,
                         )
                     }
@@ -734,7 +736,7 @@ private fun FullScreenPhotoViewer(
                 Text(
                     if (photos.size > 1) "双指缩放 · 双击放大 · 左右滑动切换" else "双指缩放 · 双击放大",
                     color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
+                    fontSize = UnionType.label,
                 )
             }
         }
@@ -848,21 +850,21 @@ private fun ZoomablePhotoPage(
             PhotoLoadState.Loading -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
                 ) {
                     CircularProgressIndicator(color = Color.White.copy(alpha = 0.75f), strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
-                    Text("照片加载中…", fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+                    Text("照片加载中…", fontSize = UnionType.note, color = Color.White.copy(alpha = 0.75f))
                 }
             }
             PhotoLoadState.Error -> {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                 ) {
-                    Text("照片加载失败", fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
+                    Text("照片加载失败", fontSize = UnionType.body, color = Color.White.copy(alpha = 0.85f))
                     Text(
                         "点击重试",
-                        fontSize = 13.sp,
+                        fontSize = UnionType.note,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFF2C48D),
                         modifier = Modifier

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>双人工具箱</title>
+<style>
+  :root { --bg: #fbf6ef; --card: #fff; --ink: #2c2622; --muted: #8a7f76; --line: #eadfd2; --accent: #c96f4a; --ok: #4f8a5b; --gold: #b98a3c; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1a1817; --card: #24211f; --ink: #f1eae2; --muted: #a79c92; --line: #3a3430; --accent: #e08a63; --ok: #7bbf88; --gold: #d6ab5f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px 16px 40px; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif; }
+  h1 { font-size: 19px; margin: 0 0 4px; letter-spacing: .02em; }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { flex: 1; padding: 9px 4px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--accent); border-color: transparent; color: #fff; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input, select { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 14px; }
+  button.primary { padding: 10px 14px; border-radius: 10px; border: none; background: var(--accent); color: #fff; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  button.ghost { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 13px; cursor: pointer; }
+  .list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
+  .list li { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .list li.done .txt { text-decoration: line-through; color: var(--muted); }
+  .chk { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font-size: 13px; cursor: pointer; flex: none; }
+  .list li.done .chk { background: var(--accent); color: #fff; }
+  .txt { flex: 1; min-width: 0; word-break: break-word; }
+  .who { color: var(--muted); font-size: 11px; flex: none; }
+  .del { border: none; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; text-align: center; }
+  .big { font-size: 30px; font-weight: 600; letter-spacing: .01em; }
+  .kv { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  .kv span:last-child { color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .msg { min-height: 18px; font-size: 12px; color: var(--ok); margin: 6px 0 0; }
+  .msg.err { color: #c43d3d; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>双人工具箱</h1>
+<p class="sub">清单、见面、旅行计划，都同步给你们两个人</p>
+
+<div class="tabs" role="tablist">
+  <button class="tab on" type="button" data-t="todo">共同清单</button>
+  <button class="tab" type="button" data-t="meet">见面时差</button>
+  <button class="tab" type="button" data-t="trip">旅行计划</button>
+</div>
+
+<!-- 共同清单 -->
+<section id="todo">
+  <div class="card">
+    <div class="row">
+      <input id="todoIn" maxlength="80" placeholder="比如：周末一起买菜 / 看一部电影" />
+      <button class="primary" id="todoAdd" type="button">添加</button>
+    </div>
+    <p class="msg" id="todoMsg"></p>
+    <ul class="list" id="todoList"></ul>
+  </div>
+</section>
+
+<!-- 见面倒计时与时差 -->
+<section id="meet" class="hidden">
+  <div class="card">
+    <div class="big" id="meetBig">—</div>
+    <p class="sub" id="meetSub" style="margin: 4px 0 12px">还没定下一次见面</p>
+    <div class="row" style="margin-bottom: 8px">
+      <input id="meetDate" type="date" />
+      <input id="meetPlace" maxlength="40" placeholder="见面地点" />
+    </div>
+    <button class="primary" id="meetSave" type="button">保存</button>
+    <p class="msg" id="meetMsg"></p>
+  </div>
+  <div class="card">
+    <div class="kv"><span>我的当地时间</span><span id="myTime">—</span></div>
+    <div class="kv"><span id="taLabel">ta 的当地时间</span><span id="taTime">—</span></div>
+    <div class="row" style="margin-top: 8px">
+      <label style="font-size: 13px; color: var(--muted); flex: none">ta 的时区</label>
+      <select id="taTz"></select>
+      <button class="ghost" id="tzSave" type="button">保存</button>
+    </div>
+    <p class="msg" id="tzMsg"></p>
+  </div>
+</section>
+
+<!-- 旅行计划 -->
+<section id="trip" class="hidden">
+  <div class="card">
+    <div class="row" style="flex-wrap: wrap">
+      <input id="tripIn" maxlength="60" placeholder="想去的地方，比如：大理" />
+      <select id="tripStatus" style="flex: none; width: 96px">
+        <option value="idea">想去</option>
+        <option value="plan">已计划</option>
+        <option value="done">去过啦</option>
+      </select>
+      <button class="primary" id="tripAdd" type="button">加入</button>
+    </div>
+    <p class="msg" id="tripMsg"></p>
+    <ul class="list" id="tripList"></ul>
+  </div>
+</section>
+
+<script src="/sdk/union.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var me = { uid: '', name: '我' };
+  var names = {};
+  var doc = { todo: [], trip: [], meet: { date: '', place: '' }, tz: {} };
+  var docRev = 0;
+  var tab = 'todo';
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function say(el, t, err) { el.textContent = t || ''; el.className = err ? 'msg err' : 'msg'; }
+  function nameOf(uid) { return uid === me.uid ? '我' : (names[uid] || 'ta'); }
+  function normalize(d) {
+    return {
+      todo: Array.isArray(d.todo) ? d.todo : [],
+      trip: Array.isArray(d.trip) ? d.trip : [],
+      meet: d.meet && typeof d.meet === 'object' ? { date: d.meet.date || '', place: d.meet.place || '' } : { date: '', place: '' },
+      tz: d.tz && typeof d.tz === 'object' ? d.tz : {},
+    };
+  }
+  function parseState(st) {
+    names = {};
+    var s = (st && st.state) || {};
+    Object.keys(s).forEach(function (k) {
+      try {
+        if (k === 'doc') { doc = normalize(JSON.parse(s[k].value)); docRev = s[k].rev; }
+        else if (k.indexOf('n:') === 0) names[k.slice(2)] = JSON.parse(s[k].value).name;
+      } catch (e) {}
+    });
+  }
+  async function load() {
+    try { parseState(await union.storage.get()); } catch (e) { say($('todoMsg'), '读取失败，稍后再试', true); }
+    render();
+  }
+  async function mutate(fn) {
+    for (var i = 0; i < 4; i++) {
+      var next = fn(JSON.parse(JSON.stringify(doc)));
+      try {
+        var r = await union.storage.set('doc', JSON.stringify(next), docRev);
+        doc = normalize(next); docRev = r.rev; render(); return true;
+      } catch (e) { await load(); }
+    }
+    return false;
+  }
+  function go(t) {
+    tab = t;
+    ['todo', 'meet', 'trip'].forEach(function (k) { $(k).classList.toggle('hidden', k !== t); });
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); });
+    render();
+  }
+
+  function renderTodo() {
+    var items = doc.todo.slice().sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.at - a.at; });
+    $('todoList').innerHTML = items.length ? items.map(function (it) {
+      return '<li class="' + (it.done ? 'done' : '') + '">' +
+        '<button class="chk" type="button" data-act="todo-toggle" data-id="' + it.id + '" aria-label="' + (it.done ? '取消完成' : '完成') + '">' + (it.done ? '✓' : '') + '</button>' +
+        '<span class="txt">' + esc(it.text) + '</span>' +
+        '<span class="who">' + esc(nameOf(it.by)) + '</span>' +
+        '<button class="del" type="button" data-act="todo-del" data-id="' + it.id + '">删</button></li>';
+    }).join('') : '<div class="empty">清单还是空的，写下第一个想一起做的事吧。</div>';
+  }
+  function tzList() {
+    var sel = $('taTz'), out = '';
+    for (var h = -12; h <= 14; h++) out += '<option value="' + h + '">UTC' + (h >= 0 ? '+' : '') + h + '</option>';
+    if (!sel.options.length) sel.innerHTML = out;
+  }
+  function offsetOf(uid) {
+    var v = doc.tz && doc.tz[uid];
+    return typeof v === 'number' ? v : -new Date().getTimezoneOffset() / 60;
+  }
+  function fmtAt(offset) {
+    var now = new Date();
+    var ms = now.getTime() + (now.getTimezoneOffset() * 60000) + offset * 3600000;
+    var d = new Date(ms);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function renderMeet() {
+    var m = doc.meet;
+    $('meetDate').value = m.date || '';
+    $('meetPlace').value = m.place || '';
+    var other = Object.keys(doc.tz).filter(function (u) { return u !== me.uid; })[0] || Object.keys(names).filter(function (u) { return u !== me.uid; })[0];
+    var taName = other ? nameOf(other) : 'ta';
+    $('taLabel').textContent = taName + ' 的当地时间';
+    $('myTime').textContent = fmtAt(offsetOf(me.uid));
+    $('taTime').textContent = fmtAt(other ? offsetOf(other) : offsetOf(me.uid));
+    tzList();
+    var selected = Math.round(other ? offsetOf(other) : 8);
+    $('taTz').value = String(Math.max(-12, Math.min(14, selected)));
+    if (!m.date) { $('meetBig').textContent = '—'; $('meetSub').textContent = '还没定下一次见面'; return; }
+    var parts = m.date.split('-').map(Number);
+    var target = new Date(parts[0], parts[1] - 1, parts[2]);
+    var now = new Date(); now.setHours(0, 0, 0, 0);
+    var days = Math.round((target - now) / 86400000);
+    $('meetBig').textContent = days === 0 ? '就是今天' : days > 0 ? '还有 ' + days + ' 天' : '已经过了 ' + (-days) + ' 天';
+    $('meetSub').textContent = m.date + (m.place ? ' · ' + m.place : '');
+  }
+  function renderTrip() {
+    var rank = { plan: 0, idea: 1, done: 2 };
+    var items = doc.trip.slice().sort(function (a, b) { return rank[a.status] - rank[b.status] || b.at - a.at; });
+    $('tripList').innerHTML = items.length ? items.map(function (it) {
+      var label = { idea: '想去', plan: '已计划', done: '去过啦' }[it.status] || '想去';
+      return '<li><span class="tag">' + label + '</span><span class="txt">' + esc(it.name) + '</span>' +
+        '<span class="who">' + esc(nameOf(it.by)) + '</span>' +
+        '<button class="del" type="button" data-act="trip-next" data-id="' + it.id + '">改状态</button>' +
+        '<button class="del" type="button" data-act="trip-del" data-id="' + it.id + '">删</button></li>';
+    }).join('') : '<div class="empty">还没有目的地，先写一个两个人都想去的地方。</div>';
+  }
+  function render() { renderTodo(); renderMeet(); renderTrip(); }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  $('todoAdd').addEventListener('click', async function () {
+    var text = $('todoIn').value.trim(); if (!text) return;
+    $('todoIn').value = '';
+    var ok = await mutate(function (d) { d.todo.push({ id: uid(), text: text, done: false, by: me.uid, at: Date.now() }); return d; });
+    say($('todoMsg'), ok ? '已加入清单，ta 那边也能看到' : '同步冲突，请再试一次', !ok);
+    union.haptic && union.haptic('light').catch(function () {});
+  });
+  $('todoList').addEventListener('click', async function (e) {
+    var btn = e.target.closest('button[data-act]'); if (!btn) return;
+    var id = btn.getAttribute('data-id'), act = btn.getAttribute('data-act');
+    var ok = await mutate(function (d) {
+      if (act === 'todo-del') d.todo = d.todo.filter(function (x) { return x.id !== id; });
+      else d.todo.forEach(function (x) { if (x.id === id) x.done = !x.done; });
+      return d;
+    });
+    if (!ok) say($('todoMsg'), '同步冲突，请再试一次', true);
+  });
+
+  $('meetSave').addEventListener('click', async function () {
+    var date = $('meetDate').value, place = $('meetPlace').value.trim();
+    var ok = await mutate(function (d) { d.meet = { date: date, place: place }; return d; });
+    say($('meetMsg'), ok ? '已保存' : '同步冲突，请再试一次', !ok);
+  });
+  $('tzSave').addEventListener('click', async function () {
+    var offset = Number($('taTz').value);
+    var other = Object.keys(names).filter(function (u) { return u !== me.uid; })[0];
+    var ok = await mutate(function (d) {
+      d.tz[me.uid] = -new Date().getTimezoneOffset() / 60;
+      if (other) d.tz[other] = offset; else d.tz['ta'] = offset;
+      return d;
+    });
+    say($('tzMsg'), ok ? '已保存' : '同步冲突，请再试一次', !ok);
+  });
+  $('tripAdd').addEventListener('click', async function () {
+    var name = $('tripIn').value.trim(); if (!name) return;
+    $('tripIn').value = '';
+    var status = $('tripStatus').value;
+    var ok = await mutate(function (d) { d.trip.push({ id: uid(), name: name, status: status, by: me.uid, at: Date.now() }); return d; });
+    say($('tripMsg'), ok ? '已加入旅行计划' : '同步冲突，请再试一次', !ok);
+  });
+  $('tripList').addEventListener('click', async function (e) {
+    var btn = e.target.closest('button[data-act]'); if (!btn) return;
+    var id = btn.getAttribute('data-id'), act = btn.getAttribute('data-act');
+    var ok = await mutate(function (d) {
+      if (act === 'trip-del') d.trip = d.trip.filter(function (x) { return x.id !== id; });
+      else d.trip.forEach(function (x) { if (x.id === id) x.status = x.status === 'idea' ? 'plan' : x.status === 'plan' ? 'done' : 'idea'; });
+      return d;
+    });
+    if (!ok) say($('tripMsg'), '同步冲突，请再试一次', true);
+  });
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () { go(b.getAttribute('data-t')); });
+  });
+
+  (async function () {
+    try {
+      var info = await union.ready();
+      me = { uid: String(info.me.uid), name: info.me.nickname || info.me.username || '我' };
+      union.storage.set('n:' + me.uid, JSON.stringify({ name: me.name })).catch(function () {});
+      await load();
+      // 记录自己的时区偏移，方便对方看到当地时间
+      if (doc.tz[me.uid] !== -new Date().getTimezoneOffset() / 60) {
+        await mutate(function (d) { d.tz[me.uid] = -new Date().getTimezoneOffset() / 60; return d; });
+      }
+      setInterval(function () { if (tab === 'meet') renderMeet(); }, 30000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+    } catch (e) { say($('todoMsg'), '启动失败，请重新打开小应用', true); }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "slug": "couple-toolbox",
+  "name": "双人工具箱",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "daily",
+  "mode": "async",
+  "orientation": "portrait",
+  "capabilities": ["storage", "haptic"],
+  "sdkVersion": 1
+}

@@ -36,7 +36,7 @@ describe('限流范围（S3）', () => {
 
   it('判定函数', () => {
     expect(isLimitedRequest('GET', '/assets/index.js')).toBe(false);
-    expect(isLimitedRequest('GET', '/play/gomoku')).toBe(false);
+    expect(isLimitedRequest('GET', '/play/couple-toolbox')).toBe(false);
     expect(isLimitedRequest('POST', '/miniapps/x/index.html')).toBe(false);
     expect(isLimitedRequest('GET', '/api/v1/timeline')).toBe(false);
     expect(isLimitedRequest('POST', '/api/v1/auth/login')).toBe(true);

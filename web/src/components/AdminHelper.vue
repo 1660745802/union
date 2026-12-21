@@ -14,6 +14,7 @@ interface Settings {
   api_key_masked: string;
   api_key_unreadable: boolean;
   helper_posts: boolean;
+  helper_comments: boolean;
   used_today: number;
   unused_questions: number;
 }
@@ -58,6 +59,7 @@ const limit = ref(50);
 const apiKey = ref('');
 const switchOn = ref(false);
 const helperPosts = ref(true);
+const helperComments = ref(true);
 const saving = ref(false);
 const testing = ref(false);
 const testMsg = ref('');
@@ -71,6 +73,7 @@ function fill(v: Settings): void {
   limit.value = v.daily_limit ?? 50;
   switchOn.value = !!v.switch_on;
   helperPosts.value = !!v.helper_posts;
+  helperComments.value = !!v.helper_comments;
   apiKey.value = '';
 }
 
@@ -94,6 +97,7 @@ async function save(): Promise<void> {
       model: model.value.trim(),
       daily_limit: Math.max(0, Math.min(100000, Math.floor(Number(limit.value) || 0))),
       helper_posts: helperPosts.value,
+      helper_comments: helperComments.value,
     };
     if (apiKey.value.trim()) body.api_key = apiKey.value.trim();
     fill(await apiPut<Settings>('/admin/ai/settings', body));
@@ -105,8 +109,10 @@ async function save(): Promise<void> {
   }
 }
 
+const clearAsk = ref(false);
+
 async function clearKey(): Promise<void> {
-  if (!window.confirm('清掉已保存的 Key？清掉后小助手会停下来。')) return;
+  clearAsk.value = false;
   try {
     fill(await apiPut<Settings>('/admin/ai/settings', { api_key: '' }));
     toast.success('已清掉');
@@ -247,7 +253,12 @@ onMounted(() => {
       :placeholder="s?.api_key_set ? `已保存 ${s.api_key_masked}，不改就留空` : '没有可以留空'"
     />
     <p v-if="s?.api_key_unreadable" class="warn sub">之前保存的 Key 读不出来了，请重新填一次。</p>
-    <button v-if="s?.api_key_set" class="btn btn-ghost link" type="button" @click="clearKey">清掉已保存的 Key</button>
+    <div v-if="s?.api_key_set && clearAsk" class="row" role="alert">
+      <span class="sub">清掉后小助手会停下来。</span>
+      <button class="btn btn-ghost" type="button" @click="clearAsk = false">取消</button>
+      <button class="btn btn-ghost danger-text" type="button" @click="clearKey">确定清掉</button>
+    </div>
+    <button v-else-if="s?.api_key_set" class="btn btn-ghost link" type="button" @click="clearAsk = true">清掉已保存的 Key</button>
 
     <label class="label" for="ah-model">模型</label>
     <input id="ah-model" v-model="model" class="field" placeholder="模型名" autocomplete="off" />
@@ -263,6 +274,10 @@ onMounted(() => {
     <div class="sw-row">
       <div class="sw-txt"><b>节日发短帖</b><span class="muted sub">节日、节气发一条公开的问候，每天最多一条</span></div>
       <button class="sw" type="button" role="switch" :aria-checked="helperPosts" aria-label="节日发短帖" :class="{ on: helperPosts }" @click="helperPosts = !helperPosts"><i /></button>
+    </div>
+    <div class="sw-row">
+      <div class="sw-txt"><b>广场回帖</b><span class="muted sub">在公开帖下温和回一句，每天最多三条</span></div>
+      <button class="sw" type="button" role="switch" :aria-checked="helperComments" aria-label="广场回帖" :class="{ on: helperComments }" @click="helperComments = !helperComments"><i /></button>
     </div>
 
     <div class="acts">
@@ -353,34 +368,34 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.section { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.t { font-size: 15px; margin: 0; }
-.t2 { font-size: 14px; margin: 0; }
-.sub { font-size: 12px; }
+.section { padding: var(--sp-14); display: flex; flex-direction: column; gap: var(--sp-10); }
+.t { font-size: var(--fs-15); margin: 0; }
+.t2 { font-size: var(--fs-body-s); margin: 0; }
+.sub { font-size: var(--fs-caption); }
 .warn { color: var(--color-danger); }
 .link { align-self: flex-start; min-height: 44px; }
-.acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.sw-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
-.sw-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acts { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
+.sw-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); min-height: 52px; }
+.sw-txt { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .sw::before { content: ''; position: absolute; inset: -6px -2px; }
 .sw { position: relative; flex: none; width: 52px; height: 32px; border-radius: 999px; border: 1px solid var(--color-line-ctl); background: var(--color-sunken); cursor: pointer; padding: 0; }
 .sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--color-card); border: 1px solid var(--color-line-ctl); transition: transform var(--t-fast, 0.15s) ease; }
 .sw.on { background: var(--color-a-ink); border-color: var(--color-a-ink); }
 .sw.on i { transform: translateX(20px); border-color: transparent; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
-.q { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--color-line); }
-.q-text { flex: 1 1 200px; min-width: 0; font-size: 14px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); flex-wrap: wrap; }
+.qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
+.q { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; padding: var(--sp-8) 0; border-top: 1px solid var(--color-line); }
+.q-text { flex: 1 1 200px; min-width: 0; font-size: var(--fs-body-s); }
 .q.off .q-text { color: var(--color-ink-2); text-decoration: line-through; }
-.kinds { display: flex; gap: 6px; flex-wrap: wrap; }
-.kind { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--color-line-ctl); background: var(--color-card); color: var(--color-ink); cursor: pointer; font-size: 13px; }
+.kinds { display: flex; gap: var(--sp-6); flex-wrap: wrap; }
+.kind { min-height: 44px; padding: 0 var(--sp-12); border-radius: 999px; border: 1px solid var(--color-line-ctl); background: var(--color-card); color: var(--color-ink); cursor: pointer; font-size: var(--fs-13); }
 .kind.on { background: var(--color-a-ink); border-color: var(--color-a-ink); color: var(--color-card); }
 .fl-main .q-text { flex: none; }
-.fl-acts { flex: 1 1 100%; display: flex; gap: 8px; }
-.fl-main { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.wk-nums { font-size: 15px; margin: 0; font-variant-numeric: tabular-nums; }
+.fl-acts { flex: 1 1 100%; display: flex; gap: var(--sp-8); }
+.fl-main { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.wk-nums { font-size: var(--fs-15); margin: 0; font-variant-numeric: tabular-nums; }
 .q .btn { min-height: 44px; min-width: 64px; }
-.wk { padding: 8px 0; border-top: 1px solid var(--color-line); display: flex; flex-direction: column; gap: 4px; }
-.sug { margin: 0; padding-left: 20px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.wk { padding: var(--sp-8) 0; border-top: 1px solid var(--color-line); display: flex; flex-direction: column; gap: var(--sp-4); }
+.sug { margin: 0; padding-left: var(--sp-20); font-size: var(--fs-body-s); display: flex; flex-direction: column; gap: var(--sp-4); }
 @media (prefers-reduced-motion: reduce) { .sw i { transition: none; } }
 </style>

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ok, parse, requireUserId, viewerOf } from '../../kernel/http.js';
 import { VISIBILITIES, normalizeVisibility } from '../../kernel/access/index.js';
 import * as svc from './service.js';
+import { importOldPhotos } from './photo-import.js';
 import { onPartnerContent } from '../notify/service.js';
 
 // 旧客户端可能还在发 registered / friends，一律按 public 收下
@@ -42,6 +43,15 @@ const patchSchema = z.object({
   location: location.optional(),
   mood: z.string().max(24).nullable().optional(),
   refs: z.record(z.unknown()).nullable().optional(),
+});
+
+const photoImportSchema = z.object({
+  items: z
+    .array(z.object({ attachment_uid: z.string().min(1).max(64), captured_at: z.number().int().positive().nullable().optional() }))
+    .min(1)
+    .max(200),
+  visibility: z.enum(['couple', 'private']).optional(),
+  tz_offset_minutes: z.number().int().min(-840).max(840).optional(),
 });
 
 const commentSchema = z.object({
@@ -135,6 +145,15 @@ export async function entriesRoutes(app: FastifyInstance): Promise<void> {
     }
     // client_id 重放返回的是已有条目，不重复通知
     if (!replay) onPartnerContent(userId, result, 'created');
+    return ok(reply, result, 201);
+  });
+
+  // 旧照片批量导入：按拍摄日期归档（A1）
+  app.post('/api/v1/photos/import', async (req, reply) => {
+    const userId = requireUserId(req);
+    const body = parse(photoImportSchema, req.body);
+    const result = importOldPhotos(userId, body);
+    for (const e of result.entries) onPartnerContent(userId, e, 'created');
     return ok(reply, result, 201);
   });
 

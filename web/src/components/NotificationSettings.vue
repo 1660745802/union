@@ -138,30 +138,30 @@ onMounted(load);
 
 <style scoped>
 .section {
-  padding: 14px;
+  padding: var(--sp-14);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-10);
 }
 .t {
-  font-size: 15px;
+  font-size: var(--fs-15);
   margin: 0;
 }
 .sub {
-  font-size: 12.5px;
-  margin: 2px 0 0;
+  font-size: var(--fs-caption);
+  margin: var(--sp-2) 0 0;
 }
 .nrow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-12);
   min-height: 56px;
 }
 .confirm-box {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--sp-8);
+  padding: var(--sp-10) var(--sp-12);
   border-radius: var(--r-in, 12px);
   background: var(--color-sunken, rgba(0, 0, 0, 0.04));
 }
@@ -170,7 +170,7 @@ onMounted(load);
   min-width: 0;
 }
 .nt {
-  font-size: 15px;
+  font-size: var(--fs-15);
   font-weight: 600;
 }
 .sw {
@@ -221,18 +221,18 @@ onMounted(load);
 .sub-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: var(--sp-6);
+  padding-top: var(--sp-8);
   border-top: 1px solid var(--color-line);
 }
 .addr {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   word-break: break-all;
   user-select: all;
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-8);
   flex-wrap: wrap;
 }
 </style>

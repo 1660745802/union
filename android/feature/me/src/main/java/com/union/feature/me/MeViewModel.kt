@@ -67,6 +67,8 @@ data class MeUiState(
     val inviteNotice: String? = null,
     /** 新生成的邀请码：UI 监听它做自动复制，完成后调 consumeInviteCopy。 */
     val invitePendingCopy: String? = null,
+    /** 换头像：上传 + PATCH 进行中。 */
+    val avatarBusy: Boolean = false,
 )
 
 @HiltViewModel
@@ -287,6 +289,34 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             settings.setBaseUrl(url)
             _state.update { it.copy(serverUrl = url, message = "服务器地址已保存，重启 App 生效") }
+        }
+    }
+
+    /** 选好图后：先拷进缓存（拿真实 mime），再传附件并 PATCH /me。服务端只接受自己上传的图片。 */
+    fun pickAvatar(uri: Uri) {
+        viewModelScope.launch {
+            _state.update { it.copy(avatarBusy = true, message = null, error = null) }
+            runCatching {
+                val resolver = context.contentResolver
+                val mime = resolver.getType(uri).orEmpty()
+                require(mime.startsWith("image/")) { "头像要用图片" }
+                val ext = when {
+                    mime.contains("png") -> "png"
+                    mime.contains("webp") -> "webp"
+                    mime.contains("gif") -> "gif"
+                    else -> "jpg"
+                }
+                val file = java.io.File(context.cacheDir, "avatar-" + System.currentTimeMillis() + "." + ext)
+                resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    ?: throw IllegalArgumentException("读不到这张图")
+                auth.setAvatar(file, mime)
+            }.onSuccess { me ->
+                _state.update { it.copy(avatarBusy = false, me = me, message = "头像已更新") }
+                refresh()
+            }.onFailure { e ->
+                val msg = (e as? IllegalArgumentException)?.message ?: e.toDisplayMessage("头像没换成功")
+                _state.update { it.copy(avatarBusy = false, error = msg) }
+            }
         }
     }
 

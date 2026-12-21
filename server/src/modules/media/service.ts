@@ -6,6 +6,7 @@ import { AppError } from '../../kernel/errors.js';
 import { localDisk } from '../../kernel/storage.js';
 import { canServeAttachment, entryViewMode } from '../../kernel/access/index.js';
 import { getEntryByUid } from '../entries/service.js';
+import { readExifCapturedAt } from './exif.js';
 
 export interface AttachmentRow {
   id: number;
@@ -19,6 +20,7 @@ export interface AttachmentRow {
   height: number | null;
   storage_key: string;
   thumb_key: string | null;
+  captured_at: number | null;
   created_at: number;
 }
 
@@ -89,6 +91,8 @@ export function createAttachment(
     }
   }
   const now = nowSec();
+  // 拍摄时间：只在 JPEG 上传时读一次 EXIF（解析失败为 null，不影响上传）
+  const capturedAt = isImageMime(mime) && mime === 'image/jpeg' ? readExifCapturedAt(file.data) : null;
   const ext = path.extname(file.filename || '').toLowerCase().slice(0, 10);
   const uid = newUid();
   const d = new Date(now * 1000);
@@ -97,10 +101,10 @@ export function createAttachment(
   const db = getDb();
   const res = db
     .prepare(
-      `INSERT INTO attachments (uid, uploader_id, entry_uid, filename, mime_type, size_bytes, storage_key, created_at, client_id)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO attachments (uid, uploader_id, entry_uid, filename, mime_type, size_bytes, storage_key, captured_at, created_at, client_id)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(uid, uploaderId, safeFilename(file.filename), mime, file.data.length, key, now, clientId);
+    .run(uid, uploaderId, safeFilename(file.filename), mime, file.data.length, key, capturedAt, now, clientId);
   const row = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(res.lastInsertRowid)) as AttachmentRow;
   return serializeAttachment(row);
 }
@@ -113,6 +117,7 @@ function serializeAttachment(row: AttachmentRow) {
     size_bytes: row.size_bytes,
     width: row.width,
     height: row.height,
+    captured_at: row.captured_at ?? null,
     created_at: row.created_at,
     url: `/api/v1/attachments/${row.uid}`,
   };

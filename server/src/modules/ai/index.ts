@@ -5,6 +5,7 @@ import { aiEnabled } from './client.js';
 import { runModeration } from './moderation.js';
 import { generateQuestionsIfNeeded } from './questions.js';
 import { runHelperPost } from './helper.js';
+import { runHelperComment } from './helper-comments.js';
 import { runWeeklyReport } from './report.js';
 import { runCopyTick } from './copy.js';
 
@@ -18,7 +19,7 @@ export async function runAiTick(): Promise<void> {
   if (!aiEnabled() || running) return;
   running = true;
   try {
-    for (const step of [runModeration, generateQuestionsIfNeeded, runHelperPost, runWeeklyReport, runCopyTick]) {
+    for (const step of [runModeration, generateQuestionsIfNeeded, runHelperPost, runHelperComment, runWeeklyReport, runCopyTick]) {
       try {
         await step();
       } catch {

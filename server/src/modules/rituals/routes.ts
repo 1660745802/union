@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ok, parse, requireUserId } from '../../kernel/http.js';
 import * as svc from './service.js';
+import * as milestones from './milestones.js';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -163,5 +164,17 @@ export async function ritualRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/recap/:month', async (req, reply) => {
     const userId = requireUserId(req);
     return ok(reply, { recap: svc.monthlyRecap(userId, (req.params as { month: string }).month) });
+  });
+
+  // 关系里程碑自动回顾（A2）
+  app.get('/api/v1/milestones', async (req, reply) => {
+    const userId = requireUserId(req);
+    return ok(reply, milestones.listMilestones(userId));
+  });
+
+  app.get('/api/v1/milestone-recap', async (req, reply) => {
+    const userId = requireUserId(req);
+    const q = parse(z.object({ key: z.string().min(1).max(200) }), req.query);
+    return ok(reply, { recap: milestones.milestoneRecap(userId, q.key) });
   });
 }
