@@ -1,0 +1,35 @@
+services:
+  union:
+    build:
+      context: .
+      # 宿主网络构建：宿主代理只监听 127.0.0.1（如 127.0.0.1:7897），bridge 网络里的构建容器连不上；
+      # ~/.docker/config.json 注入的 host.docker.internal 在 Linux 默认也不可解析。这里显式传 127.0.0.1 的代理。
+      network: host
+      args:
+        HTTP_PROXY: ${BUILD_PROXY:-}
+        HTTPS_PROXY: ${BUILD_PROXY:-}
+        http_proxy: ${BUILD_PROXY:-}
+        https_proxy: ${BUILD_PROXY:-}
+        NO_PROXY: localhost,127.0.0.1
+    container_name: union-app
+    restart: unless-stopped
+    # 宿主网络运行：容器里的 127.0.0.1 就是宿主，AI_BASE_URL=http://127.0.0.1:3425/v1 这类只绑本机的服务才能直连。
+    # 用了 host 网络就不能写 ports:，服务直接监听宿主 ${UNION_PORT:-3100}。
+    network_mode: host
+    volumes:
+      - ${UNION_DATA_DIR:-~/.union}:/data
+    environment:
+      PORT: ${UNION_PORT:-3100}
+      DATA_DIR: /data
+      JWT_SECRET: ${JWT_SECRET:?请设置至少 32 位随机字符串}
+      TZ: ${TZ:-Asia/Shanghai}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-invite}
+      SITE_NAME: ${SITE_NAME:-并集 Union}
+      SITE_URL: ${SITE_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-50}

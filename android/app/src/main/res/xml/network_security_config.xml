@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 允许明文 HTTP：自部署用户常在局域网或公网 IP 上跑服务，不一定有 HTTPS 证书。
+     登录页服务器地址为 http:// 时会提示「内容在传输中不加密」，不拦截。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

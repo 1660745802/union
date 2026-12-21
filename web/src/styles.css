@@ -1,0 +1,456 @@
+@import 'tailwindcss';
+
+/* 设计 token：以 docs/design/DESIGN-SYSTEM.md §1–§3 为准（含对比度修正，不用 DESIGN.md §11 的 #8A8175）。
+   --color-a / --color-b / --color-gold 只用于图形（丝带、色点、半格、印章）；
+   文字与主按钮底用 --color-a-ink、--color-gold-ink。 */
+@theme {
+  --color-paper: #f6f1e7;
+  --color-card: #fffdf8;
+  --color-art-plate: #f3ecdf;
+  --color-paper-2: #fffdf8; /* 旧名，等同 --color-card */
+  --color-sunken: #efe9dd;
+  --color-ink: #26231f;
+  --color-ink-2: #6b6359;
+  --color-line: #ddd5c7;
+  --color-line-ctl: #8c8375;
+  --color-a: #c95b34;
+  --color-a-ink: #ae4824;
+  --color-a-soft: #f8e6dc;
+  --color-b: #3d5c86;
+  --color-b-soft: #e3ecf6;
+  --color-gold: #b0892f;
+  --color-gold-ink: #7c5d18;
+  --color-gold-soft: #f6eed6;
+  --color-ok: #266b58;
+  --color-danger: #b53b2b;
+  --color-scrim: rgba(23, 22, 26, 0.45);
+  --color-on-primary: #ffffff;
+  --color-vis-public: #3d5c86;
+      --color-vis-couple: #ae4824;
+  --color-vis-private: #5a534b;
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'LXGW WenKai', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif;
+}
+
+:root {
+  color-scheme: light;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+  --sh-1: 0 1px 0 rgba(38, 35, 31, 0.04), 0 1px 3px rgba(38, 35, 31, 0.06);
+  --sh-2: 0 4px 14px rgba(38, 35, 31, 0.1);
+  --sh-3: 0 14px 36px rgba(38, 35, 31, 0.18);
+  --t-fast: 120ms;
+  --t-base: 200ms;
+  --t-slow: 520ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fs-display: 32px;
+  --fs-title-1: 24px;
+  --fs-title-2: 20px;
+  --fs-title-3: 17px;
+  --fs-body: 16px;
+  --fs-body-s: 14px;
+  --fs-caption: 12px;
+  /* ---- 视觉升级（docs/design/VISUAL-UPGRADE.md §3）---- */
+  --card2: #fbf6ea;
+  --surface-hero-a: var(--color-a-soft);
+  --surface-hero-mid: #fbf6ea;
+  --surface-hero-b: var(--color-b-soft);
+  --grad-hero: linear-gradient(135deg, var(--surface-hero-a) 0%, var(--surface-hero-mid) 48%, var(--surface-hero-b) 100%);
+  --glass: rgba(246, 241, 231, 0.92);
+  --scrim: rgba(23, 22, 26, 0.5);
+  --r-card: 18px;
+  --r-sheet: 28px;
+  --r-in: 14px;
+  --sh-card: 0 1px 2px rgba(38, 35, 31, 0.05), 0 8px 24px rgba(38, 35, 31, 0.08);
+  --sh-hover: 0 2px 4px rgba(38, 35, 31, 0.06), 0 14px 32px rgba(38, 35, 31, 0.13);
+  --sh-pop: 0 12px 40px rgba(38, 35, 31, 0.2);
+  --e-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --e-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --topbar-h: 54px;
+  /* 纸纹噪点：内联 SVG，不联网 */
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] {
+  --color-paper: #17161a;
+  --color-card: #201f24;
+  --color-art-plate: #f3ecdf;
+  --color-paper-2: #201f24;
+  --color-sunken: #2a292f;
+  --color-ink: #ede7dc;
+  --color-ink-2: #aea69b;
+  --color-line: #35333b;
+  --color-line-ctl: #7c7885;
+  --color-a: #e07a52;
+  --color-a-ink: #e07a52;
+  --color-a-soft: #38221b;
+  --color-b: #6e93c4;
+  --color-b-soft: #1d283b;
+  --color-gold: #d2ac55;
+  --color-gold-ink: #d2ac55;
+  --color-gold-soft: #342b17;
+  --color-ok: #6cc4ac;
+  --color-danger: #f07566;
+  --color-scrim: rgba(0, 0, 0, 0.6);
+  /* T5：深色主按钮底为亮橘，白字仅 2.32:1，改墨字 */
+  --color-on-primary: #17161a;
+  --color-vis-public: #6e93c4;
+      --color-vis-couple: #e07a52;
+  --color-vis-private: #aea69b;
+  --sh-1: 0 0 0 1px var(--color-line);
+  --sh-2: 0 0 0 1px var(--color-line), 0 4px 14px rgba(0, 0, 0, 0.35);
+  --sh-3: 0 0 0 1px var(--color-line), 0 14px 36px rgba(0, 0, 0, 0.5);
+  --card2: #26242a;
+  --surface-hero-a: #38221b;
+  --surface-hero-mid: #26242a;
+  --surface-hero-b: #1d283b;
+  --glass: rgba(23, 22, 26, 0.92);
+  --scrim: rgba(0, 0, 0, 0.62);
+  --sh-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --sh-hover: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px rgba(0, 0, 0, 0.5);
+  --sh-pop: 0 12px 40px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-card);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  padding: 9px 16px;
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+  border: 1px solid var(--color-line-ctl);
+  background: var(--color-card);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--color-disabled-bg, #e5ded0);
+  border-color: var(--color-line);
+  color: var(--color-disabled-ink, #6b6359);
+}
+:root[data-theme='dark'] .btn:disabled {
+  background: var(--color-sunken);
+  color: var(--color-ink-2);
+}
+.btn-ghost:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn-primary {
+  background: var(--color-a-ink);
+  border-color: var(--color-a-ink);
+  color: var(--color-on-primary);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn-danger {
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+}
+
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  border: 1px solid var(--color-line-ctl);
+  background: var(--color-card);
+  color: var(--color-ink);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  font-size: var(--fs-body); /* ≥16px 防 iOS 聚焦放大 */
+  font-family: inherit;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--color-b-ink, var(--color-b));
+}
+
+/* 焦点环（ACCESSIBILITY.md §焦点）：2px 实线主色 + 2px 外偏移，纸色与深色背景上都可见 */
+:focus-visible {
+  outline: 2px solid var(--color-a-ink);
+  outline-offset: 2px;
+}
+@media (prefers-contrast: more) {
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+.field:focus-visible {
+  outline: 2px solid var(--color-b-ink, var(--color-b));
+  outline-offset: 2px;
+}
+
+/* 一级页标题 / 副标（UI-REVIEW #1）：22/28 粗体 ink，副标 13/20 ink-2，上 16 下 12 */
+.h {
+  margin: 16px 0 12px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.h + .sub-h,
+.sub-h {
+  margin: -8px 0 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-ink-2);
+}
+
+textarea.field {
+  resize: vertical;
+  min-height: 96px;
+  line-height: 1.7;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--color-ink-2);
+  margin-bottom: 6px;
+  display: block;
+}
+
+.muted {
+  color: var(--color-ink-2);
+}
+
+.hairline {
+  border-top: 1px solid var(--color-line);
+}
+
+.serif {
+  font-family: var(--font-serif);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--t-base) ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* ================= 视觉升级：动效与质感（VISUAL-UPGRADE §8 §9） ================= */
+/* 路由淡入位移：透明度 0→1 + 上移 14px，320ms */
+.page-enter-active {
+  transition: opacity 320ms var(--e-out), transform 320ms var(--e-out);
+}
+.page-leave-active {
+  transition: opacity 140ms ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+/* 卡片入场错峰：第 i 张延迟 min(i,8)×40ms（--i 由模板给） */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 420ms var(--e-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+/* 发布落入：从上落下回弹 600ms */
+@keyframes dropin {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dropin {
+  animation: dropin 600ms var(--e-spring) both;
+}
+/* 点赞弹跳 */
+@keyframes pop {
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  45% {
+    transform: scale(1.5) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+.pop {
+  animation: pop 380ms var(--e-spring);
+}
+/* 骨架扫光 */
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.skel {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--color-sunken) 25%, var(--color-card) 50%, var(--color-sunken) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* 纸面质感：噪点叠层（仅英雄区渐变与纸片卡） */
+.paper-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--noise);
+  opacity: 0.05;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* 卡片通用：24 圆角 + 柔和阴影 + hover 上浮 2px */
+.vcard {
+  background: var(--color-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-card);
+  transition: transform 220ms var(--e-out), box-shadow 220ms var(--e-out);
+}
+@media (hover: hover) {
+  .vcard:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sh-hover);
+  }
+}
+/* 玻璃 */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+/* 主按钮（视觉升级统一：橘底 + 墨字在深色下） */
+.btn-primary {
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-a-ink) 28%, transparent);
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background-image: linear-gradient(rgba(38, 35, 31, 0.06), rgba(38, 35, 31, 0.06));
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(rgba(38, 35, 31, 0.12), rgba(38, 35, 31, 0.12));
+  }
+}
+/* 减少动效：只关位移/缩放，保留透明度与焦点（DESIGN-SYSTEM §3） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color, outline-color !important;
+    transition-duration: 120ms !important;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+  .page-enter-from {
+    transform: none;
+  }
+  .vcard:hover {
+    transform: none;
+    box-shadow: var(--sh-card);
+  }
+  .skel {
+    background: var(--color-sunken);
+  }
+}
+
+/* 页面容器基线（未自带 .page 的视图沿用；宿主布局见 App.vue 三栏壳） */
+.page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 14px 14px 30px;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .page {
+    padding: 12px 14px 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .page {
+    padding: 24px 32px 56px;
+  }
+}

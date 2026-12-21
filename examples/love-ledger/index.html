@@ -1,0 +1,162 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>恋爱记账</title>
+<style>
+  :root { --paper:#F6F1E7; --card:#FFFDF8; --sunken:#EFE9DD; --ink:#26231F; --ink2:#6B6359; --line:#DDD5C7; --ctl:#8C8375;
+    --a:#C95B34; --aink:#AE4824; --asoft:#F8E6DC; --b:#3D5C86; --bsoft:#E3ECF6; --btn:#AE4824; --btntxt:#fff; --danger:#B53B2B; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#17161A; --card:#201F24; --sunken:#2A292F; --ink:#EDE7DC; --ink2:#AEA69B; --line:#35333B; --ctl:#7C7885;
+    --a:#E07A52; --aink:#E07A52; --asoft:#38221B; --b:#6E93C4; --bsoft:#1D283B; --btn:#E07A52; --btntxt:#17161A; --danger:#F07566; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif; background:var(--paper); color:var(--ink); }
+  .wrap { max-width:480px; margin:0 auto; padding:14px 14px 28px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .nav { display:flex; align-items:center; justify-content:space-between; }
+  .nav b { font-size:17px; }
+  .ico { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; width:40px; height:40px; font-size:18px; }
+  .total { font-size:30px; font-weight:800; margin:2px 0 8px; font-variant-numeric:tabular-nums; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .pill { border-radius:12px; padding:10px; }
+  .pill small { display:block; color:var(--ink2); font-size:12px; }
+  .pill span { font-weight:700; font-size:18px; font-variant-numeric:tabular-nums; }
+  .p0 { background:var(--asoft); } .p1 { background:var(--bsoft); }
+  .balance { margin-top:10px; font-size:14px; color:var(--ink2); line-height:1.5; }
+  .form { display:flex; flex-direction:column; gap:8px; }
+  input { font:inherit; color:var(--ink); background:var(--sunken); border:1px solid var(--ctl); border-radius:12px; padding:11px 12px; min-height:44px; width:100%; }
+  input::placeholder { color:var(--ink2); }
+  .line { display:flex; gap:8px; }
+  .line input:first-child { flex:0 0 38%; }
+  button.pri { border:0; border-radius:999px; background:var(--btn); color:var(--btntxt); font-weight:700; padding:11px 18px; min-height:44px; font:inherit; font-weight:700; }
+  button.link { border:0; background:none; color:var(--ink2); font-size:12px; padding:8px; min-height:36px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  li:first-child { border-top:0; }
+  .dot { width:28px; height:28px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#fff; }
+  .d0 { background:#AE4824; } .d1 { background:#3D5C86; }
+  .meta { flex:1; min-width:0; }
+  .meta div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .meta small { color:var(--ink2); font-size:12px; }
+  .amt { font-weight:700; font-variant-numeric:tabular-nums; }
+  .empty { color:var(--ink2); text-align:center; padding:14px 0; font-size:14px; }
+  #msg { min-height:18px; font-size:13px; color:var(--ink2); }
+  #msg.err { color:var(--danger); }
+</style>
+<div class="wrap">
+  <div class="nav">
+    <button class="ico" id="prev" aria-label="上个月">‹</button>
+    <b id="mon"></b>
+    <button class="ico" id="next" aria-label="下个月">›</button>
+  </div>
+  <div class="card">
+    <small style="color:var(--ink2)">本月合计</small>
+    <div class="total" id="total">¥0.00</div>
+    <div class="row2"><div class="pill p0"><small id="n0">我</small><span id="s0">¥0.00</span></div><div class="pill p1"><small id="n1">ta</small><span id="s1">¥0.00</span></div></div>
+    <div class="balance" id="bal"></div>
+  </div>
+  <div class="card form" id="f">
+    <b>记一笔</b>
+    <div class="line"><input id="amt" inputmode="decimal" placeholder="金额" autocomplete="off" aria-label="金额" /><input id="note" placeholder="买了什么" maxlength="40" autocomplete="off" aria-label="备注" /></div>
+    <button class="pri" type="button" id="add">记下来（我付的）</button>
+    <div id="msg" role="status"></div>
+  </div>
+  <div class="card"><ul id="list"></ul></div>
+</div>
+<script src="/sdk/union.js"></script>
+<script>
+var me = null, month = ym(new Date()), data = {}, names = {};
+var $ = function (id) { return document.getElementById(id); };
+function ym(d) { return d.getFullYear() * 100 + d.getMonth() + 1; }
+function shift(m, n) { var y = Math.floor(m / 100), mo = m % 100 - 1 + n; return (y + Math.floor(mo / 12)) * 100 + ((mo % 12) + 12) % 12 + 1; }
+function yuan(c) { return '¥' + (c / 100).toFixed(2); }
+function say(t, err) { var el = $('msg'); el.textContent = t || ''; el.className = err ? 'err' : ''; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function parseState(st) {
+  data = {}; names = {};
+  var s = (st && st.state) || {};
+  Object.keys(s).forEach(function (k) {
+    var p = k.split(':');
+    try {
+      if (p[0] === 'e' && p.length === 3) { (data[p[2]] = data[p[2]] || {})[p[1]] = { rev: s[k].rev, list: JSON.parse(s[k].value) }; }
+      else if (p[0] === 'p' && p.length === 2) names[p[1]] = JSON.parse(s[k].value).name;
+    } catch (e) {}
+  });
+}
+async function load() { try { parseState(await union.storage.get()); } catch (e) { say('读取失败，稍后再试', true); } render(); }
+function uids() {
+  var set = {}; set[me.uid] = 1;
+  Object.keys(data).forEach(function (m) { Object.keys(data[m]).forEach(function (u) { set[u] = 1; }); });
+  Object.keys(names).forEach(function (u) { set[u] = 1; });
+  return Object.keys(set).sort();
+}
+function render() {
+  var key = String(month);
+  $('mon').textContent = Math.floor(month / 100) + ' 年 ' + (month % 100) + ' 月';
+  var us = uids(), rows = [], sums = {};
+  us.forEach(function (u) {
+    sums[u] = 0;
+    var e = (data[key] || {})[u];
+    if (e) e.list.forEach(function (r) { sums[u] += r.c; rows.push({ u: u, r: r }); });
+  });
+  var idx = function (u) { return us.indexOf(u) % 2; };
+  var other = us.filter(function (u) { return u !== me.uid; })[0];
+  var total = rows.reduce(function (a, x) { return a + x.r.c; }, 0);
+  $('total').textContent = yuan(total);
+  var mine = sums[me.uid] || 0, theirs = other ? (sums[other] || 0) : 0;
+  $('n0').textContent = '我付的'; $('s0').textContent = yuan(mine);
+  $('n1').textContent = other ? ((names[other] || 'ta') + ' 付的') : 'ta 付的'; $('s1').textContent = yuan(theirs);
+  $('s0').parentNode.className = 'pill p' + idx(me.uid);
+  $('s1').parentNode.className = 'pill p' + (other ? idx(other) : 1 - idx(me.uid));
+  var diff = Math.round((mine - theirs) / 2);
+  $('bal').textContent = !other ? 'ta 绑定后，这里会算两人的差额。' : diff === 0 ? '这个月两边付得一样多。' : diff > 0 ? '平摊的话，ta 可以补我 ' + yuan(diff) + '。' : '平摊的话，我可以补 ta ' + yuan(-diff) + '。';
+  rows.sort(function (a, b) { return b.r.t - a.r.t; });
+  $('list').innerHTML = rows.length ? rows.map(function (x) {
+    var d = new Date(x.r.t), mine = x.u === me.uid;
+    var who = mine ? '我' : (names[x.u] || 'ta');
+    return '<li><span class="dot d' + idx(x.u) + '" aria-hidden="true">' + esc(who.slice(0, 1)) + '</span><div class="meta"><div>' + esc(x.r.n || '一笔') + '</div><small>' + who + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div><span class="amt">' + yuan(x.r.c) + '</span>' +
+      (mine ? '<button class="link" data-del="' + x.r.id + '">删除</button>' : '') + '</li>';
+  }).join('') : '<div class="empty">这个月还没有记录。花了一笔就记一下。</div>';
+}
+async function save(m, mut) {
+  var key = 'e:' + me.uid + ':' + m, cur = (data[m] || {})[me.uid] || { rev: 0, list: [] };
+  for (var i = 0; i < 2; i++) {
+    var list = mut(cur.list.slice());
+    try { var r = await union.storage.set(key, JSON.stringify(list), cur.rev); (data[m] = data[m] || {})[me.uid] = { rev: r.rev, list: list }; return true; }
+    catch (e) { await load(); cur = (data[m] || {})[me.uid] || { rev: 0, list: [] }; }
+  }
+  return false;
+}
+// iframe sandbox 没有 allow-forms，表单 submit 不会触发，改用按钮与回车
+$('f').onkeydown = function (ev) { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); add(); } };
+$('add').onclick = function () { add(); };
+async function add() {
+  var raw = $('amt').value.trim().replace(/[¥￥,，]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(raw) || Number(raw) <= 0 || Number(raw) > 1000000) { say('金额请填大于 0 的数字，最多两位小数', true); return; }
+  var c = Math.round(Number(raw) * 100), n = $('note').value.trim().slice(0, 40), now = Date.now(), m = ym(new Date(now));
+  var ok = await save(m, function (l) { l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), c: c, n: n, t: now }); return l; });
+  if (!ok) { say('没存上，再点一次', true); return; }
+  $('amt').value = ''; $('note').value = ''; say('已记下 ' + yuan(c)); union.haptic('light').catch(function () {});
+  month = m; render();
+}
+$('list').onclick = async function (ev) {
+  var id = ev.target.getAttribute && ev.target.getAttribute('data-del');
+  if (!id) return;
+  var ok = await save(month, function (l) { return l.filter(function (r) { return r.id !== id; }); });
+  say(ok ? '已删除' : '没删成，再试一次', !ok); render();
+};
+$('prev').onclick = function () { month = shift(month, -1); render(); };
+$('next').onclick = function () { month = shift(month, 1); render(); };
+document.addEventListener('visibilitychange', function () { if (!document.hidden && me) load(); });
+window.addEventListener('focus', function () { if (me) load(); });
+setInterval(function () { if (!document.hidden && me) load(); }, 10000);
+function whenLoaded() { return new Promise(function (r) { if (document.readyState === 'complete') setTimeout(r, 30); else window.addEventListener('load', function () { setTimeout(r, 30); }); }); }
+(async function () {
+  await whenLoaded(); // 宿主在 iframe load 后才能回消息
+  if (!window.union) { say('未注入 SDK', true); return; }
+  try {
+    var info = await union.ready(); me = { uid: String(info.me.uid), name: info.me.nickname || info.me.username || '我' };
+  } catch (e) { say('初始化失败', true); return; }
+  await load();
+  var mineName = names[me.uid];
+  if (mineName !== me.name) { union.storage.set('p:' + me.uid, JSON.stringify({ name: me.name })).then(function () { names[me.uid] = me.name; }).catch(function () {}); }
+})();
+</script>

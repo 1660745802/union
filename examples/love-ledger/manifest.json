@@ -1,0 +1,11 @@
+{
+  "slug": "love-ledger",
+  "name": "恋爱记账",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "daily",
+  "mode": "async",
+  "orientation": "portrait",
+  "capabilities": ["storage", "haptic"],
+  "sdkVersion": 1
+}

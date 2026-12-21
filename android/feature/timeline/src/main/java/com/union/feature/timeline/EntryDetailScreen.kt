@@ -1,0 +1,891 @@
+package com.union.feature.timeline
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.provider.Settings
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.union.core.data.EntryRepository
+import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.isHelperAuthor
+import com.union.core.designsystem.MemberSlot
+import com.union.core.designsystem.MutedText
+import com.union.core.designsystem.PaperGrain
+import com.union.core.designsystem.Union
+import com.union.core.designsystem.UnionSerif
+import com.union.core.designsystem.VisibilityLevel
+import com.union.core.designsystem.mediaUrl
+import com.union.core.designsystem.softCard
+import com.union.core.designsystem.timeAgo
+import com.union.core.network.UnionApiException
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.SingletonImageLoader
+import coil3.request.SuccessResult
+import coil3.toBitmap
+import com.union.core.network.dto.Attachment
+import com.union.core.network.dto.Entry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+
+data class EntryDetailUiState(
+    val loading: Boolean = true,
+    val entry: Entry? = null,
+    val comments: List<Entry> = emptyList(),
+    val draft: String = "",
+    val sending: Boolean = false,
+    val error: String? = null,
+)
+
+@HiltViewModel
+class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository) : ViewModel() {
+    private val _state = MutableStateFlow(EntryDetailUiState())
+    val state: StateFlow<EntryDetailUiState> = _state.asStateFlow()
+
+    fun load(uid: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repo.entry(uid) to repo.comments(uid) }
+                .onSuccess { (e, c) -> _state.update { it.copy(loading = false, entry = e, comments = c) } }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(loading = false, error = (e as? UnionApiException)?.message ?: "打不开这一页")
+                    }
+                }
+        }
+    }
+
+    fun delete(uid: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { repo.delete(uid) }
+                .onSuccess { onDone() }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "删除失败") } }
+        }
+    }
+
+    fun stamp(uid: String, stamp: String) {
+        viewModelScope.launch {
+            val mine = _state.value.entry?.reactions?.any { it.mine } == true
+            runCatching { repo.react(uid, stamp, mine) }
+                .onSuccess { _state.update { it.copy(entry = repo.entry(uid)) } }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "盖章失败") } }
+        }
+    }
+
+    fun setDraft(text: String) = _state.update { it.copy(draft = text) }
+
+    fun send(uid: String) {
+        val text = _state.value.draft.trim()
+        if (text.isEmpty() || _state.value.sending) return
+        viewModelScope.launch {
+            _state.update { it.copy(sending = true) }
+            runCatching { repo.comment(uid, text) }
+                .onSuccess {
+                    _state.update { it.copy(sending = false, draft = "") }
+                    load(uid)
+                }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(sending = false, error = (e as? UnionApiException)?.message ?: "评论失败")
+                    }
+                }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val c = Union.colors
+    val dark = isSystemInDarkTheme()
+    LaunchedEffect(uid) { vm.load(uid) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var fullscreenIndex by remember { mutableStateOf<Int?>(null) }
+    val detailPhotos = state.entry?.let { e ->
+        if (e.locked) emptyList() else e.attachments.filter { it.mimeType.startsWith("image/") }
+    }.orEmpty()
+
+    Scaffold(
+        containerColor = c.paper,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = c.paper, titleContentColor = c.ink),
+                title = { Text("这一页", fontFamily = UnionSerif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.ink) }
+                },
+                actions = {
+                    val e = state.entry
+                    if (e != null && e.viewerCanEdit && !isHelperAuthor(e.author)) {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "更多", tint = c.ink) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("删除这一页", color = c.danger) },
+                                onClick = { menuOpen = false; confirmDelete = true },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (!isHelperAuthor(state.entry?.author)) Column(Modifier.fillMaxWidth().background(c.card)) {
+                HorizontalDivider(color = c.line)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .softCard(RoundedCornerShape(Union.radius.pill), c.paper, dark)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (state.draft.isEmpty()) {
+                            Text("写条评论…", fontSize = 15.sp, color = c.ink2)
+                        }
+                        BasicTextField(
+                            value = state.draft,
+                            onValueChange = vm::setDraft,
+                            singleLine = true,
+                            textStyle = TextStyle(fontSize = 15.sp, color = c.ink),
+                            cursorBrush = SolidColor(c.aInk),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    val canSend = !state.sending && state.draft.isNotBlank()
+                    Box(
+                        Modifier
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(Union.radius.pill))
+                            .background(if (canSend) c.aInk else c.line)
+                            .clickable(enabled = canSend, onClickLabel = "发送评论") { vm.send(uid) }
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "发送",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (canSend) c.onPrimary else c.ink2,
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                state.loading && state.entry == null -> com.union.core.designsystem.CardSkeleton(
+                    Modifier.align(Alignment.TopCenter).padding(16.dp),
+                )
+                state.entry == null && state.error != null -> com.union.core.designsystem.ErrorBlock(
+                    message = "没能加载，再试一次",
+                    onRetry = { vm.load(uid) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    state.entry?.let { e ->
+                        item(key = "entry") {
+                            DetailEntryCard(
+                                entry = e,
+                                onStamp = { vm.stamp(uid, it) },
+                                onPhotoClick = { idx -> fullscreenIndex = idx },
+                            )
+                        }
+                    }
+                    if (isHelperAuthor(state.entry?.author)) {
+                        // 小助手的帖子只能盖章，不开评论
+                    } else if (state.comments.isEmpty()) {
+                        item(key = "empty-comments") {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp, start = 4.dp, end = 4.dp, bottom = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    "还没有评论",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.ink,
+                                )
+                                Text(
+                                    "写下你想说的",
+                                    fontSize = 14.sp,
+                                    color = c.ink2,
+                                )
+                            }
+                        }
+                    } else {
+                        items(state.comments, key = { it.uid }) { cm ->
+                            val slot = MemberRoles.slotFor(cm.author.uid, cm.author.username, cm.author.nickname)
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .softCard(RoundedCornerShape(Union.radius.inner), c.card, dark)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier
+                                            .size(28.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background((if (slot == MemberSlot.B) c.b else c.a).copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            cm.author.nickname.ifBlank { cm.author.username }.take(1),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (slot == MemberSlot.B) c.b else c.a,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        cm.author.nickname.ifBlank { cm.author.username },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.ink,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(timeAgo(cm.createdAt), fontSize = 12.sp, color = c.ink2)
+                                }
+                                Text(cm.content.orEmpty(), fontSize = 15.sp, color = c.ink, lineHeight = 22.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (confirmDelete) {
+            DeleteConfirmDialog(
+                commentCount = state.entry?.commentCount ?: 0,
+                onConfirm = { confirmDelete = false; vm.delete(uid, onBack) },
+                onDismiss = { confirmDelete = false },
+            )
+        }
+
+        val startIdx = fullscreenIndex
+        if (startIdx != null && detailPhotos.isNotEmpty()) {
+            FullScreenPhotoViewer(
+                photos = detailPhotos,
+                initialIndex = startIdx.coerceIn(0, detailPhotos.lastIndex),
+                onDismiss = { fullscreenIndex = null },
+            )
+        }
+    }
+}
+
+/**
+ * 详情页主体卡片：照片按原始比例纵向排开，16dp 圆角、8dp 间距，点击进入全屏双指缩放与左右滑切换。
+ */
+@Composable
+private fun DetailEntryCard(
+    entry: Entry,
+    onStamp: (String) -> Unit,
+    onPhotoClick: (Int) -> Unit,
+) {
+    val dark = isSystemInDarkTheme()
+    val c = Union.colors
+    val shape = RoundedCornerShape(Union.radius.card)
+    val vis = VisibilityLevel.fromKey(entry.visibility)
+    val haptics = LocalHapticFeedback.current
+    val photos = if (entry.locked) emptyList() else entry.attachments.filter { it.mimeType.startsWith("image/") }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .softCard(shape, c.card, dark, elevation = 4.dp),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            PaperGrain()
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AvatarDot(entry.author, if (entry.pinned) c.gold else null)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                entry.author.nickname.ifBlank { entry.author.username },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.ink,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (isHelperAuthor(entry.author)) {
+                                Spacer(Modifier.width(6.dp))
+                                HelperTag()
+                            }
+                        }
+                        Text(timeAgo(entry.createdAt), fontSize = 12.sp, color = c.ink2)
+                    }
+                    if (!isHelperAuthor(entry.author)) Row(
+                        Modifier
+                            .clip(RoundedCornerShape(Union.radius.pill))
+                            .background(c.card2)
+                            .border(1.dp, c.line, RoundedCornerShape(Union.radius.pill))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(vis.color))
+                        Spacer(Modifier.width(5.dp))
+                        Text(vis.label, fontSize = 12.sp, color = c.ink2, maxLines = 1)
+                    }
+                }
+
+                entry.question?.let { q ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Union.radius.inner))
+                            .background(c.goldSoft)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("今日一问", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.goldInk)
+                        Text(
+                            q.text,
+                            fontFamily = UnionSerif,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.ink,
+                            lineHeight = 22.sp,
+                        )
+                    }
+                }
+
+                if (entry.locked) {
+                    LockedEnvelope(entry)
+                } else if (entry.kind == "question") {
+                    QuestionBlock(entry)
+                } else if (entry.kind == "wish_done") {
+                    WishDoneBlock(entry)
+                } else {
+                    val titleText = entry.title
+                    val contentText = entry.content
+                    if (!titleText.isNullOrBlank()) {
+                        Text(
+                            titleText,
+                            fontFamily = UnionSerif,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.ink,
+                            lineHeight = 25.sp,
+                        )
+                    }
+                    if (!contentText.isNullOrBlank()) {
+                        Text(
+                            contentText,
+                            fontFamily = UnionSerif,
+                            fontSize = 16.sp,
+                            color = c.ink,
+                            lineHeight = 26.sp,
+                        )
+                    }
+                    if (photos.isNotEmpty()) {
+                        Column(
+                            Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            photos.forEachIndexed { idx, att ->
+                                DetailOriginalPhoto(
+                                    attachment = att,
+                                    onClick = { onPhotoClick(idx) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = c.line.copy(alpha = 0.65f), thickness = 0.5.dp)
+        val heart = entry.reactions.firstOrNull { it.stamp == STAMP_HEART }
+        val stamped = heart?.mine == true
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(Union.radius.pill))
+                    .clickable(onClickLabel = if (stamped) "取消红心" else "盖个红心") {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onStamp(STAMP_HEART)
+                    }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (stamped) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (stamped) c.a else c.ink2,
+                    modifier = Modifier.size(20.dp),
+                )
+                if ((heart?.count ?: 0) > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "${heart?.count}",
+                        fontSize = 13.sp,
+                        color = if (stamped) c.aInk else c.ink2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private sealed interface PhotoLoadState {
+    data object Loading : PhotoLoadState
+    data class Success(val bitmap: Bitmap, val aspect: Float) : PhotoLoadState
+    data object Error : PhotoLoadState
+}
+
+@Composable
+private fun DetailOriginalPhoto(
+    attachment: Attachment,
+    onClick: () -> Unit,
+) {
+    val c = Union.colors
+    val context = LocalContext.current
+    val url = mediaUrl(attachment.url).orEmpty()
+    val metaAspect = run {
+        val w = attachment.width ?: 0
+        val h = attachment.height ?: 0
+        if (w > 0 && h > 0) (w.toFloat() / h.toFloat()).coerceIn(0.35f, 4.0f) else null
+    }
+    var retryKey by remember { mutableIntStateOf(0) }
+    val loadState by produceState<PhotoLoadState>(initialValue = PhotoLoadState.Loading, context, url, retryKey) {
+        value = if (url.isBlank()) {
+            PhotoLoadState.Error
+        } else {
+            loadSampledBitmap(context, url)
+                ?.let { PhotoLoadState.Success(it.first, it.second) }
+                ?: PhotoLoadState.Error
+        }
+    }
+    val aspect = when (val s = loadState) {
+        is PhotoLoadState.Success -> s.aspect.coerceIn(0.35f, 4.0f)
+        else -> metaAspect ?: (4f / 3f)
+    }
+    val label = attachment.filename.ifBlank { "照片" }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspect)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.sunken)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = when (loadState) {
+                    is PhotoLoadState.Error -> "重试加载照片"
+                    else -> "全屏查看照片"
+                },
+                onClick = {
+                    if (loadState is PhotoLoadState.Error) retryKey++ else onClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (val s = loadState) {
+            is PhotoLoadState.Success -> {
+                Image(
+                    bitmap = s.bitmap.asImageBitmap(),
+                    contentDescription = label,
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            PhotoLoadState.Loading -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(color = c.lineCtl, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                    Text("照片加载中…", fontSize = 13.sp, color = c.ink2)
+                }
+            }
+            PhotoLoadState.Error -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("照片加载失败", fontSize = 14.sp, color = c.ink2)
+                    Text("点击重试", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = c.aInk)
+                }
+            }
+        }
+    }
+}
+
+/** 全屏图片查看器：左右滑切换 + 双指缩放 + 双击放大/复原。 */
+@Composable
+private fun FullScreenPhotoViewer(
+    photos: List<Attachment>,
+    initialIndex: Int,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val motion = remember {
+        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+            .getOrDefault(true)
+    }
+    val pagerState = rememberPagerState(initialPage = initialIndex, pageCount = { photos.size })
+    var currentZoom by remember { mutableFloatStateOf(1f) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF111014)),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                ZoomablePhotoPage(
+                    attachment = photos[page],
+                    active = pagerState.currentPage == page,
+                    motion = motion,
+                    onScaleChanged = { if (pagerState.currentPage == page) currentZoom = it },
+                )
+            }
+
+            // 顶栏：关闭 / 页码 / 缩放比例
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(role = Role.Button, onClickLabel = "关闭全屏查看", onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Close, contentDescription = "关闭", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                if (photos.size > 1) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Union.radius.pill))
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            "${pagerState.currentPage + 1} / ${photos.size}",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (currentZoom > 1.03f) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Union.radius.pill))
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            "${(currentZoom * 100).toInt()}%",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.size(44.dp))
+                }
+            }
+
+            // 底部轻提示
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 18.dp)
+                    .clip(RoundedCornerShape(Union.radius.pill))
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    if (photos.size > 1) "双指缩放 · 双击放大 · 左右滑动切换" else "双指缩放 · 双击放大",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomablePhotoPage(
+    attachment: Attachment,
+    active: Boolean,
+    motion: Boolean,
+    onScaleChanged: (Float) -> Unit,
+) {
+    val context = LocalContext.current
+    val url = mediaUrl(attachment.url).orEmpty()
+    var retryKey by remember { mutableIntStateOf(0) }
+    val loadState by produceState<PhotoLoadState>(initialValue = PhotoLoadState.Loading, context, url, retryKey) {
+        value = if (url.isBlank()) {
+            PhotoLoadState.Error
+        } else {
+            loadSampledBitmap(context, url)
+                ?.let { PhotoLoadState.Success(it.first, it.second) }
+                ?: PhotoLoadState.Error
+        }
+    }
+
+    var targetScale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var viewport by remember { mutableStateOf(Offset(1f, 1f)) }
+
+    LaunchedEffect(active) {
+        if (!active) {
+            targetScale = 1f
+            offset = Offset.Zero
+            onScaleChanged(1f)
+        }
+    }
+    val renderedScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = tween(durationMillis = if (motion) 180 else 0),
+        label = "photoZoom",
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(active) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (targetScale > 1.2f) {
+                            targetScale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            targetScale = 2.5f
+                        }
+                        onScaleChanged(targetScale)
+                    },
+                )
+            }
+            .pointerInput(active) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var scaling = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.count { it.pressed }
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+                        if (pressed >= 2) {
+                            scaling = true
+                        }
+                        if (scaling || targetScale > 1.02f) {
+                            val nextScale = (targetScale * zoomChange).coerceIn(1f, 5f)
+                            val maxX = ((nextScale - 1f) * viewport.x * 0.5f).coerceAtLeast(0f)
+                            val maxY = ((nextScale - 1f) * viewport.y * 0.5f).coerceAtLeast(0f)
+                            val nextX = (offset.x + panChange.x).coerceIn(-maxX, maxX)
+                            val nextY = (offset.y + panChange.y).coerceIn(-maxY, maxY)
+                            targetScale = nextScale
+                            offset = if (nextScale <= 1.01f) Offset.Zero else Offset(nextX, nextY)
+                            onScaleChanged(nextScale)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    scaling = false
+                    if (targetScale < 1.03f) {
+                        targetScale = 1f
+                        offset = Offset.Zero
+                        onScaleChanged(1f)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        viewport = Offset(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        when (val s = loadState) {
+            is PhotoLoadState.Success -> {
+                Image(
+                    bitmap = s.bitmap.asImageBitmap(),
+                    contentDescription = attachment.filename.ifBlank { "照片" },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = renderedScale
+                            scaleY = renderedScale
+                            translationX = offset.x
+                            translationY = offset.y
+                        },
+                )
+            }
+            PhotoLoadState.Loading -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(color = Color.White.copy(alpha = 0.75f), strokeWidth = 2.dp, modifier = Modifier.size(30.dp))
+                    Text("照片加载中…", fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f))
+                }
+            }
+            PhotoLoadState.Error -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("照片加载失败", fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
+                    Text(
+                        "点击重试",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFF2C48D),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Union.radius.pill))
+                            .clickable(role = Role.Button, onClickLabel = "重试加载照片") { retryKey++ }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun loadSampledBitmap(context: Context, url: String): Pair<Bitmap, Float>? = withContext(Dispatchers.IO) {
+    runCatching {
+        val loader = SingletonImageLoader.get(context)
+        val result = loader.execute(
+            ImageRequest.Builder(context)
+                .data(url)
+                .allowHardware(false)
+                .build(),
+        )
+        val bmp = (result as? SuccessResult)?.image?.toBitmap() ?: return@runCatching null
+        bmp to (bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f))
+    }.getOrNull()
+}

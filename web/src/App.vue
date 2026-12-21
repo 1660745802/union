@@ -1,0 +1,92 @@
+<script setup lang="ts">
+// 壳（VISUAL-UPGRADE §2 布局 / §3 底栏）：<1024 顶栏毛玻璃 + 底栏方案 A；≥1024 三栏 = 左导航 232 + 主栏 + 右「今天」侧栏 320。
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { useAuthStore } from './stores/auth.js';
+import AppSidebar from './components/AppSidebar.vue';
+import AppTopBar from './components/AppTopBar.vue';
+import BottomNav from './components/BottomNav.vue';
+import TodayRail from './components/TodayRail.vue';
+import ToastHost from './components/ToastHost.vue';
+const auth = useAuthStore();
+const route = useRoute();
+const showNav = computed(() => {
+  if (!auth.user) return false;
+  return !route.path.startsWith('/e/') && route.path !== '/login' && route.path !== '/register' && route.path !== '/setup';
+});
+// 我们页 / 日历页桌面不放右栏，主区 max 720 居中（UI-REVIEW #23）
+const wide = computed(() => route.path.startsWith('/rituals') || route.path.startsWith('/calendar'));
+</script>
+
+<template>
+  <div class="app-shell" :class="{ 'with-nav': showNav, 'no-rail': wide }">
+    <AppSidebar v-if="showNav" class="shell-side" />
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <main id="main-content" class="app-main" tabindex="-1">
+      <AppTopBar v-if="showNav" />
+      <router-view v-slot="{ Component }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
+    </main>
+    <aside v-if="showNav && !wide" class="shell-rail" aria-label="今天侧栏">
+      <TodayRail />
+    </aside>
+    <BottomNav v-if="showNav" />
+    <ToastHost />
+  </div>
+</template>
+
+<style scoped>
+.app-shell {
+  min-height: 100%;
+}
+.shell-rail {
+  display: none;
+}
+.app-main {
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .app-shell.with-nav .app-main {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1024px) {
+  .app-shell {
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .app-shell.with-nav {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+  .app-shell.with-nav.no-rail {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .app-shell.no-rail .app-main > :deep(.page) {
+    max-width: 720px;
+  }
+  .shell-side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .shell-rail {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 22px 16px 24px;
+    scrollbar-width: thin;
+  }
+}
+</style>
+<style>
+.skip-link { position: fixed; left: 12px; top: -60px; z-index: 200; padding: 10px 14px; border-radius: var(--r-md); background: var(--color-card); color: var(--color-ink); border: 1px solid var(--color-line-ctl); text-decoration: none; }
+.skip-link:focus { top: 10px; outline: 2px solid var(--color-a-ink); outline-offset: 2px; }
+</style>

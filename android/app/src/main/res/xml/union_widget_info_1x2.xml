@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P-C3：Locket 式小组件 1×2 竖条尺寸，展示在一起天数、纪念日和照片/插画。 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="40dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="1"
+    android:targetCellHeight="2"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:description="@string/widget_1x2_description"
+    android:widgetCategory="home_screen"
+    android:resizeMode="none" />

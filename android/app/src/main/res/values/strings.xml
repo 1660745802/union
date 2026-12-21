@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">并集</string>
+    <string name="widget_label">并集 · ta 的最新</string>
+    <string name="widget_description">伴侣最新的一张照片、在一起天数和下一个纪念日</string>
+    <string name="widget_1x2_label">并集 · 1×2</string>
+    <string name="widget_1x2_description">1×2 紧凑情侣小组件，展示在一起天数与最近照片</string>
+</resources>

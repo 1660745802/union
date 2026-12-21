@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { apiDelete, apiGet, apiPost } from '../api/client.js';
+import type { Entry, ProfileResult } from '../api/types.js';
+import { formatDateWd } from '../composables/time.js';
+import { errorMessage, useToast } from '../composables/toast.js';
+import Avatar from '../components/Avatar.vue';
+import EntryCard from '../components/EntryCard.vue';
+
+const route = useRoute();
+const toast = useToast();
+const data = ref<ProfileResult | null>(null);
+const items = ref<Entry[]>([]);
+const cursor = ref<string | null>(null);
+const loading = ref(false);
+const busy = ref(false);
+
+const username = computed(() => String(route.params.username ?? ''));
+const relationLabel = computed(() => {
+  switch (data.value?.relation) {
+    case 'self':
+      return '这是我的主页';
+    case 'couple':
+      return '已绑定情侣';
+    case 'blocked':
+      return '无法查看（已屏蔽）';
+    default:
+      return '';
+  }
+});
+
+async function load(reset = false): Promise<void> {
+  if (loading.value) return;
+  if (reset) {
+    items.value = [];
+    cursor.value = null;
+  }
+  loading.value = true;
+  try {
+    const res = await apiGet<ProfileResult>(`/users/${encodeURIComponent(username.value)}`, { cursor: cursor.value ?? undefined, limit: 20 });
+    data.value = res;
+    items.value = reset ? res.entries : [...items.value, ...res.entries];
+    cursor.value = res.next_cursor;
+  } catch (err) {
+    toast.error(errorMessage(err, '没加载出来，再试一次'));
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
+  if (busy.value || !data.value) return;
+  busy.value = true;
+  try {
+    await fn();
+    await load(true);
+    toast.success(ok);
+  } catch (err) {
+    toast.error(errorMessage(err, '没成功，再试一次'));
+  } finally {
+    busy.value = false;
+  }
+}
+
+const block = () => data.value && act(() => apiPost('/blocks', { uid: data.value!.user.uid }), '已屏蔽');
+
+onMounted(() => load(true));
+</script>
+
+<template>
+  <div class="page">
+    <router-link class="back" to="/">‹ 返回</router-link>
+
+    <template v-if="data">
+      <header class="card head">
+        <Avatar :name="data.user.nickname" :uid="data.user.avatar_attachment_uid" :seed="data.user.username" :size="62" />
+        <div class="head-text">
+          <h1 class="h">{{ data.user.nickname }}</h1>
+          <p class="muted handle">@{{ data.user.username }}</p>
+          <p v-if="data.user.bio" class="bio">{{ data.user.bio }}</p>
+          <p class="muted sub">
+            {{ relationLabel }}
+            <template v-if="data.relation === 'couple' && data.couple_start_date">
+              · 自 {{ formatDateWd(new Date(data.couple_start_date)) }}
+            </template>
+            · {{ data.stats.entries }} 页
+          </p>
+        </div>
+        <div class="head-actions">
+          <router-link v-if="data.relation === 'self'" class="btn" to="/me">编辑资料</router-link>
+          <template v-else-if="data.relation === 'blocked'">
+            <button class="btn btn-danger" type="button" @click="act(() => apiDelete(`/blocks/${data!.user.uid}`), '已取消屏蔽')">取消屏蔽</button>
+          </template>
+          <template v-else>
+            <button class="btn btn-ghost" type="button" @click="block">屏蔽</button>
+          </template>
+        </div>
+      </header>
+
+      <div v-if="!items.length" class="card empty">
+        <p class="muted">{{ data.relation === 'blocked' ? '看不到 ta 写的了' : 'ta 还没有写什么' }}</p>
+      </div>
+
+      <div class="list">
+        <EntryCard v-for="e in items" :key="e.uid" :entry="e" @changed="(c) => (items = items.map((x) => (x.uid === c.uid ? c : x)))" @deleted="(uid) => (items = items.filter((x) => x.uid !== uid))" />
+      </div>
+
+      <button v-if="cursor" class="btn more" type="button" :disabled="loading" @click="load(false)">
+        {{ loading ? '加载中…' : '加载更多' }}
+      </button>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 14px 14px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.back {
+  color: var(--color-ink-2);
+  text-decoration: none;
+  font-size: 14px;
+}
+.head {
+  padding: 16px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.head-text {
+  flex: 1;
+  min-width: 0;
+}
+.handle {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.bio {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.sub {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+.head-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.empty {
+  padding: 22px;
+  text-align: center;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.more {
+  align-self: center;
+}
+</style>

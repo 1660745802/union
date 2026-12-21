@@ -1,0 +1,15 @@
+{
+  "slug": "lucky-wheel",
+  "name": "今天吃什么",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "daily",
+  "mode": "same-screen",
+  "capabilities": [
+    "storage",
+    "haptic",
+    "timeline",
+    "notify"
+  ],
+  "sdkVersion": 1
+}

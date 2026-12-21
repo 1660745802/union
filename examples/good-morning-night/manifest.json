@@ -1,0 +1,11 @@
+{
+  "slug": "good-morning-night",
+  "name": "早晚安",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "daily",
+  "mode": "realtime",
+  "orientation": "portrait",
+  "capabilities": ["storage", "realtime", "haptic"],
+  "sdkVersion": 1
+}

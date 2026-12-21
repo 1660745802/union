@@ -1,0 +1,281 @@
+package com.union.feature.timeline
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.union.core.designsystem.AccountAvatarButton
+import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.MutedText
+import com.union.core.designsystem.Union
+import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val WEEK = listOf("一", "二", "三", "四", "五", "六", "日")
+private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME_OPTIONS = listOf(LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(15, 0), LocalTime.of(19, 0), LocalTime.of(21, 0))
+
+/** 日历页（P-C2，SCREENS §4）：橘点=我、蓝点=ta、金色角标=纪念日；下方为选中日的安排。 */
+@Composable
+fun CalendarScreen(
+    onOpenEntry: (String) -> Unit,
+    onOpenAccount: () -> Unit = {},
+    vm: CalendarViewModel = hiltViewModel(),
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf(false) }
+    UnionTheme {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { vm.shift(-1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("‹ 上月") }
+                    Text(
+                        "${state.month.year} 年 ${state.month.monthValue} 月",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { vm.shift(1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("下月 ›") }
+                    AccountAvatarButton(
+                        name = state.myName,
+                        slot = MemberRoles.slotFor(state.myUid, state.myUsername),
+                        avatarUid = state.myAvatarUid,
+                        onClick = onOpenAccount,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Legend(Union.colors.a, "我")
+                    if (state.data?.bound == true) Legend(Union.colors.b, "ta")
+                    Legend(Union.colors.gold, "纪念日")
+                }
+                state.notice?.let { Text(it, color = Union.colors.aInk, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
+                state.error?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MutedText(it)
+                        TextButton(onClick = vm::load) { Text("重试") }
+                    }
+                }
+            }
+            item { MonthGrid(state, onSelect = vm::select) }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${state.selected.monthValue} 月 ${state.selected.dayOfMonth} 日",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = 44.dp)) { Text("＋ 加个安排") }
+                }
+                val key = state.selected.toString()
+                state.data?.days?.get(key)?.events?.forEach { title ->
+                    Text("🎉 $title", color = Union.colors.goldInk, modifier = Modifier.padding(vertical = 4.dp))
+                }
+            }
+            val zone = ZoneId.systemDefault()
+            val plans = state.data?.plans.orEmpty().filter {
+                Instant.ofEpochSecond(it.occurredAt).atZone(zone).toLocalDate() == state.selected
+            }
+            if (plans.isEmpty()) {
+                item {
+                    MutedText(
+                        if (state.data?.bound == true) "这天还没有安排。加一个，ta 也能看到。"
+                        else "这天还没有安排。绑定情侣后，安排会两个人一起看到。",
+                    )
+                }
+            }
+            items(plans, key = { it.uid }) { p ->
+                val time = Instant.ofEpochSecond(p.occurredAt).atZone(zone).toLocalTime().format(TIME_FMT)
+                UnionCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenEntry(p.uid) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(time, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(p.content.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                            MutedText(p.author.nickname.ifBlank { p.author.username })
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(60.dp)) }
+        }
+        if (adding) {
+            AddPlanDialog(
+                day = state.selected,
+                saving = state.saving,
+                bound = state.data?.bound == true,
+                onDismiss = { adding = false },
+                onSave = { text, time -> vm.addPlan(text, state.selected, time) { adding = false } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Legend(color: androidx.compose.ui.graphics.Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Text(label, fontSize = 12.sp, color = Union.colors.ink2, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+@Composable
+private fun MonthGrid(state: CalendarUiState, onSelect: (LocalDate) -> Unit) {
+    val first = state.month.atDay(1)
+    val lead = first.dayOfWeek.value - 1 // 周一开头
+    val total = state.month.lengthOfMonth()
+    val today = LocalDate.now()
+    val cells = (0 until lead).map { null } + (1..total).map { state.month.atDay(it) }
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            WEEK.forEach { Text(it, Modifier.weight(1f), fontSize = 12.sp, color = Union.colors.ink2) }
+        }
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { day ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
+                        if (day != null) DayCell(day, state, today, onSelect)
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(day: LocalDate, state: CalendarUiState, today: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val info = state.data?.days?.get(day.toString())
+    val selected = day == state.selected
+    val desc = buildString {
+        append("${day.monthValue}月${day.dayOfMonth}日")
+        info?.let {
+            if (it.mine > 0) append("，我 ${it.mine} 条")
+            if (it.partner > 0) append("，ta ${it.partner} 条")
+            if (it.plans > 0) append("，${it.plans} 个安排")
+            if (it.events.isNotEmpty()) append("，纪念日 ${it.events.joinToString()}")
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(Union.radius.sm))
+            .background(if (selected) Union.colors.aSoft else Union.colors.card)
+            .border(
+                1.dp,
+                when {
+                    day == today -> Union.colors.ink
+                    else -> Union.colors.line
+                },
+                RoundedCornerShape(Union.radius.sm),
+            )
+            .clickable { onSelect(day) }
+            .semantics { contentDescription = desc },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "${day.dayOfMonth}",
+            fontSize = 14.sp,
+            fontWeight = if (day == today) FontWeight.Bold else FontWeight.Normal,
+            color = Union.colors.ink,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(8.dp)) {
+            if ((info?.mine ?: 0) > 0) Box(Modifier.size(5.dp).background(Union.colors.a, CircleShape))
+            if ((info?.partner ?: 0) > 0) Box(Modifier.size(5.dp).background(Union.colors.b, CircleShape))
+            if ((info?.plans ?: 0) > 0) Text("·", fontSize = 8.sp, color = Union.colors.ink2)
+        }
+        if (!info?.events.isNullOrEmpty()) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 4.dp)
+                        .size(5.dp).background(Union.colors.gold, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddPlanDialog(
+    day: LocalDate,
+    saving: Boolean,
+    bound: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, LocalTime) -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    var time by remember { mutableStateOf(LocalTime.of(19, 0)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${day.monthValue}月${day.dayOfMonth}日的安排") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.union.core.designsystem.UnionTextField(value = text, onValueChange = { text = it }, placeholder = "比如：一起看电影", modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TIME_OPTIONS.forEach { t ->
+                        val on = t == time
+                        Box(
+                            Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(Union.radius.pill))
+                                .background(if (on) Union.colors.aSoft else Union.colors.card)
+                                .border(1.dp, if (on) Union.colors.a else Union.colors.lineCtl, RoundedCornerShape(Union.radius.pill))
+                                .clickable { time = t }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(t.format(TIME_FMT), fontSize = 13.sp) }
+                    }
+                }
+                MutedText(if (bound) "情侣可见：ta 会在日历里看到" else "未绑定：只有你自己能看到")
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text, time) }, enabled = !saving) { Text(if (saving) "保存中…" else "保存") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}

@@ -1,0 +1,394 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { apiDelete, apiGet, apiPatch, apiPost, tokenStore } from '../api/client.js';
+import type { Entry, ListPage, Me, Visibility } from '../api/types.js';
+import { useAuthStore } from '../stores/auth.js';
+import { errorMessage, useToast } from '../composables/toast.js';
+import { formatWhen } from '../composables/time.js';
+import VisibilityPicker from '../components/VisibilityPicker.vue';
+import Avatar from '../components/Avatar.vue';
+import NotificationSettings from '../components/NotificationSettings.vue';
+import InviteCard from '../components/InviteCard.vue';
+
+const auth = useAuthStore();
+const router = useRouter();
+const toast = useToast();
+
+const nickname = ref('');
+const bio = ref('');
+const defaultVisibility = ref<Visibility>('couple');
+const theme = ref<'light' | 'dark'>(
+  (document.documentElement.dataset.theme as 'light' | 'dark' | undefined) ?? 'light',
+);
+
+const currentPassword = ref('');
+const newPassword = ref('');
+const savingProfile = ref(false);
+const savingPassword = ref(false);
+
+const trash = ref<Entry[]>([]);
+
+async function loadTrash(): Promise<void> {
+  try {
+    const page = await apiGet<ListPage<Entry>>('/trash', { limit: 30 });
+    trash.value = page.items;
+  } catch {
+    trash.value = [];
+  }
+}
+
+function fill(me: Me | null): void {
+  if (!me) return;
+  nickname.value = me.nickname;
+  bio.value = me.bio ?? '';
+  defaultVisibility.value = me.default_visibility;
+}
+
+async function saveProfile(): Promise<void> {
+  if (savingProfile.value) return;
+  savingProfile.value = true;
+  try {
+    await auth.patchMe({
+      nickname: nickname.value.trim(),
+      bio: bio.value,
+      default_visibility: defaultVisibility.value,
+    });
+    toast.success('已保存');
+  } catch (err) {
+    toast.error(errorMessage(err, '没保存上，再试一次'));
+  } finally {
+    savingProfile.value = false;
+  }
+}
+
+async function changePassword(): Promise<void> {
+  if (savingPassword.value || !currentPassword.value || !newPassword.value) return;
+  savingPassword.value = true;
+  try {
+    await apiPost('/me/password', { current_password: currentPassword.value, new_password: newPassword.value });
+    currentPassword.value = '';
+    newPassword.value = '';
+    toast.success('密码已修改，其他设备需要重新登录');
+  } catch (err) {
+    toast.error(errorMessage(err, '没改成，再试一次'));
+  } finally {
+    savingPassword.value = false;
+  }
+}
+
+async function restore(uid: string): Promise<void> {
+  try {
+    await apiPost(`/entries/${uid}/restore`, {});
+    await loadTrash();
+    toast.success('已恢复');
+  } catch (err) {
+    toast.error(errorMessage(err, '没恢复成功，再试一次'));
+  }
+}
+
+async function purge(uid: string): Promise<void> {
+  if (!window.confirm('彻底删除这一页？删除后无法恢复。')) return;
+  try {
+    await apiDelete(`/trash/${uid}`);
+    await loadTrash();
+    toast.success('已彻底删除');
+  } catch (err) {
+    toast.error(errorMessage(err, '没删掉，再试一次'));
+  }
+}
+
+const THEME_OPTS = [
+  { v: 'system', label: '跟随系统' },
+  { v: 'light', label: '浅色' },
+  { v: 'dark', label: '深色' },
+] as const;
+const themePref = ref<'system' | 'light' | 'dark'>(
+  (() => {
+    try {
+      const v = window.localStorage.getItem('union.theme');
+      return v === 'dark' || v === 'light' ? v : 'system';
+    } catch {
+      return 'system';
+    }
+  })(),
+);
+function setThemePref(v: 'system' | 'light' | 'dark'): void {
+  themePref.value = v;
+  const eff = v === 'system' ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v;
+  theme.value = eff;
+  document.documentElement.dataset.theme = eff;
+  try {
+    if (v === 'system') window.localStorage.removeItem('union.theme');
+    else window.localStorage.setItem('union.theme', v);
+  } catch {
+    // ignore
+  }
+}
+
+// ---------- M2 数据导出（与 Android MeScreen 同文案）----------
+const exportBusy = ref(false);
+const exportErr = ref('');
+const exported = ref(false);
+const cooldownUntil = ref(0);
+const tick = ref(Date.now());
+let timer: number | undefined;
+
+const cooldownLabel = computed(() => {
+  const left = cooldownUntil.value - tick.value;
+  if (left <= 0) return '';
+  return `${Math.ceil(left / 60000)} 分钟后可再导出`;
+});
+
+/** 响应头里的文件名优先，拿不到就用日期兜底 */
+function filenameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const m = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(header);
+  return m && m[1] ? decodeURIComponent(m[1]) : null;
+}
+
+async function exportData(): Promise<void> {
+  if (exportBusy.value || cooldownUntil.value > Date.now()) return;
+  exportBusy.value = true;
+  exportErr.value = '';
+  try {
+    const res = await fetch('/api/v1/export', {
+      headers: { authorization: `Bearer ${tokenStore.access ?? ''}` },
+    });
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get('retry-after') ?? '0');
+      cooldownUntil.value = Date.now() + (retryAfter > 0 ? retryAfter : 600) * 1000;
+      return;
+    }
+    if (!res.ok) throw new Error(`导出失败（HTTP ${res.status}）`);
+    const blob = await res.blob();
+    const name =
+      filenameFromDisposition(res.headers.get('content-disposition')) ??
+      `union-export-${new Date().toISOString().slice(0, 10)}.zip`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    exported.value = true;
+    toast.success('已导出');
+  } catch (e) {
+    exportErr.value = errorMessage(e, '导出失败，请稍后再试');
+  } finally {
+    exportBusy.value = false;
+  }
+}
+
+async function logout(): Promise<void> {
+  await auth.logout();
+  void router.replace('/login');
+}
+
+onMounted(async () => {
+  timer = window.setInterval(() => { tick.value = Date.now(); }, 30_000);
+  fill(auth.user);
+  if (!auth.user) await auth.refreshMe().catch(() => undefined);
+  fill(auth.user);
+  await loadTrash();
+});
+
+onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
+</script>
+
+<template>
+  <div class="page">
+    <h1 class="h">我</h1>
+
+    <section class="card section">
+      <div class="person">
+        <Avatar :name="auth.user?.nickname ?? '?'" :uid="auth.user?.avatar_attachment_uid" :seed="auth.user?.username ?? 'x'" :size="46" />
+        <div>
+          <div class="name">{{ auth.user?.nickname }}</div>
+          <div class="muted sub">@{{ auth.user?.username }} · {{ auth.user?.role === 'admin' ? '管理员' : '成员' }}</div>
+        </div>
+        <span class="spacer" />
+      </div>
+      <div class="theme-seg" role="radiogroup" aria-label="外观">
+        <button v-for="o in THEME_OPTS" :key="o.v" type="button" role="radio" :aria-checked="themePref === o.v" :class="{ on: themePref === o.v }" @click="setThemePref(o.v)">{{ o.label }}</button>
+      </div>
+
+      <label class="label" for="me-nickname">昵称</label>
+      <input id="me-nickname" v-model="nickname" class="field" maxlength="32" />
+      <label class="label" for="me-bio">简介</label>
+      <textarea id="me-bio" v-model="bio" class="field area" rows="2" maxlength="200" />
+      <span class="label">默认谁能看到</span>
+      <VisibilityPicker v-model="defaultVisibility" compact />
+      <div class="row">
+        <button class="btn btn-primary" type="button" :disabled="savingProfile" @click="saveProfile">保存资料</button>
+        <router-link v-if="auth.user?.role === 'admin'" class="btn" to="/admin">管理</router-link>
+      </div>
+    </section>
+
+    <section class="card section">
+      <RouterLink to="/connections" class="row-link">
+        <span class="t">绑定与屏蔽</span>
+        <span class="muted">绑定情侣、查看屏蔽的人 ›</span>
+      </RouterLink>
+    </section>
+    <InviteCard v-if="auth.status?.registration_mode === 'invite'" />
+    <NotificationSettings />
+    <section class="card section">
+      <h2 class="t">导出我的数据</h2>
+      <p class="muted sub">打包保存你写过的全部一页、评论与附件为 zip，不含他人内容。每 10 分钟可导出一次。</p>
+      <div class="row">
+        <button class="btn" type="button" :disabled="exportBusy || !!cooldownLabel" @click="exportData">
+          {{ exportBusy ? '正在打包导出…' : cooldownLabel || (exported ? '再次导出' : '导出为 zip') }}
+        </button>
+        <span v-if="exportErr" class="muted sub" role="alert">{{ exportErr }}</span>
+      </div>
+    </section>
+
+    <section class="card section">
+      <h2 class="t">改密码</h2>
+      <input v-model="currentPassword" class="field" type="password" aria-label="当前密码" placeholder="当前密码" autocomplete="current-password" />
+      <input v-model="newPassword" class="field" type="password" aria-label="新密码（至少 8 位）" placeholder="新密码（至少 8 位）" autocomplete="new-password" />
+      <button class="btn" type="button" :disabled="savingPassword || !currentPassword || !newPassword" @click="changePassword">修改密码</button>
+    </section>
+
+    <section class="card section">
+      <div class="trash-head">
+        <h2 class="t">回收站</h2>
+        <span v-if="trash.length" class="muted sub">{{ trash.length }} 条</span>
+      </div>
+      <p v-if="!trash.length" class="muted sub">回收站是空的</p>
+      <div v-for="e in trash" :key="e.uid" class="trash-item">
+        <p class="trash-text">{{ e.content || '（无正文）' }}</p>
+        <div class="trash-meta">
+          <span class="muted sub">{{ formatWhen(e.occurred_at) }}</span>
+          <span class="spacer" />
+          <button class="btn btn-ghost" type="button" @click="restore(e.uid)">恢复</button>
+          <button class="btn btn-ghost" type="button" @click="purge(e.uid)">彻底删除</button>
+        </div>
+      </div>
+    </section>
+
+    <button class="btn btn-logout" type="button" @click="logout">退出登录</button>
+  </div>
+</template>
+
+<style scoped>
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--color-sunken);
+}
+.theme-seg button {
+  min-height: 48px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.theme-seg button.on {
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-weight: 600;
+  border-bottom-color: var(--color-ink);
+}
+.btn-logout {
+  margin-top: 24px;
+  color: #b3402a;
+  border: 1px solid #b3402a;
+  background: transparent;
+}
+:root[data-theme='dark'] .btn-logout {
+  color: #f07566;
+  border-color: #f07566;
+}
+.page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 16px 14px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.trash-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.section {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.t {
+  font-size: 15px;
+  margin: 0;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.name {
+  font-weight: 600;
+}
+.sub {
+  font-size: 12.5px;
+}
+.spacer {
+  flex: 1;
+}
+.label {
+  margin-top: 6px;
+}
+.area {
+  resize: none;
+  min-height: 56px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.trash-item {
+  border-top: 1px solid var(--color-line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trash-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 72px;
+  overflow: hidden;
+}
+.trash-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+</style>

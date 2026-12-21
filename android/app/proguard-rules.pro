@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-dontwarn kotlinx.serialization.**
+-keepclassmembers class com.union.core.network.dto.** { *** Companion; }
+-keepclasseswithmembers class com.union.core.network.dto.** { kotlinx.serialization.KSerializer serializer(...); }

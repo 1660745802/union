@@ -1,0 +1,15 @@
+{
+  "slug": "memory-flip",
+  "name": "翻牌记忆",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "game",
+  "mode": "async",
+  "capabilities": [
+    "storage",
+    "scores",
+    "haptic",
+    "notify"
+  ],
+  "sdkVersion": 1
+}

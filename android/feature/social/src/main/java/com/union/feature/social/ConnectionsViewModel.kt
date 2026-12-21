@@ -1,0 +1,115 @@
+package com.union.feature.social
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.union.core.data.AuthRepository
+import com.union.core.data.SocialRepository
+import com.union.core.network.UnionApiException
+import com.union.core.network.dto.CoupleState
+import com.union.core.network.dto.UserBrief
+import com.union.core.network.toDisplayMessage
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class ConnectionsUiState(
+    val loading: Boolean = true,
+    val couple: CoupleState? = null,
+    val query: String = "",
+    val results: List<UserBrief> = emptyList(),
+    val busy: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+)
+
+@HiltViewModel
+class ConnectionsViewModel @Inject constructor(
+    private val repo: SocialRepository,
+    private val auth: AuthRepository,
+) : ViewModel() {
+    private val _state = MutableStateFlow(ConnectionsUiState())
+    val state: StateFlow<ConnectionsUiState> = _state.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repo.couple() }
+                .onSuccess { c -> _state.update { it.copy(loading = false, couple = c) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.toDisplayMessage("没能加载，再试一次").takeIf { !it.contains("（") } ?: "没能加载，再试一次") } }
+        }
+    }
+
+    fun setQuery(q: String) {
+        _state.update { it.copy(query = q) }
+        viewModelScope.launch {
+            if (q.isBlank()) {
+                _state.update { it.copy(results = emptyList()) }
+            } else {
+                val list = runCatching { repo.searchUsers(q.trim()) }.getOrElse { emptyList() }
+                _state.update { it.copy(results = list) }
+            }
+        }
+    }
+
+    fun requestCouple(username: String) = act({ repo.requestCouple(username) }, "绑定请求已发出")
+
+    fun acceptCouple(uid: String, startDate: String? = null) = act({ repo.acceptCouple(uid, startDate) }, "已绑定")
+
+    fun enterSolo(onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { auth.setSoloMode(true) }
+            onDone()
+        }
+    }
+
+    fun declineCouple(uid: String) = act({ repo.declineCouple(uid) }, "已拒绝")
+
+    /** 发起方撤回自己发出的请求，与对方「拒绝」同一个接口，提示不同。 */
+    fun withdrawCouple(uid: String) = act({ repo.declineCouple(uid) }, "已撤回请求")
+
+    fun requestUnbind(uid: String) = act({ repo.requestUnbind(uid) }, "已请求解绑")
+
+    fun confirmUnbind(uid: String) = act({ repo.confirmUnbind(uid) }, "已解绑")
+
+    fun withdrawUnbind(uid: String) = act({ repo.withdrawUnbind(uid) }, "已撤回解绑请求")
+
+    fun block(uid: String) = act({ repo.block(uid) }, "已屏蔽，ta 的内容不会再出现")
+
+    private fun act(block: suspend () -> Any, ok: String) {
+        if (_state.value.busy) return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, message = null) }
+            runCatching { block() }
+                .onSuccess { _state.update { it.copy(busy = false, message = ok) }; load() }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(busy = false, error = e.toDisplayMessage("操作失败"))
+                    }
+                }
+        }
+    }
+
+    fun clearMessage() = _state.update { it.copy(message = null, error = null) }
+
+    /** 静默轮询情侣状态（绑定向导 Step 2 每 10 秒调用），不切 loading，状态变为 active 时清掉旧消息。 */
+    fun pollCouple() {
+        viewModelScope.launch {
+            val fresh = runCatching { repo.couple() }.getOrNull() ?: return@launch
+            _state.update { old ->
+                if (fresh.status == "active") {
+                    old.copy(couple = fresh, message = null)
+                } else {
+                    old.copy(couple = fresh)
+                }
+            }
+        }
+    }
+}

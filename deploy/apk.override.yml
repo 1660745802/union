@@ -1,0 +1,6 @@
+# 可选：把安装包挂进网页目录，提供 /union.apk 首次下载。
+# 在部署 env 文件里设 UNION_APK=/path/to/union.apk 与 UNION_COMPOSE_OVERRIDE=deploy/apk.override.yml，./update.sh 自动带上。
+services:
+  union:
+    volumes:
+      - ${UNION_APK:?请设置 UNION_APK 为安装包路径}:/app/web/dist/union.apk:ro

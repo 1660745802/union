@@ -1,0 +1,17 @@
+{
+  "slug": "gomoku",
+  "name": "五子棋",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "category": "game",
+  "mode": "realtime",
+  "orientation": "portrait",
+  "capabilities": [
+    "storage",
+    "realtime",
+    "scores",
+    "haptic",
+    "notify"
+  ],
+  "sdkVersion": 1
+}

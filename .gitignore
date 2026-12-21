@@ -1,0 +1,29 @@
+node_modules/
+dist/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+data/
+.env
+.env.local
+.DS_Store
+*.log
+coverage/
+server/package-lock.json.bak
+# 根目录 node_modules 是软链接（指向 server/node_modules），结尾斜杠匹配不到
+/node_modules
+# Android 本机与构建产物
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
+# 本机部署配置
+*.env
+!.env.example
+# 小应用打包产物（node tools/pack-miniapps.mjs 生成）
+dist-miniapps/

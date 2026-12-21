@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>并集 · Web 视觉升级原型（多屏）</title>
+<style>
+body{margin:0;background:#E9E3D6;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#26231F}
+header{position:sticky;top:0;z-index:5;background:rgba(233,227,214,.86);backdrop-filter:blur(12px);padding:12px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #D8D0C0}
+header b{font-family:"Songti SC","SimSun",serif;font-size:18px;margin-right:8px}
+header button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #8C8375;background:#FFFDF8;font:inherit;cursor:pointer}
+header button[aria-pressed=true]{background:#26231F;color:#F6F1E7;border-color:#26231F}
+.wrap{display:flex;gap:28px;padding:24px;align-items:flex-start;flex-wrap:wrap}
+.phone{width:390px;height:844px;border-radius:44px;padding:10px;background:#17161A;box-shadow:0 24px 60px rgba(0,0,0,.28);flex:none}
+.phone iframe{width:100%;height:100%;border:0;border-radius:36px;background:#F6F1E7}
+.desk{width:1280px;height:860px;border-radius:18px;padding:10px;background:#17161A;box-shadow:0 24px 60px rgba(0,0,0,.28);flex:none;max-width:100%}
+.desk iframe{width:100%;height:100%;border:0;border-radius:10px;background:#F6F1E7}
+.cap{width:390px;font-size:13px;color:#6B6359;margin-top:10px;line-height:1.6}
+.col{display:flex;flex-direction:column}
+@media(max-width:1400px){.desk{width:100%}}
+</style></head><body>
+<header><b>Web 视觉升级 · 原型</b>
+<button data-all="theme:light" aria-pressed="true">浅色</button><button data-all="theme:dark">深色</button>
+<button data-all="hero:photo">英雄区用 ta 的照片</button><button data-all="hero:grad" aria-pressed="true">渐变纸纹</button>
+<button data-all="state:unbound">未绑定</button><button data-all="state:empty">空态</button><button data-all="state:loading">加载中</button><button data-all="state:bound">已绑定</button>
+<button data-all="motion:on" aria-pressed="true">动效开</button><button data-all="motion:reduce">减弱动效</button>
+</header>
+<div class="wrap">
+ <div class="col"><div class="phone"><iframe src="web-visual.html" title="手机 390×844"></iframe></div><div class="cap">手机 390×844：毛玻璃顶栏 + 下划线滑块 tab；英雄区大衬线数字；横向卡片组；单行「今天想记点什么？」入口；底栏四项 + 正中「写一页」（方案 A）。在手机框里点 ＋ 看发布弹层。</div></div>
+ <div class="col"><div class="desk"><iframe src="web-visual.html" title="桌面 1280"></iframe></div><div class="cap" style="width:auto">桌面 1280：左导航 232 + 主栏（英雄区 + 瀑布流 3 列）+ 右侧「今天」侧栏 320。卡片底部只留一个小可见性徽标，编辑/删除收进 ⋯（悬停显现）。</div></div>
+</div>
+<style>
+/* ===== 邀请票 · 绑定引导提案（视觉稿，未实现） ===== */
+.ticket-sec{padding:8px 24px 40px;position:relative;z-index:1;scroll-margin-top:72px}
+.ticket-sec .lead{margin-bottom:12px}
+#tkGrid{margin-top:4px}
+.ticket-sec h2{font-family:"Songti SC","SimSun",serif;font-size:24px;margin:8px 0 4px}
+.ticket-sec .lead{font-size:13px;color:#6B6359;max-width:70ch;margin:0 0 16px;line-height:1.7}
+.ticket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.tk-page{background:var(--tp,#F6F1E7);color:var(--ti,#26231F);border-radius:24px;padding:18px;box-shadow:0 1px 2px rgba(23,22,26,.04),0 12px 30px rgba(23,22,26,.08);position:relative;overflow:hidden}
+.tk-page.dark{--tp:#17161A;--ti:#EDE7DA;--ti2:#AEA69B;--tc:#26242A;--tl:#4A4640;--ta:#E07A52;--tai:#E07A52;--tg:#C9A24A;--tgi:#C9A24A}
+.tk-page.light{--ti2:#6B6359;--tc:#FFFDF8;--tl:#E3DBCB;--ta:#C95B34;--tai:#AE4824;--tg:#B0892F;--tgi:#7C5D18}
+.tk-steps{display:flex;gap:6px;margin-bottom:14px}
+.tk-steps span{flex:1;height:4px;border-radius:2px;background:var(--tl)}
+.tk-steps span.on{background:var(--ta)}
+.tk-art img{width:120px;height:120px;object-fit:contain;display:block}
+.tk-art{width:120px;height:120px;border-radius:28px;background:#F3ECDF;margin:2px auto 10px;display:flex;align-items:center;justify-content:center;font-size:44px}
+.tk-h{font-family:"Songti SC","SimSun",serif;font-size:26px;font-weight:700;text-align:center;margin:0 0 6px;line-height:1.3}
+.tk-p{font-size:13px;line-height:1.7;color:var(--ti2);text-align:center;margin:0 auto 14px;max-width:30ch}
+.tk{position:relative;display:grid;grid-template-columns:1fr 112px;background:var(--tc);border-radius:20px;box-shadow:0 1px 2px rgba(23,22,26,.05),0 8px 20px rgba(23,22,26,.08);margin-bottom:14px}
+.tk::before,.tk::after{content:"";position:absolute;right:112px;width:20px;height:20px;border-radius:50%;background:var(--tp);transform:translateX(50%)}
+.tk::before{top:-10px}.tk::after{bottom:-10px}
+.tk-l{padding:14px 16px;min-width:0}
+.tk-r{border-left:2px dashed var(--tl);padding:14px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.tk-cap{font-size:12px;color:var(--ti2);letter-spacing:.3px}
+.tk-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:26px;letter-spacing:4px;font-weight:700;color:var(--tai);margin:2px 0 6px}
+.tk-date{font-family:"Songti SC","SimSun",serif;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.tk-seal{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Songti SC","SimSun",serif;font-weight:700;font-size:17px;color:var(--tgi);border:2px dashed var(--tg);transform:rotate(-12deg)}
+.tk-seal.dash{border-style:solid;color:var(--ti2);border-color:var(--tl);transform:none}
+.tk-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tk-btn{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--tai);color:#FFF8F0;font:inherit;font-weight:600;cursor:pointer}
+.tk-btn.ghost{background:transparent;color:var(--ti);border:1px solid var(--tl)}
+.tk-btn:focus-visible,.tk-pg button:focus-visible{outline:2px solid #3D5C86;outline-offset:2px}
+.tk-note{font-size:12px;color:var(--ti2);text-align:center;margin:10px 0 0;line-height:1.6}
+.tk-page.dark .tk-btn:not(.ghost){color:#17161A}
+</style>
+<section class="ticket-sec" id="tickets">
+ <h2>绑定引导 · 邀请票（提案，未实现）</h2>
+ <p class="lead">把三步引导做成一叠「票」：未出票 → 等 ta 检票（开始日期写 <b>----.--.--</b>，不假装已开始）→ 今天检票 → 暗号作废、变成纪念票根。暗号只是检票前的凭证，ta 检票后只留开始日期，不再展示。</p>
+ <div class="ticket-grid" id="tkGrid"></div>
+</section>
+<script>
+(function(){
+ var states=[
+  {n:1,steps:1,art:'🎟',h:'把 ta 请进来',p:'出一张票给 ta。ta 检票的那天，你们的时间轴开始计时。',
+   l:'<div class="tk-cap">暗号</div><div class="tk-code" style="color:var(--ti2)">— — — —</div><div class="tk-cap">开始日期</div><div class="tk-date">----.--.--</div>',
+   r:'<div class="tk-seal dash">未出票</div>',
+   b:'<button class="tk-btn">出票</button><button class="tk-btn ghost">先自己用</button>',
+   note:'未绑定：首页引导卡和这里同一张票，点「出票」生成 6 位暗号'},
+  {n:2,steps:2,art:'📮',h:'等 ta 检票',p:'把暗号告诉 ta，或让 ta 扫这张票。票在 7 天内有效。',
+   l:'<div class="tk-cap">暗号</div><div class="tk-code">7K3M9Q</div><div class="tk-cap">开始日期 · ta 检票后填写</div><div class="tk-date">----.--.--</div>',
+   r:'<div class="tk-seal" style="animation:tkPulse 2.4s ease-in-out infinite">待检</div>',
+   b:'<button class="tk-btn">复制暗号</button><button class="tk-btn ghost">撤回这张票</button>',
+   note:'撤回要二次确认（可以重新出票）；「先自己用」收成一行'},
+  {n:3,steps:3,art:'🎫',h:'今天检票',p:'{ta} 已经拿着票来了。确认之后，从哪一天开始，由你们定。',
+   l:'<div class="tk-cap">检票时间</div><div class="tk-date">2026.12.20</div><div class="tk-cap" style="margin-top:6px">一起开始于</div><div class="tk-date">2026.12.20</div>',
+   r:'<div class="tk-seal">已检</div>',
+   b:'<button class="tk-btn">确认，从今天开始</button><button class="tk-btn ghost">选更早的日子</button>',
+   note:'接受方视角也复用：收到票 →「检票」或「先放着」'},
+  {n:4,steps:3,art:'🧾',h:'票根留在这里',p:'暗号已作废。以后想起来，这张票根还在。',
+   l:'<div class="tk-cap">一起开始于</div><div class="tk-date">2026.12.20</div><div class="tk-cap" style="margin-top:6px">暗号</div><div class="tk-code" style="font-size:16px;letter-spacing:2px;color:var(--ti2)">7K3M9Q · 已作废</div>',
+   r:'<div class="tk-seal">纪念</div>',
+   b:'<button class="tk-btn ghost">看看我们的纪念票</button>',
+   note:'关系页底部的「纪念票」入口；未绑定被解绑后票根保留，可再出票'}
+ ];
+ function card(s,dark){
+  return '<div class="tk-page '+(dark?'dark':'light')+'"><div class="tk-steps" aria-hidden="true">'+[1,2,3].map(function(i){return '<span class="'+(i<=s.steps?'on':'')+'"></span>'}).join('')+'</div>'+
+  '<div class="tk-art" role="img" aria-label="bind-step'+s.n+'"><img src="art/bind-step'+(s.n===4?3:s.n)+'.webp" alt=""></div><h3 class="tk-h">'+s.h+'</h3><p class="tk-p">'+s.p+'</p>'+
+  '<div class="tk" role="group" aria-label="邀请票"><div class="tk-l">'+s.l+'</div><div class="tk-r">'+s.r+'</div></div>'+
+  '<div class="tk-row">'+s.b+'</div><p class="tk-note">'+s.note+'</p></div>';
+ }
+ var g=document.getElementById('tkGrid'); var dark=false;
+ function render(){g.innerHTML=states.map(function(s){return card(s,dark)}).join('');}
+ var btn=document.createElement('button'); btn.textContent='邀请票：切深色'; btn.style.cssText='min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #8C8375;background:#FFFDF8;font:inherit;cursor:pointer;margin-bottom:12px';
+ btn.onclick=function(){dark=!dark;btn.textContent=dark?'邀请票：切浅色':'邀请票：切深色';render()};
+ g.parentNode.insertBefore(btn,g); render();
+})();
+</script>
+<style>@keyframes tkPulse{0%,100%{opacity:1}50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.tk-seal{animation:none!important}}</style>
+<script>
+var frames=function(){return Array.prototype.slice.call(document.querySelectorAll('iframe'))};
+document.querySelector('header').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;var p=b.dataset.all.split(':');
+  document.querySelectorAll('header [data-all]').forEach(function(x){if(x.dataset.all.split(':')[0]===p[0])x.setAttribute('aria-pressed',String(x===b))});
+  frames().forEach(function(f){f.contentWindow.postMessage({union:'demo',k:p[0],v:p[1]},'*')});
+});
+</script></body></html>

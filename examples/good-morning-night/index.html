@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>早晚安</title>
+<style>
+  :root { --paper:#F6F1E7; --card:#FFFDF8; --sunken:#EFE9DD; --ink:#26231F; --ink2:#6B6359; --line:#DDD5C7; --ctl:#8C8375;
+    --a:#C95B34; --aink:#AE4824; --asoft:#F8E6DC; --b:#3D5C86; --bsoft:#E3ECF6; --gold:#B0892F; --goldsoft:#F6EED6; --goldink:#7C5D18;
+    --btn:#AE4824; --btntxt:#fff; --ok:#266B58; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#17161A; --card:#201F24; --sunken:#2A292F; --ink:#EDE7DC; --ink2:#AEA69B; --line:#35333B; --ctl:#7C7885;
+    --a:#E07A52; --aink:#E07A52; --asoft:#38221B; --b:#6E93C4; --bsoft:#1D283B; --gold:#D2AC55; --goldsoft:#342B17; --goldink:#D2AC55;
+    --btn:#E07A52; --btntxt:#17161A; --ok:#6CC4AC; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif; background:var(--paper); color:var(--ink); }
+  .wrap { max-width:480px; margin:0 auto; padding:14px 14px 28px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  h1 { margin:0; font-size:18px; }
+  .sub { color:var(--ink2); font-size:13px; margin-top:4px; min-height:18px; }
+  .who { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .who:first-of-type { border-top:0; }
+  .dot { width:32px; height:32px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-weight:700; color:#fff; background:#AE4824; }
+  .who.t .dot { background:#3D5C86; }
+  .who b { flex:1; }
+  .chip { font-size:13px; border-radius:999px; padding:5px 10px; border:1px solid var(--line); color:var(--ink2); background:var(--sunken); }
+  .chip.on { background:var(--goldsoft); color:var(--goldink); border-color:var(--gold); }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button.big { border:1px solid var(--ctl); background:var(--card); color:var(--ink); border-radius:16px; font:inherit; min-height:84px; font-size:17px; font-weight:700; display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center; }
+  button.big small { font-size:12px; font-weight:400; color:var(--ink2); }
+  button.big.hot { background:var(--btn); color:var(--btntxt); border-color:var(--btn); }
+  button.big.hot small { color:inherit; opacity:.85; }
+  button.big.done { background:var(--goldsoft); border-color:var(--gold); color:var(--goldink); }
+  button.big.done small { color:var(--goldink); }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:center; }
+  .stats div { background:var(--sunken); border-radius:12px; padding:10px 6px; }
+  .stats b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+  .stats small { color:var(--ink2); font-size:12px; }
+  #msg { min-height:18px; font-size:13px; color:var(--ink2); }
+</style>
+<div class="wrap">
+  <div class="card"><h1 id="hi">早晚安</h1><div class="sub" id="presence"></div></div>
+  <div class="btns">
+    <button class="big" id="bm"><span>☀ 早安</span><small>点一下就好</small></button>
+    <button class="big" id="bn"><span>☾ 晚安</span><small>点一下就好</small></button>
+  </div>
+  <div class="card" aria-live="polite">
+    <div class="who" id="rowMe"><span class="dot" id="dMe">我</span><b>我</b><span class="chip" id="mMe">☀ 还没</span><span class="chip" id="nMe">☾ 还没</span></div>
+    <div class="who t" id="rowTa"><span class="dot" id="dTa">ta</span><b>ta</b><span class="chip" id="mTa">☀ 还没</span><span class="chip" id="nTa">☾ 还没</span></div>
+  </div>
+  <div class="card stats">
+    <div><b id="cum">0</b><small>一起问候过的天数</small></div>
+    <div><b id="best">0</b><small>最长连续（只增不减）</small></div>
+  </div>
+  <div id="msg" role="status"></div>
+</div>
+<script src="/sdk/union.js"></script>
+<script>
+var me = null, mine = {}, mineRev = 0, theirs = {}, theirUid = null, $ = function (id) { return document.getElementById(id); };
+var KEEP = 400;
+function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayNum(s) { var p = s.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+function say(t) { $('msg').textContent = t || ''; }
+function parseState(st) {
+  var s = (st && st.state) || {};
+  Object.keys(s).forEach(function (k) {
+    if (k.slice(0, 2) !== 'c:') return;
+    var u = k.slice(2), v;
+    try { v = JSON.parse(s[k].value); } catch (e) { return; }
+    if (u === me.uid) { mine = v; mineRev = s[k].rev; } else { theirs = v; theirUid = u; }
+  });
+}
+async function load() { try { parseState(await union.storage.get()); } catch (e) { say('读取没成功，点一下也能记'); } render(); }
+function stats() {
+  var days = {};
+  [mine, theirs].forEach(function (o) { Object.keys(o).forEach(function (d) { days[d] = 1; }); });
+  var ds = Object.keys(days).map(dayNum).sort(function (a, b) { return a - b; });
+  var best = 0, run = 0;
+  ds.forEach(function (n, i) { run = i && n === ds[i - 1] + 1 ? run + 1 : 1; if (run > best) best = run; });
+  return { cum: ds.length, best: best };
+}
+function mark(el, label, on) { el.textContent = (label === 'm' ? '☀ ' : '☾ ') + (on ? '已' + (label === 'm' ? '早安' : '晚安') : '还没'); el.className = 'chip' + (on ? ' on' : ''); }
+function render() {
+  var t = today(), a = mine[t] || {}, b = theirs[t] || {}, h = new Date().getHours();
+  mark($('mMe'), 'm', a.m); mark($('nMe'), 'n', a.n); mark($('mTa'), 'm', b.m); mark($('nTa'), 'n', b.n);
+  $('bm').className = 'big' + (a.m ? ' done' : h < 12 ? ' hot' : ''); $('bm').lastChild.textContent = a.m ? '今天已说' : '点一下就好';
+  $('bn').className = 'big' + (a.n ? ' done' : h >= 18 ? ' hot' : ''); $('bn').lastChild.textContent = a.n ? '今天已说' : '点一下就好';
+  var s = stats(); $('cum').textContent = s.cum; $('best').textContent = s.best;
+  $('hi').textContent = (h < 12 ? '早上好' : h >= 18 ? '晚上好' : '下午好');
+}
+async function checkIn(kind) {
+  var t = today(), now = Date.now(), cur = mine[t] || {};
+  if (cur[kind]) return;
+  var next = JSON.parse(JSON.stringify(mine)); next[t] = Object.assign({}, cur); next[t][kind] = now;
+  Object.keys(next).sort().slice(0, Math.max(0, Object.keys(next).length - KEEP)).forEach(function (d) { delete next[d]; });
+  mine = next; render(); union.haptic('light').catch(function () {});
+  union.realtime.send({ t: 'ci', u: me.uid, d: t, k: kind, ts: now }).catch(function () {});
+  try { var r = await union.storage.set('c:' + me.uid, JSON.stringify(next), null); mineRev = r.rev; say(kind === 'm' ? '早安已送到' : '晚安已送到'); }
+  catch (e) { say('已经显示给你，但还没存上；稍后再点一次'); }
+}
+$('bm').onclick = function () { checkIn('m'); };
+$('bn').onclick = function () { checkIn('n'); };
+function onMsg(p) {
+  var d = p && p.data !== undefined ? p.data : p;
+  if (!d || d.t !== 'ci' || d.u === me.uid || !/^\d{4}-\d{2}-\d{2}$/.test(d.d) || (d.k !== 'm' && d.k !== 'n')) return;
+  theirUid = d.u; theirs[d.d] = Object.assign({}, theirs[d.d]); theirs[d.d][d.k] = d.ts;
+  render(); union.haptic('light').catch(function () {}); say('ta 刚刚说了' + (d.k === 'm' ? '早安' : '晚安'));
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden && me) load(); });
+setInterval(function () { if (me) render(); }, 60000);
+function whenLoaded() { return new Promise(function (r) { if (document.readyState === 'complete') setTimeout(r, 30); else window.addEventListener('load', function () { setTimeout(r, 30); }); }); }
+(async function () {
+  await whenLoaded(); // 宿主在 iframe load 后才能回消息
+  if (!window.union) { say('未注入 SDK'); return; }
+  try { var info = await union.ready(); me = { uid: String(info.me.uid) }; } catch (e) { say('初始化失败'); return; }
+  await load();
+  try {
+    union.realtime.on(onMsg);
+    union.realtime.onPresence(function (e) { $('presence').textContent = e && e.count >= 2 ? 'ta 也在这里' : ''; if (e && e.count >= 2) load(); });
+    await union.realtime.connect();
+  } catch (e) { $('presence').textContent = '实时通道不可用，打卡仍会保存'; }
+})();
+</script>
