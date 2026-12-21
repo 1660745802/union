@@ -70,6 +70,7 @@ import com.union.core.designsystem.softCard
 fun TimelineScreen(
     onOpenEntry: (String) -> Unit,
     composeRequest: Int = 0,
+    onComposeRequestConsumed: () -> Unit = {},
     onOpenRituals: () -> Unit = {},
     onOpenBind: () -> Unit = {},
     onComposerOpenChange: (Boolean) -> Unit = {},
@@ -80,7 +81,13 @@ fun TimelineScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     // 底栏居中「写一页」每点一次递增
-    androidx.compose.runtime.LaunchedEffect(composeRequest) { if (composeRequest > 0) vm.openComposer() }
+    // 请求在外层（UnionRoot）持久保存；处理后必须清零，否则从详情页返回、页面重新进入组合时会再次弹出发布器
+    androidx.compose.runtime.LaunchedEffect(composeRequest) {
+        if (composeRequest > 0) {
+            vm.openComposer()
+            onComposeRequestConsumed()
+        }
+    }
     // 分享直达：消费系统分享内容并打开发布器
     androidx.compose.runtime.LaunchedEffect(incomingShare) {
         val share = incomingShare ?: return@LaunchedEffect

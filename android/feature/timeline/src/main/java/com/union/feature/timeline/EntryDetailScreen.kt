@@ -407,7 +407,7 @@ private fun DetailEntryCard(
             .softCard(shape, c.card, dark, elevation = 4.dp),
     ) {
         Box(Modifier.fillMaxWidth()) {
-            PaperGrain()
+            PaperGrain(Modifier.matchParentSize())
             Column(
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),

@@ -20,6 +20,7 @@ import { runNotifyTick } from './modules/notify/service.js';
 import { releasesRoutes } from './modules/releases/routes.js';
 import { aiRoutes, aiJob } from './modules/ai/index.js';
 import { startScheduler } from './kernel/scheduler.js';
+import compress from '@fastify/compress';
 import { installWebStatic } from './kernel/static.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -35,6 +36,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: cfg.corsOrigins.length ? cfg.corsOrigins : false,
     credentials: false,
+  });
+  // 只压文本类响应；SSE（text/event-stream）、图片、APK、zip 不碰，避免缓冲实时流
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ['br', 'gzip'],
+    customTypes: /^(application\/(json|javascript)|text\/(html|css|javascript|plain)|image\/svg\+xml)/,
   });
   await app.register(multipart, { limits: { fileSize: cfg.maxUploadMb * 1024 * 1024, files: 1 } });
   // S3：限流只作用于 /api/ 下的写接口与认证接口（认证接口在路由上有更严的单独上限）。

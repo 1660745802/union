@@ -13,7 +13,15 @@ export async function installWebStatic(app: FastifyInstance): Promise<void> {
     return;
   }
   const staticPlugin = (await import('@fastify/static')).default;
-  await app.register(staticPlugin, { root, wildcard: false, index: ['index.html'] });
+  await app.register(staticPlugin, {
+    root,
+    wildcard: false,
+    index: ['index.html'],
+    // Vite 产物文件名带内容哈希：assets/ 下可长期缓存，省掉每次重新校验的往返；入口 html 仍每次校验
+    setHeaders(res, filePath) {
+      if (/[\\/]assets[\\/]/.test(filePath)) res.header('cache-control', 'public, max-age=31536000, immutable');
+    },
+  });
 
   // SPA 回退：非 API 的页面请求返回 index.html（API 交给统一的 404 处理器）
   app.get('/*', async (req, reply) => {

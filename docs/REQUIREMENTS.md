@@ -57,7 +57,7 @@
   - 授权规则：服务端对全部能力接口强制 `requireGrant`（`storage`/`scores`/`realtime`/`photos`/`timeline`）；宿主调用前先确保已授权：Android 对 `photos`/`timeline`/`notify` 弹确认（`SENSITIVE_CAPS`），其余自动记录授权；Web 对基础能力静默记录授权，敏感能力弹授权抽屉。
 - P5 **实时**：SSE（Bearer 鉴权，房间=小应用+情侣作用域）；消息不落库，≤4KB/条、每用户每房间 5 秒 ≤20 条；每房间 ≤8 连接、全实例 ≤200 连接；在线人数广播。
 - P6 **上架约束**：小应用之间、小应用与核心数据之间隔离；对局史/分数按 `couple_id` 隔离；未绑定情侣时仅展示单机小工具。
-- P7 **示例**：现有 `examples/`：`couple-toolbox`（双人工具箱：共同清单/见面时差/旅行计划，storage）、`love-ledger`、`good-morning-night`；原五子棋/翻牌/转盘三个小游戏已移除；提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
+- P7 **示例**：现有 `examples/`：`couple-toolbox`（双人工具箱：共同清单/见面时差/旅行计划，storage + realtime 实时同步 + haptic）、`love-ledger`、`good-morning-night`；原五子棋/翻牌/转盘三个小游戏已移除；提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
 
 ### 4.6 数据导出（I）
 - I1 用户导出自己的全部条目与附件（`/api/v1/export`、`/api/v1/import`）——**v1 必做**（M2，见 §7）；流式 zip 导出包只含本人内容，可在新实例按 `client_id`/`uid` 去重还原（`couple` 降级为 `private`，`public` 保留，`private` 不变）。

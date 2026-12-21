@@ -166,6 +166,7 @@ fun UnionRoot(
                             TimelineScreen(
                                 onOpenEntry = { nav.navigate(Routes.entry(it)) },
                                 composeRequest = composeRequest,
+                                onComposeRequestConsumed = { composeRequest = 0 },
                                 onOpenRituals = { nav.goTo(Routes.Rituals) },
                                 onOpenBind = { nav.navigate(Routes.BindGuide) },
                                 onComposerOpenChange = { open ->

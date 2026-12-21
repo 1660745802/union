@@ -131,6 +131,10 @@
       } catch (e) {}
     });
   }
+  // 实时同步：改动后通知对方，对方收到就重新读取；断线/没有实时能力时仍靠回到前台刷新
+  function notifyPeer() { try { union.realtime.send({ t: 'changed' }).catch(function () {}); } catch (e) {} }
+  var pullTimer = null;
+  function schedulePull() { clearTimeout(pullTimer); pullTimer = setTimeout(load, 150); }
   async function load() {
     try { parseState(await union.storage.get()); } catch (e) { say($('todoMsg'), '读取失败，稍后再试', true); }
     render();
@@ -140,7 +144,7 @@
       var next = fn(JSON.parse(JSON.stringify(doc)));
       try {
         var r = await union.storage.set('doc', JSON.stringify(next), docRev);
-        doc = normalize(next); docRev = r.rev; render(); return true;
+        doc = normalize(next); docRev = r.rev; render(); notifyPeer(); return true;
       } catch (e) { await load(); }
     }
     return false;
@@ -271,6 +275,7 @@
       me = { uid: String(info.me.uid), name: info.me.nickname || info.me.username || '我' };
       union.storage.set('n:' + me.uid, JSON.stringify({ name: me.name })).catch(function () {});
       await load();
+      try { union.realtime.on(function () { schedulePull(); }); await union.realtime.connect(); } catch (e) {}
       // 记录自己的时区偏移，方便对方看到当地时间
       if (doc.tz[me.uid] !== -new Date().getTimezoneOffset() / 60) {
         await mutate(function (d) { d.tz[me.uid] = -new Date().getTimezoneOffset() / 60; return d; });
