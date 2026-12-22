@@ -80,7 +80,9 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
     const rel = p['*'] || row.entry;
     const root = path.join(configuredDataDir(), 'miniapps', p.slug);
     const target = safeJoin(root, rel);
-    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) throw new AppError('NOT_FOUND', '文件不存在');
+    if (!fs.existsSync(target)) throw new AppError('NOT_FOUND', '文件不存在');
+    const stat = fs.statSync(target);
+    if (!stat.isFile()) throw new AppError('NOT_FOUND', '文件不存在');
     const ext = path.extname(target).toLowerCase();
     const etag = `"miniapp-${row.version_sha256 ?? '0'}"`;
     if (req.headers['if-none-match'] === etag) {
@@ -88,21 +90,24 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
     }
     return reply
       .header('Content-Type', MIME[ext] ?? 'application/octet-stream')
+      .header('Content-Length', String(stat.size))
       .header('X-Content-Type-Options', 'nosniff')
       // 包内文件用 sha256 做 ETag；入口 HTML 与 manifest 必须每次协商，其余资源也协商（URL 不带版本号，不能 immutable）
       .header('Cache-Control', 'no-cache')
       .header('ETag', etag)
-      // 应用内只允许访问自己的资源，杜绝外传（能力一律经宿主桥）
+      // 应用内只允许访问自己的资源，杜绝外传（能力一律经宿主桥）；
+      // HTML 响应额外加 sandbox allow-scripts，确保即便在浏览器顶层标签页直接打开也处于不透明源，读不到主站 localStorage 令牌
       .header(
         'Content-Security-Policy',
-        "default-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'self'",
+        `default-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'self'${ext === '.html' || ext === '.htm' ? '; sandbox allow-scripts' : ''}`,
       )
-      .send(fs.readFileSync(target));
+      .send(fs.createReadStream(target));
   });
 
   app.get('/api/v1/miniapps', async (req, reply) => {
     const userId = requireUserId(req);
-    return ok(reply, { items: svc.listApps(userId) });
+    const includeDisabled = (req.query as { all?: string }).all === '1' && req.requester?.role === 'admin';
+    return ok(reply, { items: svc.listApps(userId, includeDisabled) });
   });
 
   app.get('/api/v1/miniapps/:slug', async (req, reply) => {
@@ -123,9 +128,12 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
   });
   app.post('/api/v1/miniapps/install', async (req, reply) => {
     const adminId = requireAdmin(req);
-    const file = await (req as unknown as { file: () => Promise<{ filename: string; toBuffer: () => Promise<Buffer> } | undefined> }).file();
+    const file = await (
+      req as unknown as { file: () => Promise<{ filename: string; file: { truncated?: boolean }; toBuffer: () => Promise<Buffer> } | undefined> }
+    ).file();
     if (!file) throw new AppError('VALIDATION', '缺少上传文件');
     const data = await file.toBuffer();
+    if (file.file?.truncated) throw new AppError('VALIDATION', '上传文件超过大小上限');
     const app = await installAppSvc(adminId, { filename: file.filename, data });
     return ok(reply, app, 201);
   });
@@ -177,6 +185,11 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
     const userId = requireUserId(req);
     return ok(reply, { capabilities: svc.listGrants(userId, (req.params as { slug: string }).slug) });
   });
+  app.delete('/api/v1/miniapps/:slug/grants/:capability', async (req, reply) => {
+    const userId = requireUserId(req);
+    const p = req.params as { slug: string; capability: string };
+    return ok(reply, svc.revokeCapability(userId, p.slug, p.capability));
+  });
 
   // 能力：随机照片
   app.get('/api/v1/miniapps/:slug/photos/random', async (req, reply) => {
@@ -206,7 +219,9 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
           /* 连接已断 */
         }
       },
-      close: () => res.end(),
+      close: () => {
+        res.end();
+      },
     };
     // 先 subscribe 再 hijack/writeHead，避免头部已发却订阅失败的窗口
     const { leave } = svc.subscribe(userId, slug, sub);
@@ -225,7 +240,8 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
         /* ignore */
       }
     }, 25000);
-    req.raw.on('close', () => {
+    heartbeat.unref();
+    const cleanup = () => {
       clearInterval(heartbeat);
       leave();
       try {
@@ -233,8 +249,14 @@ export async function miniappRoutes(app: FastifyInstance): Promise<void> {
       } catch {
         /* ignore */
       }
-    });
+    };
+    sub.close = cleanup;
+    req.raw.on('close', cleanup);
     return reply;
+  });
+
+  app.addHook('onClose', async () => {
+    svc.disconnectAll();
   });
 
   app.post('/api/v1/miniapps/:slug/events', async (req, reply) => {

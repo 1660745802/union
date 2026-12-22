@@ -47,6 +47,7 @@ class AuthViewModel @Inject constructor(
     fun setServerUrl(url: String) {
         viewModelScope.launch {
             settings.setBaseUrl(url)
+            com.union.core.designsystem.MediaBase.origin = url.trim().removeSuffix("/").removeSuffix("/api/v1").trimEnd('/')
             refreshStatus()
         }
     }

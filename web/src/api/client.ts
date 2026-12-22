@@ -49,6 +49,8 @@ export interface ApiOptions {
   body?: unknown;
   form?: FormData;
   query?: Record<string, string | number | boolean | null | undefined>;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
   auth?: boolean;
   retry?: boolean;
 }
@@ -66,7 +68,7 @@ function buildUrl(path: string, query?: ApiOptions['query']): string {
 }
 
 async function rawRequest(path: string, opts: ApiOptions): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
   if (opts.auth !== false && tokenStore.access) headers.authorization = `Bearer ${tokenStore.access}`;
   let body: BodyInit | undefined;
   if (opts.form) {
@@ -75,12 +77,19 @@ async function rawRequest(path: string, opts: ApiOptions): Promise<Response> {
     headers['content-type'] = 'application/json';
     body = JSON.stringify(opts.body);
   }
-  return fetch(buildUrl(path, opts.query), { method: opts.method ?? 'GET', headers, body });
+  return fetch(buildUrl(path, opts.query), { method: opts.method ?? 'GET', headers, body, signal: opts.signal });
 }
 
 let refreshing: Promise<RefreshResult> | null = null;
+let onSessionInvalid: (() => void) | null = null;
+
+export function setOnSessionInvalid(fn: (() => void) | null): void {
+  onSessionInvalid = fn;
+}
 
 export type RefreshResult = 'ok' | 'invalid' | 'transient';
+
+type TokenPair = { access_token: string; refresh_token: string; expires_in: number };
 
 async function refreshTokens(): Promise<RefreshResult> {
   const refresh = tokenStore.refresh;
@@ -94,18 +103,23 @@ async function refreshTokens(): Promise<RefreshResult> {
           body: JSON.stringify({ refresh_token: refresh }),
         });
         if (!res.ok) return res.status === 401 || res.status === 403 || res.status === 400 ? 'invalid' : 'transient';
-        const json = (await res.json()) as { data?: AuthResult };
-        if (!json.data?.tokens) return 'transient';
-        tokenStore.set(json.data.tokens);
-        if (json.data.user) tokenStore.rememberUser(json.data.user);
+        const json = (await res.json()) as { data?: Partial<AuthResult> & Partial<TokenPair> };
+        const d = json.data;
+        const tokens: TokenPair | null =
+          d?.tokens?.access_token && d?.tokens?.refresh_token
+            ? d.tokens
+            : d?.access_token && d?.refresh_token
+              ? { access_token: d.access_token, refresh_token: d.refresh_token, expires_in: d.expires_in ?? 7200 }
+              : null;
+        if (!tokens) return 'transient';
+        tokenStore.set(tokens);
+        if (d?.user) tokenStore.rememberUser(d.user);
         return 'ok';
       } catch {
         // 断网：临时失败，不清登录态
         return 'transient';
       } finally {
-        setTimeout(() => {
-          refreshing = null;
-        }, 0);
+        refreshing = null;
       }
     })();
   }
@@ -121,6 +135,7 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
     } else if (r === 'invalid') {
       // 只有 refresh 令牌本身失效才登出
       tokenStore.clear();
+      onSessionInvalid?.();
     } else {
       // 5xx / 429 / 断网导致 refresh 没成功：保留 token，且不抛 401（避免上层据此清登录态）
       throw new ApiError('TRANSIENT', '暂时没连上，联网后再试', 0);
@@ -153,15 +168,25 @@ export const apiPatch = <T>(path: string, body?: unknown, opts: ApiOptions = {})
 export const apiDelete = <T>(path: string, body?: unknown, opts: ApiOptions = {}): Promise<T> =>
   api<T>(path, { ...opts, method: 'DELETE', body });
 
-/** 带令牌取二进制（附件）。401 时走与 api() 相同的刷新逻辑。 */
-export async function apiBlob(path: string): Promise<Blob> {
-  let res = await rawRequest(path, {});
-  if (res.status === 401 && tokenStore.refresh) {
+/** 带令牌获取原始 Response（供流式 SSE / 导出下载等使用），401 自动走统一刷新逻辑。 */
+export async function apiRaw(path: string, opts: ApiOptions = {}): Promise<Response> {
+  let res = await rawRequest(path, opts);
+  if (res.status === 401 && opts.retry !== false && tokenStore.refresh) {
     const r = await refreshTokens();
-    if (r === 'ok') res = await rawRequest(path, {});
-    else if (r === 'invalid') tokenStore.clear();
-    else throw new ApiError('TRANSIENT', '暂时没连上，联网后再试', 0);
+    if (r === 'ok') res = await rawRequest(path, { ...opts, retry: false });
+    else if (r === 'invalid') {
+      tokenStore.clear();
+      onSessionInvalid?.();
+    } else {
+      throw new ApiError('TRANSIENT', '暂时没连上，联网后再试', 0);
+    }
   }
+  return res;
+}
+
+/** 带令牌取二进制（附件）。401 时走与 api() 相同的刷新逻辑。 */
+export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await apiRaw(path, { signal });
   if (!res.ok) throw new ApiError('UNKNOWN', `附件读取失败（${res.status}）`, res.status);
   return res.blob();
 }

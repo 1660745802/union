@@ -20,6 +20,8 @@ import com.union.core.network.UnionApiException
 import com.union.core.network.dto.Entry
 import com.union.core.network.dto.NewEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,7 +165,25 @@ class TimelineViewModel @Inject constructor(
             var last: String? = null
             session.uid.collect { uid ->
                 if (!first && uid != last) {
-                    _state.update { it.copy(draft = ComposerDraft(), composerOpen = false, selectMode = false, selectedUids = emptySet(), draftRestored = false, composerHint = null, items = emptyList(), today = null, pending = emptyList(), feeds = emptyMap(), space = Space.Union) }
+                    _state.update {
+                        it.copy(
+                            myUid = "",
+                            myUsername = "",
+                            myName = "",
+                            myAvatarUid = null,
+                            draft = ComposerDraft(),
+                            composerOpen = false,
+                            selectMode = false,
+                            selectedUids = emptySet(),
+                            draftRestored = false,
+                            composerHint = null,
+                            items = emptyList(),
+                            today = null,
+                            pending = emptyList(),
+                            feeds = emptyMap(),
+                            space = Space.Union,
+                        )
+                    }
                     if (!uid.isNullOrBlank()) load()
                 }
                 first = false
@@ -217,18 +237,23 @@ class TimelineViewModel @Inject constructor(
         return viewModelScope.launch {
             if (prefill) prefillFromCache()
             _state.update { it.copy(loading = it.items.isEmpty(), error = null) }
-            // 先试着把离线期间攒下的条目补发出去
+            // 先试着把离线期间攒下的条目补发出去，避免与刷新竞争
             runCatching { queue.flush() }
-            // P-C10：进入单人模式（私有日记，只有自己能看到）
-            // （实际调用放在 setSoloMode）
-            // 首页聚合卡（P-C1）：失败不影响时间轴
+            // 并发拉取首屏所需的 5 个独立接口，避免串行瀑布
+            val (meRes, coupleRes, todayRes, statsRes, timelineRes) = coroutineScope {
+                val meDef = async { runCatching { auth.me() } }
+                val coupleDef = async { runCatching { social.couple() } }
+                val todayDef = async { runCatching { rituals.today() } }
+                val statsDef = async { runCatching { rituals.questionStats() } }
+                val timelineDef = async { runCatching { repo.refreshTimeline() } }
+                LoadBundle(meDef.await(), coupleDef.await(), todayDef.await(), statsDef.await(), timelineDef.await())
+            }
             var myUid: String? = _state.value.myUid.ifBlank { null }
-            runCatching { auth.me() }.onSuccess { me ->
+            meRes.onSuccess { me ->
                 myUid = me.uid
-                MemberRoles.bindCouple(me.uid, null)
                 val storedVis = defaultVisStore.get(me.uid)
                 _state.update { st ->
-                    val bound = st.today?.bound ?: true
+                    val bound = todayRes.getOrNull()?.bound ?: st.today?.bound ?: true
                     st.copy(
                         myUid = me.uid,
                         myUsername = me.username,
@@ -240,12 +265,26 @@ class TimelineViewModel @Inject constructor(
                 }
                 observeDefaultVisibility(me.uid)
             }
-            runCatching { social.couple() }.onSuccess { c ->
-                _state.update { it.copy(pendingCouple = c) }
+            coupleRes.onSuccess { c -> _state.update { it.copy(pendingCouple = c) } }
+            todayRes.onSuccess { t ->
+                val partner = t.partner
+                if (myUid != null) {
+                    MemberRoles.bindCouple(myUid, partner?.uid)
+                }
+                val storedVis = defaultVisStore.get(myUid)
+                _state.update { st ->
+                    st.copy(
+                        today = t,
+                        todayFailed = false,
+                        defaultVisibility = if (st.soloMode) "private" else DefaultVisibilityPolicy.effective(storedVis, t.bound),
+                    )
+                }
+            }.onFailure {
+                if (myUid != null) MemberRoles.bindCouple(myUid, _state.value.today?.partner?.uid)
+                _state.update { st -> if (st.today == null) st.copy(todayFailed = true) else st }
             }
-            fetchToday(myUid)
-            runCatching { rituals.questionStats() }.onSuccess { q -> _state.update { it.copy(questionStats = q) } }
-            runCatching { repo.refreshTimeline() }
+            statsRes.onSuccess { q -> _state.update { it.copy(questionStats = q) } }
+            timelineRes
                 .onSuccess { items -> _state.update { it.copy(loading = false, items = items) } }
                 .onFailure { e ->
                     _state.update {
@@ -257,6 +296,14 @@ class TimelineViewModel @Inject constructor(
             runCatching { widgetSyncer.refresh() }
         }
     }
+
+    private data class LoadBundle(
+        val me: Result<com.union.core.network.dto.Me>,
+        val couple: Result<com.union.core.network.dto.CoupleState>,
+        val today: Result<com.union.core.network.dto.TodaySummary>,
+        val stats: Result<com.union.core.network.dto.QuestionStats>,
+        val timeline: Result<List<Entry>>,
+    )
 
     /** 拉今天的聚合；失败且还没有旧数据时标记 todayFailed，英雄区据此显示错误卡。 */
     private suspend fun fetchToday(myUid: String?) {
@@ -603,7 +650,7 @@ class TimelineViewModel @Inject constructor(
     }
 
     fun addImages(uris: List<android.net.Uri>) {
-        uris.take(9 - _state.value.draft.images.size).forEach { uri ->
+        uris.take((9 - _state.value.draft.images.size).coerceAtLeast(0)).forEach { uri ->
             viewModelScope.launch {
                 val file = runCatching { media.importUri(uri) }.getOrElse { e ->
                     _state.update { it.copy(composerHint = e.message ?: "没读出这张图，换一张试试") }

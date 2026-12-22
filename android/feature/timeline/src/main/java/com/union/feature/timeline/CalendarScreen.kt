@@ -149,6 +149,45 @@ fun CalendarScreen(
                     }
                 }
             }
+            if (state.loadingDay || state.dayEntries.isNotEmpty()) {
+                item(key = "day-entries-header") {
+                    Text(
+                        "这一天的记录",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Union.colors.ink2,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (state.loadingDay && state.dayEntries.isEmpty()) {
+                item(key = "day-entries-loading") {
+                    MutedText("正在读取这一天的记录…")
+                }
+            }
+            items(state.dayEntries, key = { "entry-${it.uid}" }) { entry ->
+                val time = Instant.ofEpochSecond(entry.occurredAt).atZone(zone).toLocalTime().format(TIME_FMT)
+                val summary = when {
+                    entry.locked -> "封存中的时间胶囊"
+                    !entry.title.isNullOrBlank() -> entry.title.orEmpty()
+                    !entry.content.isNullOrBlank() -> entry.content.orEmpty().lineSequence().firstOrNull().orEmpty()
+                    entry.attachments.isNotEmpty() -> "（${entry.attachments.size} 张照片）"
+                    else -> "（空页）"
+                }
+                UnionCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenEntry(entry.uid) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(time, fontWeight = FontWeight.SemiBold, color = Union.colors.ink2, modifier = Modifier.padding(end = 12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
+                            Text(summary, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                            val authorName = entry.author.nickname.ifBlank { entry.author.username }
+                            val attSuffix = if (!entry.locked && entry.attachments.isNotEmpty()) " · ${entry.attachments.size} 图" else ""
+                            MutedText("$authorName$attSuffix")
+                        }
+                    }
+                }
+            }
             item { Spacer(Modifier.height(60.dp)) }
         }
         if (adding) {

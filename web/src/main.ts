@@ -4,9 +4,11 @@ import App from './App.vue';
 import { router } from './router.js';
 import './styles.css';
 
-const saved = localStorage.getItem('union.theme');
-if (saved === 'dark' || (!saved && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) {
-  document.documentElement.dataset.theme = 'dark';
-}
+import { applyStoredTheme } from './composables/theme.js';
+
+applyStoredTheme();
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+  if (!localStorage.getItem('union.theme')) applyStoredTheme();
+});
 
 createApp(App).use(createPinia()).use(router).mount('#app');

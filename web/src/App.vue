@@ -37,8 +37,8 @@ const wide = computed(() => route.path.startsWith('/rituals') || route.path.star
 
 <template>
   <div class="app-shell" :class="{ 'with-nav': showNav, 'no-rail': wide }">
-    <AppSidebar v-if="showNav" class="shell-side" />
     <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <AppSidebar v-if="showNav" class="shell-side" />
     <main id="main-content" class="app-main" tabindex="-1">
       <AppTopBar v-if="showNav" />
       <router-view v-slot="{ Component }">

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth.js';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../api/client.js';
 import type { Entry } from '../api/types.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatDateWd, formatDayKeyWd } from '../composables/time.js';
+import { exportMonthPoster, exportYearPoster } from '../composables/recapPoster.js';
+import { focusFirstInDialog, trapDialogFocus } from '../composables/focusTrap.js';
 import EntryCard from '../components/EntryCard.vue';
 import Avatar from '../components/Avatar.vue';
 import MediaImg from '../components/MediaImg.vue';
@@ -103,9 +105,9 @@ function onEvDocClick(): void {
   if (evMenuUid.value !== null) evMenuUid.value = null;
   if (wishMenu.value !== null) wishMenu.value = null;
 }
-watch(evMenuUid, (v) => {
+watch([evMenuUid, wishMenu], ([ev, w]) => {
   if (typeof document === 'undefined') return;
-  if (v !== null) document.addEventListener('click', onEvDocClick);
+  if (ev !== null || w !== null) document.addEventListener('click', onEvDocClick);
   else document.removeEventListener('click', onEvDocClick);
 });
 async function confirmRemoveEvent(): Promise<void> {
@@ -145,12 +147,20 @@ function openEditEvent(e: any): void {
   evOpen.value = true;
 }
 const evTrigger = ref<HTMLElement | null>(null);
+const evDialogRef = ref<HTMLElement | null>(null);
+const wishConfirmRef = ref<HTMLElement | null>(null);
+const wishTrigger = ref<HTMLElement | null>(null);
 function closeEventDialog(): void {
   if (evSaving.value) return;
   evOpen.value = false;
 }
 function onDocKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && evOpen.value) closeEventDialog();
+  if (!evOpen.value) return;
+  if (e.key === 'Escape') {
+    closeEventDialog();
+    return;
+  }
+  trapDialogFocus(e, evDialogRef.value);
 }
 watch(evOpen, (v) => {
   if (typeof document === 'undefined') return;
@@ -248,15 +258,25 @@ const bulkBusy = ref(false);
 const existingTitles = computed(() => new Set(wishes.value.items.map((w) => w.title)));
 const undoneWishes = computed(() => wishes.value.items.filter((w) => !w.done));
 const doneWishes = computed(() => wishes.value.items.filter((w) => w.done));
-/** 删除确认弹层：目标愿望 + Esc 关闭 */
+/** 删除确认弹层：目标愿望 + Esc 关闭 + 焦点约束 */
 const confirmWishTarget = computed(() => wishes.value.items.find((w) => w.uid === confirmWish.value) ?? null);
+const wishBusy = ref(false);
 function onWishConfirmKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') confirmWish.value = null;
+  if (e.key === 'Escape') {
+    confirmWish.value = null;
+    return;
+  }
+  trapDialogFocus(e, wishConfirmRef.value);
 }
 watch(confirmWish, (v) => {
   if (typeof document === 'undefined') return;
-  if (v !== null) document.addEventListener('keydown', onWishConfirmKey);
-  else document.removeEventListener('keydown', onWishConfirmKey);
+  if (v !== null) {
+    document.addEventListener('keydown', onWishConfirmKey);
+    void nextTick(() => focusFirstInDialog(wishConfirmRef.value));
+  } else {
+    document.removeEventListener('keydown', onWishConfirmKey);
+    wishTrigger.value?.focus();
+  }
 });
 const templates = ref<WishTemplate[]>(WISH_TEMPLATES);
 async function loadTemplates(): Promise<void> {
@@ -275,6 +295,8 @@ function drawOne(): void {
   if (!pool.length) toast.info('模板里的都在你们的清单里了');
 }
 async function addTemplate(t: WishTemplate): Promise<void> {
+  if (wishBusy.value) return;
+  wishBusy.value = true;
   try {
     await apiPost('/wishes', { title: t.title });
     if (drawn.value?.title === t.title) drawn.value = null;
@@ -282,6 +304,8 @@ async function addTemplate(t: WishTemplate): Promise<void> {
     toast.success('已加入清单');
   } catch (err) {
     toast.error(errorMessage(err, '没加上，再试一次'));
+  } finally {
+    wishBusy.value = false;
   }
 }
 async function addTen(): Promise<void> {
@@ -312,7 +336,8 @@ async function loadWishes(): Promise<void> {
 }
 
 async function addWish(): Promise<void> {
-  if (!wishTitle.value.trim()) return;
+  if (!wishTitle.value.trim() || wishBusy.value) return;
+  wishBusy.value = true;
   try {
     await apiPost('/wishes', { title: wishTitle.value.trim(), note: wishNote.value.trim() || undefined });
     wishTitle.value = '';
@@ -321,10 +346,14 @@ async function addWish(): Promise<void> {
     toast.success('愿望已加入清单');
   } catch (err) {
     toast.error(errorMessage(err, '没加上，再试一次'));
+  } finally {
+    wishBusy.value = false;
   }
 }
 
 async function completeWish(uid: string): Promise<void> {
+  if (wishBusy.value) return;
+  wishBusy.value = true;
   try {
     await apiPost(`/wishes/${uid}/complete`, { content: completeText.value.trim() || undefined });
     completing.value = null;
@@ -333,10 +362,14 @@ async function completeWish(uid: string): Promise<void> {
     toast.success('已标记完成，生成了一条里程碑');
   } catch (err) {
     toast.error(errorMessage(err, '没成功，再试一次'));
+  } finally {
+    wishBusy.value = false;
   }
 }
 
 async function removeWish(uid: string): Promise<void> {
+  if (wishBusy.value) return;
+  wishBusy.value = true;
   confirmWish.value = null;
   wishMenu.value = null;
   try {
@@ -345,6 +378,8 @@ async function removeWish(uid: string): Promise<void> {
     toast.success('已删除');
   } catch (err) {
     toast.error(errorMessage(err, '没删掉，再试一次'));
+  } finally {
+    wishBusy.value = false;
   }
 }
 function startCompleteWish(uid: string): void {
@@ -353,11 +388,13 @@ function startCompleteWish(uid: string): void {
   completeText.value = '';
 }
 function askRemoveWish(uid: string): void {
+  wishTrigger.value = (document.activeElement as HTMLElement | null) ?? null;
   wishMenu.value = null;
   confirmWish.value = uid;
 }
 /** 行首圆圈：未完成 → 直接完成（生成里程碑）；已完成 → 放回清单 */
 async function toggleWish(w: { uid: string; done: boolean }): Promise<void> {
+  if (wishBusy.value) return;
   if (w.done) {
     await uncompleteWish(w.uid);
     return;
@@ -367,6 +404,8 @@ async function toggleWish(w: { uid: string; done: boolean }): Promise<void> {
   await completeWish(w.uid);
 }
 async function uncompleteWish(uid: string): Promise<void> {
+  if (wishBusy.value) return;
+  wishBusy.value = true;
   wishMenu.value = null;
   try {
     await apiPatch(`/wishes/${uid}`, { done: false });
@@ -374,6 +413,8 @@ async function uncompleteWish(uid: string): Promise<void> {
     toast.success('已放回清单');
   } catch (err) {
     toast.error(errorMessage(err, '没成功，再试一次'));
+  } finally {
+    wishBusy.value = false;
   }
 }
 
@@ -452,199 +493,14 @@ async function loadYearRecap(): Promise<void> {
   }
 }
 
-function monthLabel(m: number): string {
-  return `${m}月`;
-}
-
-function photoUrl(uid: string): string {
-  return `/api/v1/attachments/${uid}`;
-}
-
 async function makeShareImage(): Promise<void> {
   if (!yearRecap.value || shareBusy.value) return;
   shareBusy.value = true;
   try {
-    const r = yearRecap.value;
-    const W = 1080, H = 1920;
-    const M = 72; // 统一左右边距
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d')!;
-    const isDark = document.documentElement.dataset.theme === 'dark';
-    const bg = isDark ? '#17161A' : '#F6F1E7';
-    const ink = isDark ? '#EDE7DC' : '#17161A';
-    const ink2 = isDark ? '#A39A8E' : '#6B6359';
-    const accent = isDark ? '#E07A52' : '#AE4824';
-    const line = isDark ? '#3A3630' : '#E5DDD0';
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // 封面
-    ctx.fillStyle = accent;
-    ctx.font = 'bold 96px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(String(r.year), W / 2, 130);
-    ctx.fillStyle = ink2;
-    ctx.font = '30px sans-serif';
-    const cover = r.together_days != null ? `${r.year} 年里一起走过 ${Math.min(r.together_days, 365)} 天` : '我们的一年';
-    ctx.fillText(cover, W / 2, 182);
-
-    // 12 个月柱状图
-    const chartY = 214, chartH = 120, chartW = W - M * 2, barW = chartW / 12 - 8;
-    const maxCount = Math.max(1, ...r.months.map((m: any) => m.count));
-    ctx.textAlign = 'center';
-    for (let i = 0; i < 12; i++) {
-      const m = r.months[i];
-      const h = Math.max(4, (m.count / maxCount) * chartH);
-      const x = M + i * (barW + 8);
-      ctx.fillStyle = accent;
-      ctx.fillRect(x, chartY + chartH - h, barW, h);
-      ctx.fillStyle = ink2;
-      ctx.font = '22px sans-serif';
-      ctx.fillText(`${m.month}`, x + barW / 2, chartY + chartH + 32);
-    }
-
-    // 数字卡
-    const statsY = 390;
-    const stats = [
-      { n: r.entry_count, label: '记录条数' },
-      { n: r.photo_count, label: '照片张数' },
-      { n: r.question_days, label: '答题天数' },
-      { n: r.wishes_done, label: '完成小事' },
-    ];
-    const cardW = (W - M * 2 - 24 * 3) / 4, cardH = 104, gapS = 24;
-    let cx = M;
-    for (const s of stats) {
-      ctx.fillStyle = isDark ? '#232227' : '#FFFFFF';
-      ctx.strokeStyle = line;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(cx, statsY, cardW, cardH, 14);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = accent;
-      ctx.font = 'bold 44px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(s.n), cx + cardW / 2, statsY + 52);
-      ctx.fillStyle = ink2;
-      ctx.font = '22px sans-serif';
-      ctx.fillText(s.label, cx + cardW / 2, statsY + 86);
-      cx += cardW + gapS;
-    }
-
-    // 两人各一句（自动换行，最多 2 行）
-    let quoteY = statsY + cardH + 46;
-    const quotes = [r.quote_a, r.quote_b].filter(Boolean);
-    const maxTextW = W - M * 2;
-    for (const q of quotes) {
-      ctx.fillStyle = ink2;
-      ctx.font = '24px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`${q.name}：`, M, quoteY);
-      ctx.fillStyle = ink;
-      ctx.font = 'italic 28px sans-serif';
-      const text = `「${q.text}」`;
-      const lines: string[] = [];
-      let cur = '';
-      let overflow = false;
-      for (const ch of text) {
-        if (ctx.measureText(cur + ch).width > maxTextW) {
-          if (lines.length === 1) { overflow = true; break; }
-          lines.push(cur);
-          cur = ch;
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur && lines.length < 2) lines.push(cur);
-      if (overflow && lines.length === 2) lines[1] = lines[1]!.slice(0, -1) + '…';
-      for (let li = 0; li < lines.length; li++) {
-        ctx.fillText(lines[li]!, M, quoteY + 32 + li * 32);
-      }
-      quoteY += 32 + lines.length * 32 + 10;
-    }
-
-    // 纪念日（最多 4 行列表）
-    if (r.events?.length) {
-      ctx.fillStyle = ink2;
-      ctx.font = '24px sans-serif';
-      ctx.textAlign = 'left';
-      const evs = r.events.slice(0, 4);
-      for (let i = 0; i < evs.length; i++) {
-        ctx.fillText(`${evs[i].title}  ${formatDayKeyWd(evs[i].date)}`, M, quoteY + 2 + i * 28);
-      }
-      quoteY += 2 + evs.length * 28 + 6;
-    }
-
-    // 照片墙（3×3）：宽度对齐数字卡（同 72px 边距），格间距 = 数字卡间距 24px
-    const wallTop = quoteY + 14;
-    const wallSize = W - M * 2;
-    const gapW = 24;
-    const cell = (wallSize - gapW * 2) / 3;
-    const photoUids = yrPhotos.value.slice(0, 9);
-    const photoLog: string[] = [];
-    for (let idx = 0; idx < 9; idx++) {
-      const row = Math.floor(idx / 3), col = idx % 3;
-      const px = (W - wallSize) / 2 + col * (cell + gapW);
-      const py = wallTop + row * (cell + gapW);
-      // 先画格子底色
-      ctx.fillStyle = isDark ? '#232227' : '#EFE8DA';
-      ctx.beginPath();
-      ctx.roundRect(px, py, cell, cell, 8);
-      ctx.fill();
-      const uid = photoUids[idx];
-      let status = 0, bytes = 0, bmpOk = false;
-      if (uid) {
-        try {
-          status = 401;
-          const token = localStorage.getItem('union.access_token') || '';
-          const res = await fetch(`/api/v1/attachments/${uid}`, {
-            headers: token ? { authorization: `Bearer ${token}` } : {},
-          });
-          status = res.status;
-          if (res.ok) {
-            const blob = await res.blob();
-            bytes = blob.size;
-            try {
-              const bmp = await createImageBitmap(blob);
-              ctx.save();
-              ctx.beginPath();
-              ctx.roundRect(px, py, cell, cell, 8);
-              ctx.clip();
-              ctx.drawImage(bmp, px, py, cell, cell);
-              ctx.restore();
-              bmp.close();
-              bmpOk = true;
-            } catch (e) {
-              bmpOk = false;
-            }
-          }
-        } catch (e) {
-          bmpOk = false;
-        }
-      }
-      const center = ctx.getImageData(Math.round(px + cell / 2), Math.round(py + cell / 2), 1, 1).data;
-      const bgRgb = isDark ? [0x17, 0x16, 0x1a] : [0xf6, 0xf1, 0xe7];
-      const [br, bgc, bb] = bgRgb as [number, number, number];
-      const notBg = Math.abs(center[0]! - br) + Math.abs(center[1]! - bgc) + Math.abs(center[2]! - bb) > 18;
-      const li = `[share] cell=${idx} uid=${uid ?? '-'} status=${status} bytes=${bytes} bitmap=${bmpOk ? 'ok' : 'fail'} center=rgba(${center[0]},${center[1]},${center[2]},${center[3]}) notBg=${notBg}`;
-      photoLog.push(li);
-      console.log(li);
-    }
-    (window as any).__shareLog = photoLog;
-
-    // 水印
-    if (showWatermark.value) {
-      ctx.fillStyle = ink2;
-      ctx.font = '24px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('并集 Union', W / 2, H - 20);
-    }
-
-    // 下载
-    const a = document.createElement('a');
-    a.download = `union-${r.year}.png`;
-    a.href = cv.toDataURL('image/png');
-    a.click();
+    await exportYearPoster(yearRecap.value, yrPhotos.value, {
+      showWatermark: showWatermark.value,
+      isDark: document.documentElement.dataset.theme === 'dark',
+    });
     toast.success('分享图已保存');
   } catch (e) {
     toast.error(errorMessage(e, '生成失败'));
@@ -653,175 +509,14 @@ async function makeShareImage(): Promise<void> {
   }
 }
 
-/** 月刊海报（1080×1920）：本月天数、记录数、一问一答、一句话（置顶优先，其次最长），照片 3×3。 */
-/** 中文禁则：这些标点不能落在行首 */
-const NO_LINE_START = new Set('，。、；：？！）」』》…·—～、,.!?;:)]}');
-
-/** 按宽度换行；标点不落行首（挂到上一行末尾），超出 maxLines 截断并补「…」 */
-function wrapQuote(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
-  const lines: string[] = [];
-  let cur = '';
-  let overflow = false;
-  for (const ch of text) {
-    if (cur && ctx.measureText(cur + ch).width > maxW) {
-      if (NO_LINE_START.has(ch)) {
-        lines.push(cur + ch);
-        cur = '';
-      } else {
-        lines.push(cur);
-        cur = ch;
-      }
-      if (lines.length >= maxLines) { overflow = true; break; }
-    } else {
-      cur += ch;
-    }
-  }
-  if (cur && lines.length < maxLines) lines.push(cur);
-  const out = lines.slice(0, maxLines);
-  if (overflow || out.join('').length < text.length) {
-    const last = out.length - 1;
-    let s = out[last] ?? '';
-    while (s && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
-    out[last] = s + '…';
-  }
-  return out;
-}
-
-/** 等比裁切填满目标框（不拉伸） */
-function drawCover(ctx: CanvasRenderingContext2D, bmp: ImageBitmap, dx: number, dy: number, dw: number, dh: number): void {
-  const scale = Math.max(dw / bmp.width, dh / bmp.height);
-  const sw = dw / scale;
-  const sh = dh / scale;
-  ctx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, dx, dy, dw, dh);
-}
-
 async function makeMonthPoster(): Promise<void> {
   if (!recap.value || monthPosterBusy.value) return;
   monthPosterBusy.value = true;
   try {
-    const r = recap.value;
-    const W = 1080, H = 1920;
-    const M = 72;
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d')!;
-    const isDark = document.documentElement.dataset.theme === 'dark';
-    const bg = isDark ? '#17161A' : '#F6F1E7';
-    const ink = isDark ? '#EDE7DC' : '#17161A';
-    const ink2 = isDark ? '#A39A8E' : '#6B6359';
-    const accent = isDark ? '#E07A52' : '#AE4824';
-    const line = isDark ? '#3A3630' : '#E5DDD0';
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    const [yy, mm] = String(r.month ?? '').split('-');
-
-    // 引语：只取本月 memo 正文（问答带「问：」「我：」前缀，不适合当海报引语）
-    const pq = (r as { poster_quote?: { text: string; name: string } | null }).poster_quote ?? null;
-    const quoteSrc = pq?.text ?? r.pinned_text ?? '';
-    const quote = quoteSrc.length > 31 ? `${quoteSrc.slice(0, 30)}…` : quoteSrc;
-    const quoteWho = pq?.name ?? '';
-    ctx.font = 'italic 34px sans-serif';
-    const quoteLines = quote ? wrapQuote(ctx, `「${quote}」`, W - M * 2, 2) : [];
-
-    const statsY = 250, cardH = 120, gapS = 24;
-    const quoteY0 = statsY + cardH + 70;
-    const quoteBlock = quoteLines.length ? quoteLines.length * 42 + (quoteWho ? 34 : 10) : 0;
-    const gapW = 24;
-    const cellW = (W - M * 2 - gapW * 2) / 3;
-    const uids = [...new Set((r.photos ?? []) as string[])].slice(0, 9);
-    const bottom = H - 60;
-    const wallTop0 = quoteY0 + quoteBlock + 24;
-    const leftover = bottom - (wallTop0 + cellW * 3 + gapW * 2);
-    // 有照片：格子拉高填满画面；没照片：整体垂直居中，底部品牌贴底
-    const fill = uids.length > 0 && leftover > 40;
-    const cellH = fill ? (bottom - wallTop0 - gapW * 2) / 3 : cellW;
-    const offset = fill ? 0 : Math.max(0, leftover / 2);
-
-    ctx.fillStyle = accent;
-    ctx.font = 'bold 88px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${yy ?? ''} 年 ${Number(mm ?? 0)} 月`, W / 2, 140 + offset);
-    ctx.fillStyle = ink2;
-    ctx.font = '30px sans-serif';
-    ctx.fillText(`这个月一起写了 ${r.entry_count ?? 0} 条`, W / 2, 196 + offset);
-
-    // 四张数字卡
-    const stats = [
-      { n: r.entry_count ?? 0, label: '记录条数' },
-      { n: r.photo_count ?? 0, label: '照片张数' },
-      { n: r.days_written ?? 0, label: '写过天数' },
-      { n: r.question_days ?? 0, label: '答题天数' },
-    ];
-    const cardW = (W - M * 2 - gapS * 3) / 4;
-    let cx = M;
-    for (const st of stats) {
-      const y = statsY + offset;
-      ctx.fillStyle = isDark ? '#232227' : '#FFFFFF';
-      ctx.strokeStyle = line;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(cx, y, cardW, cardH, 14);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = accent;
-      ctx.font = 'bold 48px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(st.n), cx + cardW / 2, y + 58);
-      ctx.fillStyle = ink2;
-      ctx.font = '22px sans-serif';
-      ctx.fillText(st.label, cx + cardW / 2, y + 96);
-      cx += cardW + gapS;
-    }
-
-    // 一句话引语
-    let quoteY = quoteY0 + offset;
-    if (quoteLines.length) {
-      ctx.fillStyle = ink;
-      ctx.font = 'italic 34px sans-serif';
-      ctx.textAlign = 'left';
-      for (let li = 0; li < quoteLines.length; li++) ctx.fillText(quoteLines[li]!, M, quoteY + li * 42);
-      if (quoteWho) {
-        ctx.fillStyle = ink2;
-        ctx.font = '24px sans-serif';
-        ctx.fillText(`—— ${quoteWho}`, M, quoteY + quoteLines.length * 42 + 16);
-      }
-    }
-
-    // 照片墙 3×3
-    const wallTop = fill ? wallTop0 : quoteY0 + offset + quoteBlock + 24;
-    for (let idx = 0; idx < 9; idx++) {
-      const row = Math.floor(idx / 3), col = idx % 3;
-      const px = M + col * (cellW + gapW);
-      const py = wallTop + row * (cellH + gapW);
-      ctx.fillStyle = isDark ? '#232227' : '#EFE8DA';
-      ctx.beginPath();
-      ctx.roundRect(px, py, cellW, cellH, 10);
-      ctx.fill();
-      const uid = uids[idx];
-      if (!uid) continue;
-      try {
-        const token = localStorage.getItem('union.access_token') || '';
-        const res = await fetch(`/api/v1/attachments/${uid}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
-        if (!res.ok) continue;
-        const bmp = await createImageBitmap(await res.blob());
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(px, py, cellW, cellH, 10);
-        ctx.clip();
-        drawCover(ctx, bmp, px, py, cellW, cellH);
-        ctx.restore();
-        bmp.close();
-      } catch { /* 单张失败不影响整张海报 */ }
-    }
-    if (monthWatermark.value) {
-      ctx.fillStyle = ink2;
-      ctx.font = '24px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('并集 Union', W / 2, H - 20);
-    }
-    const a = document.createElement('a');
-    a.download = 'month-poster-image.png';
-    a.href = cv.toDataURL('image/png');
-    a.click();
+    await exportMonthPoster(recap.value, {
+      showWatermark: monthWatermark.value,
+      isDark: document.documentElement.dataset.theme === 'dark',
+    });
     toast.success('本月海报已保存');
   } catch (e) {
     toast.error(errorMessage(e, '生成失败'));
@@ -830,10 +525,19 @@ async function makeMonthPoster(): Promise<void> {
   }
 }
 
+const flipBusy = ref(false);
 async function flipRandom(): Promise<void> {
-  const r = await apiGet<{ entry: Entry | null }>('/entries/random');
-  randomEntry.value = r.entry;
-  if (!r.entry) toast.info('还没有可以翻的页');
+  if (flipBusy.value) return;
+  flipBusy.value = true;
+  try {
+    const r = await apiGet<{ entry: Entry | null }>('/entries/random');
+    randomEntry.value = r.entry;
+    if (!r.entry) toast.info('还没有可以翻的页');
+  } catch (err) {
+    toast.error(errorMessage(err, '没翻开，再试一次'));
+  } finally {
+    flipBusy.value = false;
+  }
 }
 
 async function load(): Promise<void> {
@@ -869,6 +573,19 @@ onMounted(() => {
   if (t === 'question' || t === 'wishes' || t === 'events' || t === 'memories') tab.value = t;
   void load();
   void loadTemplates();
+});
+watch(
+  () => route.query.tab,
+  (t) => {
+    if (t === 'question' || t === 'wishes' || t === 'events' || t === 'memories') tab.value = t;
+  },
+);
+onBeforeUnmount(() => {
+  if (typeof document === 'undefined') return;
+  document.removeEventListener('click', onEvDocClick);
+  document.removeEventListener('keydown', onDocKey);
+  document.removeEventListener('keydown', onWishConfirmKey);
+  document.body.style.overflow = '';
 });
 </script>
 
@@ -982,7 +699,7 @@ onMounted(() => {
       </div>
       <div class="row">
         <input v-model="wishTitle" class="field" placeholder="想一起做的事" @keyup.enter="addWish" />
-        <button class="btn btn-primary" type="button" @click="addWish">加入</button>
+        <button class="btn btn-primary" type="button" :disabled="wishBusy" @click="addWish">加入</button>
       </div>
       <input v-model="wishNote" class="field" placeholder="备注（可选）" />
       <div class="row lib-actions">
@@ -993,7 +710,7 @@ onMounted(() => {
       <div v-if="drawn" class="drawn" role="status">
         <p class="serif dt">{{ drawn.title }}</p>
         <div class="row">
-          <button class="btn btn-primary" type="button" @click="addTemplate(drawn)">加入清单</button>
+          <button class="btn btn-primary" type="button" :disabled="wishBusy" @click="addTemplate(drawn)">加入清单</button>
           <button class="btn" type="button" @click="drawOne">换一张</button>
         </div>
       </div>
@@ -1004,7 +721,7 @@ onMounted(() => {
         <ul class="wishes">
           <li v-for="t in libList" :key="t.title" class="wish">
             <span class="body"><span class="name">{{ t.title }}</span></span>
-            <button v-if="!existingTitles.has(t.title)" class="btn" type="button" @click="addTemplate(t)">加入</button>
+            <button v-if="!existingTitles.has(t.title)" class="btn" type="button" :disabled="wishBusy" @click="addTemplate(t)">加入</button>
             <span v-else class="muted sub">已在清单</span>
           </li>
         </ul>
@@ -1012,13 +729,13 @@ onMounted(() => {
       <EmptyState v-if="!wishes.items.length" art="empty-wishes" title="清单还是空的" text="抽一张，或者一次加 10 件，不喜欢的随时删。" />
       <ul class="wishes">
         <li v-for="w in undoneWishes" :key="w.uid" class="wish">
-          <button class="wish-toggle" type="button" :aria-label="`标记完成：${w.title}`" @click="toggleWish(w)"><span class="dot" /></button>
+          <button class="wish-toggle" type="button" :disabled="wishBusy" :aria-label="`标记完成：${w.title}`" @click="toggleWish(w)"><span class="dot" /></button>
           <div class="body">
             <p class="name">{{ w.title }}</p>
             <p v-if="w.note" class="muted sub">{{ w.note }}</p>
             <div v-if="completing === w.uid" class="row">
               <input v-model="completeText" class="field" placeholder="补一句话（可选）" @keyup.enter="completeWish(w.uid)" />
-              <button class="btn btn-primary" type="button" @click="completeWish(w.uid)">完成</button>
+              <button class="btn btn-primary" type="button" :disabled="wishBusy" @click="completeWish(w.uid)">完成</button>
               <button class="btn btn-ghost" type="button" @click="completing = null">取消</button>
             </div>
           </div>
@@ -1038,7 +755,7 @@ onMounted(() => {
         </button>
         <ul v-if="showDone" class="wishes">
           <li v-for="w in doneWishes" :key="w.uid" class="wish done">
-            <button class="wish-toggle on" type="button" aria-pressed="true" :aria-label="`已完成：${w.title}，点击放回清单`" @click="toggleWish(w)"><span class="dot" /></button>
+            <button class="wish-toggle on" type="button" :disabled="wishBusy" aria-pressed="true" :aria-label="`已完成：${w.title}，点击放回清单`" @click="toggleWish(w)"><span class="dot" /></button>
             <div class="body">
               <p class="name">{{ w.title }}</p>
               <p v-if="w.note" class="muted sub">{{ w.note }}</p>
@@ -1057,14 +774,14 @@ onMounted(() => {
       <!-- 删除确认：居中弹层（与时间线删除确认同一套文案/语义），行布局不变 -->
       <Teleport to="body">
         <div v-if="confirmWishTarget" class="ev-scrim" @click.self="confirmWish = null">
-          <div class="ev-dialog wish-confirm" role="alertdialog" aria-modal="true" aria-label="删除这件小事">
+          <div ref="wishConfirmRef" class="ev-dialog wish-confirm" role="alertdialog" aria-modal="true" aria-label="删除这件小事">
             <header class="ev-head">
               <h2 class="ev-h serif">删除这件小事？</h2>
             </header>
             <p class="muted sub">删除「{{ confirmWishTarget.title }}」？一起做过的那条记录还在。</p>
             <div class="ev-foot">
               <button class="btn" type="button" @click="confirmWish = null">取消</button>
-              <button class="btn btn-danger" type="button" @click="removeWish(confirmWishTarget.uid)">删除</button>
+              <button class="btn btn-danger" type="button" :disabled="wishBusy" @click="removeWish(confirmWishTarget.uid)">删除</button>
             </div>
           </div>
         </div>
@@ -1145,7 +862,7 @@ onMounted(() => {
     <!-- 纪念日：新增 / 编辑（P-C5） -->
     <Teleport to="body">
       <div v-if="evOpen" class="ev-scrim" @click.self="closeEventDialog">
-        <div class="ev-dialog" role="dialog" aria-modal="true" :aria-label="evEditingUid ? '编辑纪念日' : '添加纪念日'">
+        <div ref="evDialogRef" class="ev-dialog" role="dialog" aria-modal="true" :aria-label="evEditingUid ? '编辑纪念日' : '添加纪念日'">
           <span class="ev-handle" aria-hidden="true" />
           <header class="ev-head">
             <h2 class="ev-h serif">{{ evEditingUid ? '编辑纪念日' : '添加纪念日' }}</h2>
@@ -1204,7 +921,7 @@ onMounted(() => {
       <div class="row">
         <button class="btn" type="button" @click="flipRandom">随机翻开一页</button>
       </div>
-      <EntryCard v-if="randomEntry" :entry="randomEntry" @changed="flipRandom" @deleted="flipRandom" />
+      <EntryCard v-if="randomEntry" :entry="randomEntry" :me-uid="auth.user?.uid ?? null" @changed="(c) => (randomEntry = c)" @deleted="flipRandom" />
 
       <template v-if="recap">
         <h2 class="t">这个月的我们</h2>

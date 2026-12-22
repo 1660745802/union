@@ -3,6 +3,7 @@ package com.union.core.network
 import com.union.core.network.dto.AppRelease
 import com.union.core.network.dto.Attachment
 import com.union.core.network.dto.AuthResult
+import com.union.core.network.dto.BlockedUser
 import com.union.core.network.dto.CommentPage
 import com.union.core.network.dto.CoupleState
 import com.union.core.network.dto.Entry
@@ -164,6 +165,9 @@ interface UnionApi {
 
     @POST("couple/{uid}/unbind-withdraw")
     suspend fun withdrawUnbind(@Path("uid") uid: String): CoupleState
+
+    @GET("blocks")
+    suspend fun blocks(): List<BlockedUser>
 
     @POST("blocks")
     suspend fun block(@Body body: Map<String, String>): OkResult

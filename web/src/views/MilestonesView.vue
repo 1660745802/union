@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // 关系里程碑自动回顾（A2）：第 100/365/520/1000 天、周年与重复纪念日。
 import { computed, onMounted, ref } from 'vue';
-import { apiGet, mediaUrl } from '../api/client.js';
+import { apiGet } from '../api/client.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import InlineError from '../components/InlineError.vue';
+import MediaImg from '../components/MediaImg.vue';
 import StatGrid from '../components/StatGrid.vue';
 
 interface MilestoneItem {
@@ -135,7 +136,7 @@ onMounted(load);
             <p class="muted sub">{{ recap.from }} 至 {{ recap.to }} · 写过 {{ recap.days_written }} 天 · 一起答题 {{ recap.question_days }} 天</p>
             <p v-if="recap.tags.length" class="muted sub">高频标签：{{ recap.tags.map((t) => `#${t.tag}`).join(' ') }}</p>
             <div v-if="recap.photos.length" class="photos">
-              <img v-for="uid in recap.photos" :key="uid" :src="mediaUrl(uid)" alt="" loading="lazy" />
+              <MediaImg v-for="uid in recap.photos" :key="uid" :uid="uid" alt="" />
             </div>
             <div v-if="recap.quote_a || recap.quote_b" class="quotes">
               <p v-if="recap.quote_a" class="quote">「{{ recap.quote_a.name }}：{{ recap.quote_a.text }}」</p>
@@ -152,12 +153,12 @@ onMounted(load);
 .ms-seg { margin: var(--sp-12) 0; }
 .list { display: flex; flex-direction: column; gap: var(--sp-8); }
 .mcard { display: flex; align-items: center; gap: var(--sp-10); width: 100%; text-align: left; padding: var(--sp-12) var(--sp-14); cursor: pointer; color: inherit; }
-.mcard.on { outline: 2px solid var(--accent, #c96); }
-.mcard.today .mtitle { color: var(--accent, #c96); }
+.mcard.on { outline: 2px solid var(--color-a-ink); }
+.mcard.today .mtitle { color: var(--color-a-ink); }
 .mtitle { display: block; font-size: var(--fs-body); }
 .recap { margin-top: var(--sp-14); }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-6); margin: var(--sp-10) 0; }
-.photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.photos :deep(img) { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .quotes { display: flex; flex-direction: column; gap: var(--sp-6); margin-top: var(--sp-8); }
 .quote { margin: 0; }
 </style>

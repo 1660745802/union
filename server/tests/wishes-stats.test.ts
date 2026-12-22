@@ -68,14 +68,11 @@ describe('P-C8 今日一问 streak', () => {
   it('只统计两人都答的天数；断一天后 current_run 重新计，累计不清零', async () => {
     const [a, b] = await pair();
     const day = (d: string) => { const t = Date.parse(`${d}T12:00:00Z`); setClock(() => t); };
-    const dbg = async (label: string) => { const q = await req(ctx.app, 'GET', '/api/v1/questions/today', { token: a.token }); console.log(label, q.status, JSON.stringify(q.body).slice(0, 200)); };
-    (globalThis as any).__dbg = dbg;
     const both = async () => {
-      const ra = await req(ctx.app, 'POST', '/api/v1/questions/today/answer', { token: a.token, body: { answer: 'a' } });
-      const rb = await req(ctx.app, 'POST', '/api/v1/questions/today/answer', { token: b.token, body: { answer: 'b' } });
-      console.log('ANS', ra.status, JSON.stringify(ra.body).slice(0,150), rb.status, JSON.stringify(rb.body).slice(0,150));
+      await req(ctx.app, 'POST', '/api/v1/questions/today/answer', { token: a.token, body: { answer: 'a' } });
+      await req(ctx.app, 'POST', '/api/v1/questions/today/answer', { token: b.token, body: { answer: 'b' } });
     };
-    day('2026-03-01'); await (globalThis as any).__dbg('D1'); await both(); await (globalThis as any).__dbg('D1b');
+    day('2026-03-01'); await both();
     day('2026-03-02'); await both();
     day('2026-03-03'); await both();
     day('2026-03-04'); // 只有 a 答

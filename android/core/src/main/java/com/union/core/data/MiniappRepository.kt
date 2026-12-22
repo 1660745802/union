@@ -3,6 +3,8 @@ package com.union.core.data
 import com.union.core.di.RawHttp
 import com.union.core.network.ApiProvider
 import com.union.core.network.SessionStore
+import com.union.core.network.TokenAuthenticator
+import com.union.core.network.TokenRefreshCoordinator
 import com.union.core.network.dto.Miniapp
 import com.union.core.network.dto.MiniappDetail
 import com.union.core.network.dto.MiniappStateEntry
@@ -29,6 +31,7 @@ import javax.inject.Singleton
 class MiniappRepository @Inject constructor(
     private val apiProvider: ApiProvider,
     private val store: SessionStore,
+    private val refreshCoordinator: TokenRefreshCoordinator,
     @RawHttp private val client: OkHttpClient,
     private val cache: CacheStore,
 ) {
@@ -76,19 +79,23 @@ class MiniappRepository @Inject constructor(
     suspend fun presence(slug: String): Int = api().miniappPresence(slug).count
 
     /**
-     * SSE 专用客户端：读超时必须为 0（或无期限）。
+     * SSE 专用客户端：读超时必须为 0（或无期限），并挂载 TokenAuthenticator 避免令牌过期后 401 死循环。
      * 服务端 25 秒才有一次心跳，默认 10 秒读超时会让连接每 10 秒被掐断一次。
      */
     private val sseClient: OkHttpClient by lazy {
-        client.newBuilder().readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        client.newBuilder()
+            .readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .authenticator(TokenAuthenticator(refreshCoordinator))
+            .build()
     }
 
-    /** 实时通道：SSE（带 Authorization），断线自动重连（退避 1s→10s），直到调用方取消。 */
+    /** 实时通道：SSE（带 Authorization），断线自动重连（退避 1s→10s），退出时主动取消正在阻塞的 HTTP Call。 */
     fun openEvents(slug: String): Flow<RealtimeEvent> = callbackFlow {
+        val activeCall = java.util.concurrent.atomic.AtomicReference<okhttp3.Call?>(null)
         val job = launch(Dispatchers.IO) {
             var attempt = 0
             while (isActive) {
-                val ok = runCatching {
+                val res = runCatching {
                     val base = store.baseUrl().trimEnd('/')
                     val token = store.current()?.accessToken
                     val req = Request.Builder()
@@ -96,26 +103,37 @@ class MiniappRepository @Inject constructor(
                         .header("accept", "text/event-stream")
                         .apply { if (token != null) header("authorization", "Bearer $token") }
                         .build()
-                    sseClient.newCall(req).execute().use { res ->
-                        if (!res.isSuccessful) error("sse ${res.code}")
-                        attempt = 0
-                        val source = res.body?.source() ?: error("sse empty")
-                        while (true) {
-                            val line = source.readUtf8Line() ?: break
-                            if (line.startsWith("data:")) {
-                                runCatching { json.decodeFromString<RealtimeEvent>(line.removePrefix("data:").trim()) }
-                                    .getOrNull()
-                                    ?.let { trySend(it) }
+                    val call = sseClient.newCall(req)
+                    activeCall.set(call)
+                    try {
+                        call.execute().use { resp ->
+                            if (!resp.isSuccessful) error("sse ${resp.code}")
+                            attempt = 0
+                            val source = resp.body?.source() ?: error("sse empty")
+                            while (isActive) {
+                                val line = source.readUtf8Line() ?: break
+                                if (line.startsWith("data:")) {
+                                    runCatching { json.decodeFromString<RealtimeEvent>(line.removePrefix("data:").trim()) }
+                                        .getOrNull()
+                                        ?.let { trySend(it) }
+                                }
                             }
+                            error("sse closed")
                         }
-                        error("sse closed")
+                    } finally {
+                        activeCall.compareAndSet(call, null)
                     }
-                }.isSuccess
-                if (ok) break
+                }
+                val err = res.exceptionOrNull()
+                if (err is kotlinx.coroutines.CancellationException) throw err
+                if (res.isSuccess) break
                 attempt++
                 kotlinx.coroutines.delay(minOf(attempt, 10) * 1000L)
             }
         }
-        awaitClose { job.cancel() }
+        awaitClose {
+            activeCall.getAndSet(null)?.cancel()
+            job.cancel()
+        }
     }
 }

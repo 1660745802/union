@@ -100,14 +100,36 @@ const parts = computed(() => {
   return text.split(/(#[^\s#,，。！？!?;；:：]{1,30})/g).filter((s) => s.length > 0);
 });
 
-// 一问卡：解析 `#每日一问 问题\n\n我：A\nta：B`
+// 一问卡：优先用后端结构化 `entry.question`（新版 content 为空），旧条目回退解析 `#每日一问 问题\n\n我：A\nta：B`
 const question = computed(() => {
+  const sq = props.entry.question;
+  if (sq && sq.answers && sq.answers.length > 0) {
+    const first = sq.answers[0];
+    const second = sq.answers[1];
+    return {
+      head: sq.text || props.entry.title || '今日一问',
+      mine: first?.answer ?? '',
+      theirs: second?.answer ?? '',
+      firstName: first?.author?.nickname ?? props.meName ?? '我',
+      firstAvatar: first?.author?.avatar_attachment_uid ?? props.meAvatar ?? null,
+      secondName: second?.author?.nickname ?? props.otherName ?? 'ta',
+      secondAvatar: second?.author?.avatar_attachment_uid ?? props.otherAvatar ?? null,
+    };
+  }
   const raw = props.entry.content ?? '';
   const lines = raw.split(/\r?\n/);
   const head = (lines[0] ?? '').replace(/^#?\s*每日一问\s*/, '').trim() || props.entry.title || '今日一问';
   const mine = lines.find((l) => /^我：/.test(l.trim()))?.trim().slice(2).trim() ?? '';
   const theirs = lines.find((l) => /^ta：/.test(l.trim()))?.trim().replace(/^ta：/, '').trim() ?? '';
-  return { head, mine, theirs };
+  return {
+    head,
+    mine,
+    theirs,
+    firstName: props.meName || '我',
+    firstAvatar: props.meAvatar || null,
+    secondName: props.otherName || 'ta',
+    secondAvatar: props.otherAvatar || null,
+  };
 });
 
 const capsuleDays = computed(() => {
@@ -155,13 +177,19 @@ const belowText = computed(() => {
 const media = computed(() => props.entry.attachments.slice(0, 4));
 const extraCount = computed(() => Math.max(0, props.entry.attachments.length - 4));
 
+function isMyReaction(r: Reaction): boolean {
+  if (typeof r.mine === 'boolean') return r.mine;
+  const rUid = r.user?.uid ?? r.user_uid;
+  return Boolean(props.meUid && rUid === props.meUid);
+}
+
 const reactionGroups = computed(() => {
   const map = new Map<string, { stamp: string; count: number; mine: boolean; users: Reaction[] }>();
   for (const r of props.entry.reactions) {
     const g = map.get(r.stamp) ?? { stamp: r.stamp, count: 0, mine: false, users: [] };
     g.count += 1;
     g.users.push(r);
-    if (props.meUid && r.user_uid === props.meUid) g.mine = true;
+    if (isMyReaction(r)) g.mine = true;
     map.set(r.stamp, g);
   }
   return [...map.values()];
@@ -200,7 +228,7 @@ async function react(stamp: string): Promise<void> {
     });
   }
   try {
-    const existing = props.entry.reactions.find((r) => r.stamp === stamp && props.meUid && r.user_uid === props.meUid);
+    const existing = props.entry.reactions.find((r) => r.stamp === stamp && isMyReaction(r));
     const res = existing
       ? await apiDelete<{ reactions: Reaction[] }>(`/entries/${props.entry.uid}/reactions/${encodeURIComponent(stamp)}`)
       : await apiPost<{ reactions: Reaction[] }>(`/entries/${props.entry.uid}/reactions`, { stamp });
@@ -235,10 +263,26 @@ async function saveEdit(): Promise<void> {
 async function changeVisibility(v: Visibility): Promise<void> {
   if (v === props.entry.visibility) return;
   if (!visPolicy.value.allowed.includes(v)) return;
+  if (v === 'public' && !window.confirm('改成「公开」？确认后，站里的登录用户都能看到这一页。')) return;
+  const prev = props.entry.visibility;
   try {
     const updated = await apiPatch<Entry>(`/entries/${props.entry.uid}`, { visibility: v });
     emit('changed', updated);
-    toast.success(`已设为「${VIS_META[v].label}」`);
+    toast.success(`已设为「${VIS_META[v].label}」`, {
+      duration: 6000,
+      action: {
+        label: '撤销',
+        onClick: async () => {
+          try {
+            const reverted = await apiPatch<Entry>(`/entries/${props.entry.uid}`, { visibility: prev });
+            emit('changed', reverted);
+            toast.info(`已撤回为「${VIS_META[prev].label}」`);
+          } catch (err) {
+            toast.error(errorMessage(err, '撤销没成功，再试一次'));
+          }
+        },
+      },
+    });
   } catch (err) {
     toast.error(errorMessage(err, '没改成，再试一次'));
   }
@@ -347,11 +391,11 @@ function startEdit(): void {
       <p class="q-title serif" :class="{ blurred: entry.locked }">{{ question.head }}</p>
       <div class="q-halves" :class="{ blurred: entry.locked }">
         <div class="q-half a">
-          <span class="q-who"><Avatar v-if="meName" :name="meName" :uid="meAvatar || undefined" :size="22" />{{ meName || '我' }}</span>
+          <span class="q-who"><Avatar v-if="question.firstName" :name="question.firstName" :uid="question.firstAvatar || undefined" :size="22" />{{ question.firstName }}</span>
           <p class="serif">{{ question.mine || '……' }}</p>
         </div>
         <div class="q-half b">
-          <span class="q-who"><Avatar v-if="otherName" :name="otherName" :uid="otherAvatar || undefined" :size="22" />{{ otherName || 'ta' }}</span>
+          <span class="q-who"><Avatar v-if="question.secondName" :name="question.secondName" :uid="question.secondAvatar || undefined" :size="22" />{{ question.secondName }}</span>
           <p class="serif">{{ question.theirs || '……' }}</p>
         </div>
       </div>
@@ -670,6 +714,5 @@ function startEdit(): void {
 @media (prefers-reduced-motion: reduce) {
   .entry.shake, .sealed .env-seal, .f-btn.pop svg, .just-stamped .saved-stamp, .menu-pop { animation: none; }
   .just-stamped .saved-stamp { opacity: 1; transform: rotate(-12deg) scale(1); }
-  .blurred, .env-blur { filter: none; }
 }
 </style>

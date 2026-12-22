@@ -43,6 +43,11 @@ const place = ref('');
 type Panel = 'none' | 'mood' | 'place';
 const panel = ref<Panel>('none');
 const MOODS = ['😊', '🥰', '😌', '😴', '😢', '😤', '🤒', '🎉'];
+function pickVisibility(v: Visibility): void {
+  if (v === visibility.value) return;
+  if (v === 'public' && !window.confirm('改成「公开」？确认后，这一页就不只是你们俩的了。')) return;
+  visibility.value = v;
+}
 function togglePanel(p: Exclude<Panel, 'none'>): void {
   panel.value = panel.value === p ? 'none' : p;
 }
@@ -573,7 +578,7 @@ onBeforeUnmount(() => {
             </button>
             <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="upload" />
           </div>
-          <VisMenu v-model="visibility" :hidden="hiddenVis" :locked="lockedVis" align="up" compact />
+          <VisMenu :model-value="visibility" :hidden="hiddenVis" :locked="lockedVis" align="up" compact @update:model-value="pickVisibility" />
         </footer>
       </div>
     </div>
@@ -722,13 +727,10 @@ onBeforeUnmount(() => {
   width: 72px;
   height: 72px;
   border-radius: var(--r-in);
-  overflow: hidden;
   box-shadow: var(--sh-1);
 }
-.preview .x::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
+.preview :deep(img) {
+  border-radius: var(--r-in);
 }
 .preview .x::after {
   content: '';

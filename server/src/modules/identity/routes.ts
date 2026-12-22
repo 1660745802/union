@@ -19,6 +19,7 @@ const registerSchema = z.object({
 });
 const loginSchema = z.object({ username: z.string().min(1).max(64), password: z.string().min(1).max(128) });
 const refreshSchema = z.object({ refresh_token: z.string().min(10).max(256) });
+const logoutSchema = z.object({ refresh_token: z.string().min(1).max(2048).optional() }).optional();
 const patchMeSchema = z.object({
   nickname: z.string().min(1).max(40).optional(),
   bio: z.string().max(300).optional(),
@@ -64,13 +65,13 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
     '/api/v1/auth/login',
     {
       config: {
-        // 限流按 IP+账号 计数，防分布式 IP 轮换对同一账号爆破
+        // 限流在 preHandler 阶段按 IP+归一化小写账号 计数，避免大小写变体绕过
         rateLimit: {
           max: 10,
           timeWindow: '1 minute',
           keyGenerator: (req) => {
             const u = (req.body as { username?: string } | undefined)?.username;
-            return `${req.ip}|${typeof u === 'string' ? u.slice(0, 64) : ''}`;
+            return `${req.ip}|${typeof u === 'string' ? u.trim().toLowerCase().slice(0, 64) : ''}`;
           },
         },
       },
@@ -81,13 +82,17 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.post('/api/v1/auth/refresh', async (req, reply) => {
-    const body = parse(refreshSchema, req.body);
-    return ok(reply, svc.refresh(body.refresh_token));
-  });
+  app.post(
+    '/api/v1/auth/refresh',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = parse(refreshSchema, req.body);
+      return ok(reply, svc.refresh(body.refresh_token));
+    },
+  );
 
   app.post('/api/v1/auth/logout', async (req, reply) => {
-    const body = req.body as { refresh_token?: string } | undefined;
+    const body = parse(logoutSchema, req.body ?? undefined);
     svc.logout(body?.refresh_token);
     return ok(reply, { ok: true });
   });
@@ -104,11 +109,15 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
     return ok(reply, svc.updateMe(userId, body as Parameters<typeof svc.updateMe>[1]));
   });
 
-  app.post('/api/v1/me/password', async (req, reply) => {
-    const userId = requireUserId(req);
-    const body = parse(changePwSchema, req.body);
-    return ok(reply, svc.changePassword(userId, body.current_password, body.new_password));
-  });
+  app.post(
+    '/api/v1/me/password',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const userId = requireUserId(req);
+      const body = parse(changePwSchema, req.body);
+      return ok(reply, svc.changePassword(userId, body.current_password, body.new_password));
+    },
+  );
 
   // ── 我的邀请 ─────────────────────────────────────
   app.get('/api/v1/invites', async (req, reply) => ok(reply, svc.listMyInvites(requireUserId(req))));

@@ -81,6 +81,18 @@ export function activeCoupleOf(conn: Db, userId: number): { id: number; partner_
   return { id: row.id, partner_id: row.user_a_id === userId ? row.user_b_id : row.user_a_id };
 }
 
+/** 有效活动情侣：排除任一方向已屏蔽的伴侣，供仪式、日历、回顾、小应用、通知等情侣业务域使用。 */
+export function effectiveActiveCoupleOf(conn: Db, userId: number): { id: number; partner_id: number } | null {
+  const c = activeCoupleOf(conn, userId);
+  if (!c) return null;
+  return isBlockedEitherWay(conn, userId, c.partner_id) ? null : c;
+}
+
+function isUserActive(conn: Db, userId: number): boolean {
+  const row = conn.prepare(`SELECT status FROM users WHERE id = ?`).get(userId) as { status: string } | undefined;
+  return row?.status === 'active';
+}
+
 /**
  * 查看者对作者内容的等级。
  * 被屏蔽（任一方向）→ -1；作者本人 → 4；active 情侣 → 3；已登录 → 1；未登录 → 0。
@@ -121,7 +133,15 @@ export function entryViewMode(conn: Db, viewerId: number | null, entry: AccessEn
   if (root.deleted_at !== null) return 'none';
 
   const isAuthor = viewerId !== null && viewerId === root.author_id;
-  if (isAuthor) return 'full';
+  if (isAuthor) {
+    // 评论作者被停用后，对其以外的人（含根条目作者）隐藏；作者本人看自己条目不受影响
+    if (entry.parent_uid && entry.author_id !== viewerId && !isUserActive(conn, entry.author_id)) return 'none';
+    return 'full';
+  }
+
+  // 账号停用后，其公开/情侣内容与评论立即对外下线
+  if (!isUserActive(conn, root.author_id)) return 'none';
+  if (entry.parent_uid && entry.author_id !== viewerId && !isUserActive(conn, entry.author_id)) return 'none';
 
   const rank = viewerRank(conn, viewerId, root.author_id);
   if (rank < 0) return 'none';

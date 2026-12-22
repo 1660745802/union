@@ -5,10 +5,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import java.security.MessageDigest
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.union.core.network.ApiProvider
@@ -59,9 +61,17 @@ class AppUpdater @Inject constructor(
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private var pollJob: Job? = null
-    private var checking = false
+    @Volatile private var checking = false
     private var verifyRetried = false
     private var receiverRegistered = false
+
+    /** 退出登录或切服时清理内存与本地缓存的更新状态。 */
+    fun clear() {
+        pollJob?.cancel()
+        pollJob = null
+        prefs.edit().remove(KEY_RELEASE).remove(KEY_LAST_CHECK).remove(KEY_DOWNLOAD_ID).remove(KEY_DOWNLOAD_CODE).apply()
+        _state.value = UpdateState.None
+    }
 
     private val downloads get() = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
@@ -127,7 +137,9 @@ class AppUpdater @Inject constructor(
         val st = _state.value
         if (st is UpdateState.Downloading || st is UpdateState.NeedInstallPermission) return true
         if (session.current() == null) return null
-        val latest = runCatching { apiProvider.api().appLatest() }.getOrNull() ?: return null
+        val res = runCatching { apiProvider.api().appLatest() }
+        if (res.isFailure) return null
+        val latest = res.getOrNull()
         prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
         cleanOldApks()
         if (latest == null) {
@@ -153,7 +165,7 @@ class AppUpdater @Inject constructor(
             return
         }
         val file = apkFile(release.versionCode)
-        _state.value = if (file != null && withContext(Dispatchers.IO) { UpdatePolicy.isVerified(file, release) }) {
+        _state.value = if (file != null && withContext(Dispatchers.IO) { isVerifiedApk(file, release) }) {
             UpdateState.Ready(release)
         } else {
             resumeIfDownloading(release) ?: UpdateState.Available(release)
@@ -187,7 +199,7 @@ class AppUpdater @Inject constructor(
             _state.value = UpdateState.Failed(release, "没下载完，再试一次")
             return
         }
-        if (withContext(Dispatchers.IO) { UpdatePolicy.isVerified(file, release) }) {
+        if (withContext(Dispatchers.IO) { isVerifiedApk(file, release) }) {
             _state.value = UpdateState.Ready(release)
             return
         }
@@ -254,10 +266,48 @@ class AppUpdater @Inject constructor(
             }
         }.getOrNull()
 
-    /** 下载完成：校验 sha256。不一致就删掉重下一次，仍不一致才报错。 */
+    /** 校验体积、sha256、APK 包名与签名证书指纹（防明文 HTTP 中间人替换异包名/异签名恶意 APK）。 */
+    private fun isVerifiedApk(file: File, release: AppRelease): Boolean {
+        if (!UpdatePolicy.isVerified(file, release)) return false
+        return verifyPackageAndSignature(file)
+    }
+
+    private fun verifyPackageAndSignature(file: File): Boolean = runCatching {
+        val pm = context.packageManager
+        val installedDigests = signingDigestsOfInstalled(pm)
+        if (installedDigests.isEmpty()) return false
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        @Suppress("DEPRECATION")
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
+        if (archive.packageName != context.packageName) return false
+        val apkDigests = signingDigestsOfInfo(archive)
+        apkDigests.isNotEmpty() && apkDigests.any { it in installedDigests }
+    }.getOrDefault(false)
+
+    private fun signingDigestsOfInstalled(pm: PackageManager): Set<String> {
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        @Suppress("DEPRECATION")
+        val info = pm.getPackageInfo(context.packageName, flags)
+        return signingDigestsOfInfo(info)
+    }
+
+    private fun signingDigestsOfInfo(info: android.content.pm.PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            val s = info.signingInfo ?: return emptySet()
+            if (s.hasMultipleSigners()) s.apkContentsSigners else s.signingCertificateHistory
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        } ?: return emptySet()
+        return sigs.map { sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
+
+    /** 下载完成：校验 sha256 + 包名 + 签名指纹。不一致就删掉重下一次，仍不一致才报错。 */
     private suspend fun onDownloadFinished(release: AppRelease) {
         val file = apkFile(release.versionCode)
-        val ok = file != null && withContext(Dispatchers.IO) { UpdatePolicy.isVerified(file, release) }
+        val ok = file != null && withContext(Dispatchers.IO) { isVerifiedApk(file, release) }
         if (ok) {
             prefs.edit().remove(KEY_DOWNLOAD_ID).remove(KEY_DOWNLOAD_CODE).apply()
             _state.value = UpdateState.Ready(release)
@@ -265,9 +315,9 @@ class AppUpdater @Inject constructor(
             file?.let { withContext(Dispatchers.IO) { it.delete() } }
             if (!verifyRetried) {
                 verifyRetried = true
-                download(release, notice = "文件不完整，已重新下载")
+                download(release, notice = "文件校验未通过，已重新下载")
             } else {
-                _state.value = UpdateState.Failed(release, "文件不完整，再试一次")
+                _state.value = UpdateState.Failed(release, "安装包校验未通过，请确认来源后重试")
             }
         }
     }
@@ -282,8 +332,9 @@ class AppUpdater @Inject constructor(
             else -> return
         }
         val file = apkFile(release.versionCode)
-        if (file == null || !file.isFile) {
-            _state.value = UpdateState.Available(release)
+        if (file == null || !file.isFile || !isVerifiedApk(file, release)) {
+            file?.delete()
+            _state.value = UpdateState.Failed(release, "安装包校验未通过，请重新下载")
             return
         }
         if (!canInstall()) {

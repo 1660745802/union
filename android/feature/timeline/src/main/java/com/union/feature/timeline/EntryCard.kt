@@ -752,7 +752,7 @@ internal fun LockedEnvelope(entry: Entry) {
             val art = androidx.compose.ui.res.painterResource(com.union.core.R.drawable.capsule_envelope)
             if (isSystemInDarkTheme()) {
                 Box(
-                    Modifier.size(72.dp).clip(RoundedCornerShape(Union.radius.md)).background(com.union.core.designsystem.Union.colors.paper),
+                    Modifier.size(72.dp).clip(RoundedCornerShape(Union.radius.md)).background(com.union.core.designsystem.LightUnionColors.paper),
                     contentAlignment = Alignment.Center,
                 ) { Image(painter = art, contentDescription = null, modifier = Modifier.size(56.dp)) }
             } else {

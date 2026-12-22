@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
-import { api, ApiError, tokenStore } from '../api/client.js';
+import { api, ApiError, setOnSessionInvalid, tokenStore } from '../api/client.js';
+import { clearMediaCache } from '../composables/media.js';
 import type { AuthResult, Me, SetupStatus, Visibility } from '../api/types.js';
 
 interface AuthState {
@@ -20,6 +21,10 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     async bootstrap(): Promise<void> {
+      setOnSessionInvalid(() => {
+        clearMediaCache();
+        this.user = null;
+      });
       if (this.ready) return;
       this.status = await api<SetupStatus>('/setup/status', { auth: false }).catch(() => null);
       if (tokenStore.access) {
@@ -66,6 +71,7 @@ export const useAuthStore = defineStore('auth', {
         await api('/auth/logout', { method: 'POST', body: { refresh_token: refresh } }).catch(() => undefined);
       }
       tokenStore.clear();
+      clearMediaCache();
       this.user = null;
     },
     async patchMe(input: { nickname?: string; bio?: string; avatar_attachment_uid?: string | null; default_visibility?: Visibility; solo_mode?: boolean }): Promise<void> {

@@ -12,7 +12,7 @@ class ApiProvider @Inject constructor(
     private val coordinator: TokenRefreshCoordinator,
 ) {
     private val mutex = Mutex()
-    private var cached: Pair<String, UnionApi>? = null
+    @Volatile private var cached: Pair<String, UnionApi>? = null
 
     suspend fun api(): UnionApi {
         val url = store.baseUrl()

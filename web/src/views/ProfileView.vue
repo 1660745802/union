@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { apiDelete, apiGet, apiPost } from '../api/client.js';
 import type { Entry, ProfileResult } from '../api/types.js';
+import { useAuthStore } from '../stores/auth.js';
 import { formatDateWd } from '../composables/time.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import Avatar from '../components/Avatar.vue';
 import EntryCard from '../components/EntryCard.vue';
 
 const route = useRoute();
+const auth = useAuthStore();
 const toast = useToast();
 const data = ref<ProfileResult | null>(null);
 const items = ref<Entry[]>([]);
@@ -66,6 +68,10 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
 const block = () => data.value && act(() => apiPost('/blocks', { uid: data.value!.user.uid }), '已屏蔽');
 
 onMounted(() => load(true));
+watch(username, () => {
+  data.value = null;
+  void load(true);
+});
 </script>
 
 <template>
@@ -103,7 +109,7 @@ onMounted(() => load(true));
       </div>
 
       <div class="list">
-        <EntryCard v-for="e in items" :key="e.uid" :entry="e" @changed="(c) => (items = items.map((x) => (x.uid === c.uid ? c : x)))" @deleted="(uid) => (items = items.filter((x) => x.uid !== uid))" />
+        <EntryCard v-for="e in items" :key="e.uid" :entry="e" :me-uid="auth.user?.uid ?? null" @changed="(c) => (items = items.map((x) => (x.uid === c.uid ? c : x)))" @deleted="(uid) => (items = items.filter((x) => x.uid !== uid))" />
       </div>
 
       <button v-if="cursor" class="btn more" type="button" :disabled="loading" @click="load(false)">

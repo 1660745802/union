@@ -101,7 +101,11 @@ export function entryScope(conn: Db, viewerId: number | null, now: number): Entr
       ` WHEN ${rootExists} THEN ${rootCol('deleted_at')}` +
       ` ELSE ${alias}.deleted_at END)`;
     const fDeleted = lit(`${alias}.deleted_at IS NULL AND ${rootDeleted} IS NULL`);
-    const self: Frag = viewerId === null ? lit('0') : bind(`(${field('author_id')} = ?)`, viewerId);
+    const selfAuthor: Frag = viewerId === null ? lit('0') : bind(`(${alias}.author_id = ?)`, viewerId);
+    const entryAuthorActive = lit(`EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.author_id AND u.status = 'active')`);
+    const rootAuthorActive = lit(`EXISTS (SELECT 1 FROM users u WHERE u.id = ${field('author_id')} AND u.status = 'active')`);
+    const entryAuthorOk: Frag = cat(lit('('), selfAuthor, lit(' OR '), entryAuthorActive, lit(')'));
+    const self: Frag = viewerId === null ? lit('0') : cat(bind(`(${field('author_id')} = ?)`, viewerId), lit(' AND '), entryAuthorOk);
     const loggedIn: Frag = viewerId === null ? lit('0') : lit('1');
     const notBlocked: Frag = blockedIds.length
       ? bind(`(${field('author_id')} NOT IN (${blockedIds.map(() => '?').join(',')}))`, ...blockedIds)
@@ -123,7 +127,7 @@ export function entryScope(conn: Db, viewerId: number | null, now: number): Entr
       now,
     );
 
-    const base = cat(loggedIn, lit(' AND '), notBlocked, lit(' AND '), visOk);
+    const base = cat(loggedIn, lit(' AND '), rootAuthorActive, lit(' AND '), entryAuthorOk, lit(' AND '), notBlocked, lit(' AND '), visOk);
     const nonAuthor: Frag =
       wanted === 'full'
         ? cat(lit('('), base, lit(' AND NOT '), capsuleLocked, lit(')'))

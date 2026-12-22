@@ -4,7 +4,7 @@
  */
 import { getDb } from '../../kernel/db/index.js';
 import { AppError } from '../../kernel/errors.js';
-import { activeCoupleOf } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf } from '../../kernel/access/index.js';
 import { addDays, dayKey, dayNumber, dayStartSec } from '../../kernel/calendar.js';
 import { requireCouple, togetherDays, occurrenceInYear, type EventRow } from './service.js';
 import { clipSimpleQuote, periodDigest } from './digest.js';
@@ -41,7 +41,7 @@ function milestoneItem(base: Omit<MilestoneItem, 'days_until' | 'reached' | 'is_
 export function listMilestones(userId: number): { today: string; together: { days: number; day_number: number; start_date: string | null } | null; items: MilestoneItem[] } {
   const today = dayKey();
   const conn = getDb();
-  const couple = activeCoupleOf(conn, userId);
+  const couple = effectiveActiveCoupleOf(conn, userId);
   const together = togetherDays(userId);
   if (!couple || !together || !together.start_date) return { today, together, items: [] };
   const start = together.start_date;

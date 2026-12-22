@@ -53,6 +53,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -87,14 +88,23 @@ class RootViewModel @Inject constructor(
                 runCatching { widgetSyncer.refresh() }
             }
         }
+        // 持续监听会话：运行中刷新令牌被服务端吊销（RefreshRejected）清空会话时，立刻递增 epoch 切回登录页
+        viewModelScope.launch {
+            store.session.drop(1).collect { session ->
+                if (session == null && _state.value.signedIn) {
+                    widgetSyncer.clear()
+                    _state.value = RootUiState(ready = true, signedIn = false, epoch = _state.value.epoch + 1)
+                }
+            }
+        }
     }
 
     fun onSignedIn() {
-        _state.value = RootUiState(ready = true, signedIn = true)
+        _state.value = _state.value.copy(ready = true, signedIn = true)
         viewModelScope.launch {
             runCatching { widgetSyncer.refresh() }
         }
-        // 启动时还没登录就查不了更新；登录成功后补一次（仍受 6 小时节流）
+        // 启动时还没登录就查不了更新；登录成功后补一次
         viewModelScope.launch { runCatching { updater.checkIfDue() } }
     }
 
@@ -102,7 +112,8 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { auth.logout() }
             widgetSyncer.clear()
-            _state.value = RootUiState(ready = true, signedIn = false)
+            // 递增 epoch 让 NavHost 按未登录起始页重建，避免退出后仍停留在「我」页
+            _state.value = RootUiState(ready = true, signedIn = false, epoch = _state.value.epoch + 1)
         }
     }
 

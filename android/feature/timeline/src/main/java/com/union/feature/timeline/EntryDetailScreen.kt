@@ -90,9 +90,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.union.core.data.DefaultVisibilityPolicy
 import com.union.core.data.EntryRepository
+import com.union.core.data.RitualRepository
 import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.UnionAlertDialog
+import com.union.core.designsystem.UnionChip
 import com.union.core.designsystem.UnionSpacing
+import com.union.core.designsystem.UnionTextField
 import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.isHelperAuthor
 import com.union.core.designsystem.MemberSlot
@@ -105,6 +110,8 @@ import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
 import com.union.core.designsystem.timeAgo
 import com.union.core.network.UnionApiException
+import com.union.core.network.isNotFoundError
+import com.union.core.network.toDisplayMessage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.SingletonImageLoader
@@ -113,6 +120,8 @@ import coil3.toBitmap
 import com.union.core.network.dto.Attachment
 import com.union.core.network.dto.Entry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,11 +139,17 @@ data class EntryDetailUiState(
     val comments: List<Entry> = emptyList(),
     val draft: String = "",
     val sending: Boolean = false,
+    val saving: Boolean = false,
+    val bound: Boolean = true,
+    val notice: String? = null,
     val error: String? = null,
 )
 
 @HiltViewModel
-class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository) : ViewModel() {
+class EntryDetailViewModel @Inject constructor(
+    private val repo: EntryRepository,
+    private val rituals: RitualRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(EntryDetailUiState())
     val state: StateFlow<EntryDetailUiState> = _state.asStateFlow()
 
@@ -143,37 +158,73 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
             // 从时间轴点进来：本地已有这一条就先上屏（评论用上次的快照），联网结果回来再覆盖
             val cached = if (_state.value.entry?.uid == uid) null else runCatching { repo.entryCached(uid) }.getOrNull()
             val cachedComments = if (cached != null) runCatching { repo.commentsCached(uid) }.getOrNull() else null
+            val cachedBound = runCatching { rituals.todayCached()?.bound }.getOrNull()
             _state.update {
-                if (cached != null) it.copy(loading = false, error = null, entry = cached, comments = cachedComments ?: it.comments)
-                else it.copy(loading = it.entry?.uid != uid, error = null)
+                val nextBound = cachedBound ?: it.bound
+                if (cached != null) it.copy(loading = false, error = null, entry = cached, comments = cachedComments ?: it.comments, bound = nextBound)
+                else it.copy(loading = it.entry?.uid != uid, error = null, bound = nextBound)
             }
-            runCatching { repo.entry(uid) to repo.comments(uid) }
-                .onSuccess { (e, c) -> _state.update { it.copy(loading = false, entry = e, comments = c) } }
-                .onFailure { e ->
+            val (entryRes, commentsRes, todayRes) = coroutineScope {
+                val eDef = async { runCatching { repo.entry(uid) } }
+                val cDef = async { runCatching { repo.comments(uid) } }
+                val tDef = async { runCatching { rituals.today() }.getOrNull() }
+                Triple(eDef.await(), cDef.await(), tDef.await())
+            }
+            entryRes.onSuccess { e ->
+                val c = commentsRes.getOrElse { _state.value.comments }
+                val bound = todayRes?.bound ?: (e.visibility == "couple" || _state.value.bound)
+                _state.update { it.copy(loading = false, entry = e, comments = c, bound = bound) }
+            }.onFailure { e ->
+                _state.update {
+                    // 404：这一页已经被删或看不到了，即使有本地副本也不再展示
+                    val gone = e.isNotFoundError()
+                    if (it.entry != null && !gone) it.copy(loading = false)
+                    else it.copy(loading = false, entry = null, error = e.toDisplayMessage("打不开这一页"))
+                }
+            }
+        }
+    }
+
+    fun update(uid: String, content: String? = null, visibility: String? = null, onDone: () -> Unit) {
+        if (_state.value.saving) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, error = null, notice = null) }
+            runCatching { repo.update(uid, content = content, visibility = visibility) }
+                .onSuccess { updated ->
                     _state.update {
-                        // 404：这一页已经被删或看不到了，即使有本地副本也不再展示
-                        val gone = (e as? UnionApiException)?.code == "NOT_FOUND"
-                        if (it.entry != null && !gone) it.copy(loading = false)
-                        else it.copy(loading = false, entry = null, error = (e as? UnionApiException)?.message ?: "打不开这一页")
+                        it.copy(
+                            saving = false,
+                            entry = updated,
+                            notice = if (visibility != null && content == null) "可见范围已更新" else "已保存修改",
+                        )
                     }
+                    onDone()
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(saving = false, error = e.toDisplayMessage("没保存上，再试一次")) }
                 }
         }
     }
+
+    fun clearNotice() = _state.update { it.copy(notice = null) }
 
     fun delete(uid: String, onDone: () -> Unit) {
         viewModelScope.launch {
             runCatching { repo.delete(uid) }
                 .onSuccess { onDone() }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没删掉，再试一次") } }
+                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("没删掉，再试一次")) } }
         }
     }
 
     fun stamp(uid: String, stamp: String) {
         viewModelScope.launch {
             val mine = _state.value.entry?.reactions?.any { it.mine } == true
-            runCatching { repo.react(uid, stamp, mine) }
-                .onSuccess { _state.update { it.copy(entry = repo.refreshAndBroadcast(uid)) } }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没盖上，再试一次") } }
+            runCatching {
+                repo.react(uid, stamp, mine)
+                repo.refreshAndBroadcast(uid)
+            }
+                .onSuccess { refreshed -> _state.update { it.copy(entry = refreshed) } }
+                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("没盖上，再试一次")) } }
         }
     }
 
@@ -208,6 +259,9 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
     val dark = isSystemInDarkTheme()
     LaunchedEffect(uid) { vm.load(uid) }
     var menuOpen by remember { mutableStateOf(false) }
+    var editingContent by remember { mutableStateOf(false) }
+    var editingVisibility by remember { mutableStateOf(false) }
+    var confirmPublicVis by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var fullscreenIndex by remember { mutableStateOf<Int?>(null) }
     val detailPhotos = state.entry?.let { e ->
@@ -226,8 +280,21 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                 actions = {
                     val e = state.entry
                     if (e != null && e.viewerCanEdit && !isHelperAuthor(e.author)) {
+                        val isSystemKind = e.kind in setOf("question", "wish_done", "milestone")
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "更多", tint = c.ink) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.card) {
+                            if (!e.locked && !isSystemKind) {
+                                DropdownMenuItem(
+                                    text = { Text("编辑正文", color = c.ink) },
+                                    onClick = { menuOpen = false; editingContent = true },
+                                )
+                            }
+                            if (!e.locked && e.kind != "comment") {
+                                DropdownMenuItem(
+                                    text = { Text("修改谁能看到", color = c.ink) },
+                                    onClick = { menuOpen = false; editingVisibility = true },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("删除这一页", color = c.danger) },
                                 onClick = { menuOpen = false; confirmDelete = true },
@@ -304,6 +371,11 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 ) {
+                    state.notice?.let { msg ->
+                        item(key = "notice") {
+                            Text(msg, fontSize = UnionType.note, color = c.aInk, modifier = Modifier.padding(horizontal = 4.dp))
+                        }
+                    }
                     state.entry?.let { e ->
                         item(key = "entry") {
                             DetailEntryCard(
@@ -371,6 +443,90 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
             }
         }
 
+        if (editingContent) {
+            state.entry?.let { e ->
+                var draftText by remember(e.uid) { mutableStateOf(e.content.orEmpty()) }
+                val canSave = !state.saving && (draftText.isNotBlank() || e.attachments.isNotEmpty())
+                UnionAlertDialog(
+                    onDismissRequest = { if (!state.saving) editingContent = false },
+                    title = "编辑这一页",
+                    content = {
+                        UnionTextField(
+                            value = draftText,
+                            onValueChange = { draftText = it },
+                            placeholder = "写下你想留住的…",
+                            singleLine = false,
+                            minLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    confirmLabel = if (state.saving) "保存中…" else "保存",
+                    confirmEnabled = canSave,
+                    onConfirm = {
+                        vm.update(uid, content = draftText) { editingContent = false }
+                    },
+                    onDismiss = { if (!state.saving) editingContent = false },
+                )
+            }
+        }
+
+        if (editingVisibility) {
+            state.entry?.let { e ->
+                val options = buildList {
+                    if (state.bound || e.visibility == "couple") add("couple" to "只有我们俩")
+                    add("private" to "只有我自己")
+                    add("public" to "所有人（广场）")
+                }
+                var picked by remember(e.uid, e.visibility) {
+                    mutableStateOf(DefaultVisibilityPolicy.normalize(e.visibility))
+                }
+                UnionAlertDialog(
+                    onDismissRequest = { if (!state.saving) editingVisibility = false },
+                    title = "修改谁能看到",
+                    content = {
+                        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
+                            options.forEach { (key, label) ->
+                                UnionChip(
+                                    label = label,
+                                    selected = picked == key,
+                                    onClick = { picked = key },
+                                    role = Role.RadioButton,
+                                )
+                            }
+                            if (picked == "public" && e.visibility != "public") {
+                                MutedText("改成「所有人」后，广场上都能看到这一页。")
+                            }
+                        }
+                    },
+                    confirmLabel = if (state.saving) "保存中…" else "确定",
+                    confirmEnabled = !state.saving && picked != e.visibility,
+                    onConfirm = {
+                        if (picked == "public" && e.visibility != "public") {
+                            editingVisibility = false
+                            confirmPublicVis = true
+                        } else {
+                            vm.update(uid, visibility = picked) { editingVisibility = false }
+                        }
+                    },
+                    onDismiss = { if (!state.saving) editingVisibility = false },
+                )
+            }
+        }
+
+        if (confirmPublicVis) {
+            UnionAlertDialog(
+                onDismissRequest = { if (!state.saving) confirmPublicVis = false },
+                title = "公开到广场？",
+                content = { MutedText("这一页将变成所有人可见，广场上都能看到它。随时可以再改回私密或只有我们俩。") },
+                confirmLabel = if (state.saving) "保存中…" else "确认公开",
+                confirmEnabled = !state.saving,
+                onConfirm = {
+                    vm.update(uid, visibility = "public") { confirmPublicVis = false }
+                },
+                onDismiss = { if (!state.saving) confirmPublicVis = false },
+            )
+        }
+
         if (confirmDelete) {
             DeleteConfirmDialog(
                 commentCount = state.entry?.commentCount ?: 0,
@@ -434,7 +590,7 @@ private fun DetailEntryCard(
                                 HelperTag()
                             }
                         }
-                        Text(timeAgo(entry.createdAt), fontSize = UnionType.label, color = c.ink2)
+                        Text(timeAgo(entry.occurredAt), fontSize = UnionType.label, color = c.ink2)
                     }
                     if (!isHelperAuthor(entry.author)) Row(
                         Modifier
@@ -889,6 +1045,7 @@ private suspend fun loadSampledBitmap(context: Context, url: String): Pair<Bitma
         val result = loader.execute(
             ImageRequest.Builder(context)
                 .data(url)
+                .size(2048)
                 .allowHardware(false)
                 .build(),
         )

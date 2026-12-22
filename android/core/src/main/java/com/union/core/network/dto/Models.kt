@@ -569,3 +569,9 @@ data class MyInviteList(
     val limit: Int = 5,
     @SerialName("open_count") val openCount: Int = 0,
 )
+
+@Serializable
+data class BlockedUser(
+    val user: UserBrief,
+    @SerialName("created_at") val createdAt: Long = 0,
+)

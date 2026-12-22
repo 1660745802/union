@@ -24,6 +24,8 @@ import com.union.core.network.dto.WishTemplate
 import com.union.core.network.dto.YearRecap
 import com.union.core.network.toDisplayMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -212,19 +214,22 @@ class RitualsViewModel @Inject constructor(
             // 已有内容（快照或上次结果）时后台刷新，不把整页换成加载态
             _state.update { it.copy(loading = !it.refreshingInBackground && it.events.isEmpty() && it.wishes.isEmpty() && it.question == null, error = null) }
 
-            // 先拿到自己与绑定状态：未绑定时不直接整页报错，而是展示单人引导
+            // 先并发拿到自己与绑定状态：未绑定时不直接整页报错，而是展示单人引导
             var meUid = _state.value.myUid
             var meUser = _state.value.myUsername
             var meName = _state.value.myName
             var meAvatar = _state.value.myAvatarUid
-            runCatching { auth.me() }.onSuccess { me ->
+            val (meRes, today) = coroutineScope {
+                val meDef = async { runCatching { auth.me() }.getOrNull() }
+                val todayDef = async { runCatching { repo.today() }.getOrNull() }
+                meDef.await() to todayDef.await()
+            }
+            meRes?.let { me ->
                 meUid = me.uid
                 meUser = me.username
                 meName = me.nickname.ifBlank { me.username }
                 meAvatar = me.avatarUid
             }
-
-            val today = runCatching { repo.today() }.getOrNull()
             if (today != null && today.bound) {
                 MemberRoles.bindCouple(meUid.ifBlank { null }, today.partner?.uid)
             }
@@ -263,18 +268,33 @@ class RitualsViewModel @Inject constructor(
                 return@launch
             }
 
-            // 已绑定：分模块加载，单项异常不拖垮整页
-            val qRes = runCatching { repo.todayQuestion() }.getOrNull()
-            val stats = runCatching { repo.questionStats() }.getOrNull()
-            val histRes = runCatching { repo.history(limit = 20) }.getOrNull()
-            val wRes = runCatching { repo.wishes() }.getOrNull()
-            val tplRes = runCatching { repo.wishTemplates() }.getOrNull()?.items.orEmpty().ifEmpty { FALLBACK_TEMPLATES }
-            val eRes = runCatching { repo.events() }.getOrNull()
-            val tRes = runCatching { repo.together() }.getOrNull()
-            val otdRes = runCatching { repo.onThisDay() }.getOrNull()
-            val recapRes = runCatching { repo.recap(currentMonth()) }.getOrNull()
+            // 已绑定：10 个独立模块并发加载，单项异常不拖垮整页
             val yr = _state.value.selectedYear
-            val yearRecapRes = runCatching { repo.yearRecap(yr) }.getOrNull()
+            val monthStr = currentMonth()
+            val (qRes, stats, histRes, wRes, tplRes, eRes, tRes, otdRes, recapRes, yearRecapRes) = coroutineScope {
+                val qDef = async { runCatching { repo.todayQuestion() }.getOrNull() }
+                val statsDef = async { runCatching { repo.questionStats() }.getOrNull() }
+                val histDef = async { runCatching { repo.history(limit = 20) }.getOrNull() }
+                val wDef = async { runCatching { repo.wishes() }.getOrNull() }
+                val tplDef = async { runCatching { repo.wishTemplates() }.getOrNull()?.items.orEmpty().ifEmpty { FALLBACK_TEMPLATES } }
+                val eDef = async { runCatching { repo.events() }.getOrNull() }
+                val tDef = async { runCatching { repo.together() }.getOrNull() }
+                val otdDef = async { runCatching { repo.onThisDay() }.getOrNull() }
+                val recapDef = async { runCatching { repo.recap(monthStr) }.getOrNull() }
+                val yearDef = async { runCatching { repo.yearRecap(yr) }.getOrNull() }
+                RitualsBatch(
+                    qDef.await(),
+                    statsDef.await(),
+                    histDef.await(),
+                    wDef.await(),
+                    tplDef.await(),
+                    eDef.await(),
+                    tDef.await(),
+                    otdDef.await(),
+                    recapDef.await(),
+                    yearDef.await(),
+                )
+            }
             val todayDay = qRes?.question?.day
             val pastQuestions = histRes?.items.orEmpty().filter { it.day != todayDay }.take(5)
 
@@ -599,4 +619,17 @@ class RitualsViewModel @Inject constructor(
         val c = Calendar.getInstance()
         return "%04d-%02d".format(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1)
     }
+
+    private data class RitualsBatch(
+        val qRes: com.union.core.network.dto.QuestionResult?,
+        val stats: QuestionStats?,
+        val histRes: com.union.core.network.dto.QuestionHistory?,
+        val wRes: com.union.core.network.dto.WishList?,
+        val tplRes: List<WishTemplate>,
+        val eRes: com.union.core.network.dto.EventList?,
+        val tRes: com.union.core.network.dto.Together?,
+        val otdRes: OnThisDay?,
+        val recapRes: MonthlyRecap?,
+        val yearRecapRes: YearRecap?,
+    )
 }

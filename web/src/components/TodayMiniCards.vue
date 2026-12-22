@@ -29,7 +29,8 @@ async function load(): Promise<void> {
   loading.value = true;
   try {
     failed.value = !(await refreshToday());
-    if (today.value?.bound) {
+    // 桌面右栏（rail）只展示纪念日与今日一问，不重复拉取 /wishes 与 /on-this-day
+    if (today.value?.bound && !props.rail) {
       const [w, o] = await Promise.all([
         apiGet<{ total: number; done: number }>('/wishes').catch(() => null),
         apiGet<OnThisDay>('/on-this-day').catch(() => null),
@@ -85,7 +86,7 @@ defineExpose({ reload: load });
 <template>
   <div class="minis" :class="{ rail: props.rail }" aria-label="今天的小卡片">
     <template v-if="loading && !today">
-      <div v-for="n in 4" :key="n" class="mini sk" aria-hidden="true">
+      <div v-for="n in (props.rail ? 2 : 4)" :key="n" class="mini sk" aria-hidden="true">
         <span class="skel" style="width: 40%; height: 12px" />
         <span class="skel" style="width: 70%; height: 22px" />
         <span class="skel" style="width: 55%; height: 12px" />

@@ -420,7 +420,7 @@ private fun Compact1x2Content(snap: WidgetSnapshot) {
             else -> if (snap.photo != null) {
                 Compact1x2PhotoOverlay(headline = if (s.recordedDays > 0) "第 ${s.recordedDays} 天" else "并集", sub = "点这里绑定", photo = snap.photo!!)
             } else {
-                Compact1x2Empty(headline = if (s.recordedDays > 0) "第 $s.recordedDays 天" else "开始记录", sub = "点这里绑定")
+                Compact1x2Empty(headline = if (s.recordedDays > 0) "第 ${s.recordedDays} 天" else "开始记录", sub = "点这里绑定")
             }
         }
     }

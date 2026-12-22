@@ -3,6 +3,7 @@ package com.union.core.data
 import com.union.core.network.ApiProvider
 import com.union.core.network.SessionStore
 import com.union.core.network.dto.AuthResult
+import com.union.core.network.dto.BlockedUser
 import com.union.core.network.dto.CoupleState
 import com.union.core.network.dto.Me
 import com.union.core.network.dto.ProfileResult
@@ -22,6 +23,8 @@ class AuthRepository @Inject constructor(
     private val store: SessionStore,
     private val db: UnionDatabase,
     private val cache: CacheStore,
+    private val shareStaging: ShareStagingStore,
+    private val updater: AppUpdater,
 ) {
     private suspend fun api() = apiProvider.api()
 
@@ -125,6 +128,8 @@ class AuthRepository @Inject constructor(
         store.clear()
         _profile.value = null
         com.union.core.designsystem.AvatarOverrides.clear()
+        shareStaging.clear(deleteFiles = true)
+        updater.clear()
         // 退出登录后不在设备上留私密内容：时间轴库、首屏快照和图片缓存一并清掉
         runCatching { db.entryDao().clear() }
         runCatching { cache.clearOthers(null) }
@@ -180,6 +185,8 @@ class SocialRepository @Inject constructor(
     suspend fun confirmUnbind(uid: String): CoupleState = api().confirmUnbind(uid).bump()
 
     suspend fun withdrawUnbind(uid: String): CoupleState = api().withdrawUnbind(uid).bump()
+
+    suspend fun blocks(): List<BlockedUser> = api().blocks()
 
     suspend fun block(uid: String) = api().block(mapOf("uid" to uid)).bump()
 

@@ -16,6 +16,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.union.core.di.RawHttp
 import com.union.core.network.SessionStore
+import com.union.core.network.TokenAuthenticator
+import com.union.core.network.TokenRefreshCoordinator
 import com.union.core.designsystem.MediaBase
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -33,22 +35,25 @@ class UnionApp : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var session: SessionStore
     @Inject lateinit var widgetSyncer: WidgetSyncer
     @Inject lateinit var appUpdater: com.union.core.data.AppUpdater
+    @Inject lateinit var refreshCoordinator: TokenRefreshCoordinator
     @Inject @RawHttp lateinit var rawOkHttp: OkHttpClient
 
     /**
      * 图片加载：附件的 URL 是相对路径（/api/v1/attachments/…）且需要 Bearer。
-     * 只有同源请求才带令牌，避免把令牌发给别的主机。
+     * 只有同源请求才带令牌，避免把令牌发给别的主机；挂载 TokenAuthenticator 避免令牌过期后图片全 401。
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val client = rawOkHttp.newBuilder().addInterceptor { chain ->
-            val req = chain.request()
-            val token = session.currentBlocking()?.accessToken
-            val chainObj = chain
-            val next = if (token != null && sameOrigin(req.url.toString(), session.baseUrlBlocking())) {
-                req.newBuilder().header("Authorization", "Bearer $token").build()
-            } else req
-            chainObj.proceed(next)
-        }.build()
+        val client = rawOkHttp.newBuilder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val token = session.currentBlocking()?.accessToken
+                val next = if (token != null && sameOrigin(req.url.toString(), session.baseUrlBlocking())) {
+                    req.newBuilder().header("Authorization", "Bearer $token").build()
+                } else req
+                chain.proceed(next)
+            }
+            .authenticator(TokenAuthenticator(refreshCoordinator))
+            .build()
         return ImageLoader.Builder(context)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
             .crossfade(true)
@@ -66,8 +71,10 @@ class UnionApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         MediaBase.origin = session.baseUrlBlocking().removeSuffix("/api/v1").trimEnd('/')
-        // 预热数据库，冷启动直接读缓存
-        database.openHelper.writableDatabase
+        // 异步预热数据库，避免主线程同步打开 SQLite 拖慢冷启动
+        appScope.launch(Dispatchers.IO) {
+            runCatching { database.openHelper.writableDatabase }
+        }
         // 联网时自动补发离线期间排队的条目
         pendingQueue.startAutoFlush()
         // WidgetCache 落盘后立即通知桌面小组件重绘

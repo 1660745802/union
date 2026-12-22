@@ -5,10 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.union.core.data.AuthRepository
 import com.union.core.data.SocialRepository
 import com.union.core.network.UnionApiException
+import com.union.core.network.dto.BlockedUser
 import com.union.core.network.dto.CoupleState
 import com.union.core.network.dto.UserBrief
 import com.union.core.network.toDisplayMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +24,7 @@ import javax.inject.Inject
 data class ConnectionsUiState(
     val loading: Boolean = true,
     val couple: CoupleState? = null,
+    val blocked: List<BlockedUser> = emptyList(),
     val query: String = "",
     val results: List<UserBrief> = emptyList(),
     val busy: Boolean = false,
@@ -33,6 +39,7 @@ class ConnectionsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ConnectionsUiState())
     val state: StateFlow<ConnectionsUiState> = _state.asStateFlow()
+    private var searchJob: Job? = null
 
     init {
         load()
@@ -46,21 +53,32 @@ class ConnectionsViewModel @Inject constructor(
                 val c = it.couple ?: cached
                 it.copy(loading = c == null, error = null, couple = c)
             }
-            runCatching { repo.couple() }
+            val (coupleRes, blocksRes) = coroutineScope {
+                val coupleDef = async { runCatching { repo.couple() } }
+                val blocksDef = async { runCatching { repo.blocks() } }
+                coupleDef.await() to blocksDef.await()
+            }
+            coupleRes
                 .onSuccess { c -> _state.update { it.copy(loading = false, couple = c) } }
                 .onFailure { _ ->
                     _state.update { if (it.couple != null) it.copy(loading = false) else it.copy(loading = false, error = "没能加载，再试一次") }
                 }
+            blocksRes.onSuccess { list -> _state.update { it.copy(blocked = list) } }
         }
     }
 
     fun setQuery(q: String) {
         _state.update { it.copy(query = q) }
-        viewModelScope.launch {
-            if (q.isBlank()) {
-                _state.update { it.copy(results = emptyList()) }
-            } else {
-                val list = runCatching { repo.searchUsers(q.trim()) }.getOrElse { emptyList() }
+        searchJob?.cancel()
+        if (q.isBlank()) {
+            _state.update { it.copy(results = emptyList()) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(250)
+            val trimmed = q.trim()
+            val list = runCatching { repo.searchUsers(trimmed) }.getOrElse { emptyList() }
+            if (_state.value.query.trim() == trimmed) {
                 _state.update { it.copy(results = list) }
             }
         }
@@ -89,6 +107,8 @@ class ConnectionsViewModel @Inject constructor(
     fun withdrawUnbind(uid: String) = act({ repo.withdrawUnbind(uid) }, "已撤回解绑请求")
 
     fun block(uid: String) = act({ repo.block(uid) }, "已屏蔽，ta 的内容不会再出现")
+
+    fun unblock(uid: String) = act({ repo.unblock(uid) }, "已取消屏蔽")
 
     private fun act(block: suspend () -> Any, ok: String) {
         if (_state.value.busy) return

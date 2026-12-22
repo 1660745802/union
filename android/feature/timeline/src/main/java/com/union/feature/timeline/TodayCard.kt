@@ -232,7 +232,7 @@ private fun TodayHero(
             .heightIn(min = 200.dp)
             .softCard(shape, c.heroMid, dark, borderColor = c.line.copy(alpha = if (dark) 0.7f else 0.5f))
             .background(Brush.linearGradient(listOf(c.heroA, c.heroMid, c.heroB)))
-            .semantics(mergeDescendants = true) { contentDescription = desc },
+            .semantics { contentDescription = desc },
     ) {
         // 水彩晕染底 + 极轻纸纹
         Image(
@@ -643,7 +643,7 @@ private fun MiniCard(
     Box(
         Modifier
             .width(width)
-            .height(116.dp)
+            .heightIn(min = 116.dp)
             .softCard(shape, c.card, dark, elevation = 6.dp)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },
     ) {
@@ -684,7 +684,7 @@ private fun EntryBar(onCompose: (ComposeMode) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .softCard(shape, c.card2, dark, elevation = 6.dp)
             .clickable(onClickLabel = "写一页") { onCompose(ComposeMode.Text) }
             .padding(start = 18.dp, end = 6.dp),

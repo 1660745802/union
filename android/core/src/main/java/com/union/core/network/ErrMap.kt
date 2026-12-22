@@ -2,6 +2,13 @@ package com.union.core.network
 
 import retrofit2.HttpException
 
+/** 判断异常是否表示服务端资源已不存在（兼容 Retrofit HttpException 404 与 UnionApiException）。 */
+fun Throwable.isNotFoundError(): Boolean = when (this) {
+    is UnionApiException -> code == "NOT_FOUND"
+    is HttpException -> code() == 404
+    else -> false
+}
+
 /** 把任意异常转成可展示的中文文案：优先用服务端 {error:{message}}，否则按 HTTP 状态兜底。 */
 fun Throwable.toDisplayMessage(fallback: String = "没成功，再试一次"): String = when (this) {
     is UnionApiException -> message

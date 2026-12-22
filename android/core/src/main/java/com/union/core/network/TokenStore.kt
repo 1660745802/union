@@ -1,6 +1,9 @@
 package com.union.core.network
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -11,6 +14,66 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * 基于 AndroidKeyStore AES-256-GCM 的轻量凭据加解密：
+ * - 写入新令牌时加密为 `enc:v1:<iv>:<ciphertext>`；
+ * - 读取时对旧版明文令牌透明兼容，不掉登录，下次续签/登录即自动升级为密文存储。
+ */
+private object TokenCipher {
+    private const val PREFIX = "enc:v1:"
+    private const val ALIAS = "union_session_token_key_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private fun getOrCreateKey(): SecretKey? = runCatching {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey) ?: run {
+            val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            gen.init(
+                KeyGenParameterSpec.Builder(
+                    ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+            gen.generateKey()
+        }
+    }.getOrNull()
+
+    fun encrypt(plain: String): String {
+        val key = getOrCreateKey() ?: return plain
+        return runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+            val ct = Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+            "$PREFIX$iv:$ct"
+        }.getOrDefault(plain)
+    }
+
+    fun decrypt(stored: String?): String? {
+        if (stored == null) return null
+        if (!stored.startsWith(PREFIX)) return stored
+        val parts = stored.removePrefix(PREFIX).split(':', limit = 2)
+        if (parts.size != 2) return null
+        val key = getOrCreateKey() ?: return null
+        return runCatching {
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val ct = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        }.getOrNull()
+    }
+}
 
 /**
  * 用 corruptionHandler 兜底：进程被杀或外部写入造成文件损坏时直接重建，
@@ -36,8 +99,8 @@ class SessionStore(private val context: Context) : TokenSession {
     private val store = context.unionDataStore
 
     val session: Flow<Session?> = store.data.map { p ->
-        val access = p[ACCESS] ?: return@map null
-        Session(access, p[REFRESH])
+        val access = TokenCipher.decrypt(p[ACCESS]) ?: return@map null
+        Session(access, TokenCipher.decrypt(p[REFRESH]))
     }
 
     val baseUrl: Flow<String> = store.data.map { p -> p[BASE_URL] ?: DEFAULT_BASE_URL }
@@ -91,8 +154,8 @@ class SessionStore(private val context: Context) : TokenSession {
 
     override suspend fun save(tokens: TokensLike) {
         store.edit { p ->
-            p[ACCESS] = tokens.accessToken
-            tokens.refreshToken?.let { p[REFRESH] = it }
+            p[ACCESS] = TokenCipher.encrypt(tokens.accessToken)
+            tokens.refreshToken?.let { p[REFRESH] = TokenCipher.encrypt(it) }
         }
     }
 

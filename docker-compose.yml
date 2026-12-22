@@ -16,9 +16,14 @@ services:
     # 宿主网络运行：容器里的 127.0.0.1 就是宿主，AI_BASE_URL=http://127.0.0.1:3425/v1 这类只绑本机的服务才能直连。
     # 用了 host 网络就不能写 ports:，服务直接监听宿主 ${UNION_PORT:-3100}。
     network_mode: host
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ${UNION_DATA_DIR:-~/.union}:/data
     environment:
+      HOST: ${UNION_HOST:-0.0.0.0}
       PORT: ${UNION_PORT:-3100}
       DATA_DIR: /data
       JWT_SECRET: ${JWT_SECRET:?请设置至少 32 位随机字符串}
@@ -27,6 +32,10 @@ services:
       SITE_NAME: ${SITE_NAME:-并集 Union}
       SITE_URL: ${SITE_URL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-30}
+      RATE_LIMIT: ${RATE_LIMIT:-on}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       AI_BASE_URL: ${AI_BASE_URL:-}

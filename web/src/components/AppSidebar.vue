@@ -20,6 +20,7 @@ const items = computed<Item[]>(() => [
   { path: '/calendar', label: '日历', icon: 'M7 3v3m10-3v3M4 8h16M5 6h14v14H5z', active: route.path.startsWith('/calendar') },
   { path: '/play', label: '工具箱', icon: 'M3 9h18v10H3zM9 9V6h6v3M3 13h18', active: route.path.startsWith('/play') },
   { path: '/rituals', label: '我们', icon: 'M9 12a4 4 0 100-.01M15 12a4 4 0 100-.01M9 8a4 4 0 110 8M15 8a4 4 0 110 8', active: route.path.startsWith('/rituals') },
+  { path: '/search', label: '搜索', icon: 'M11 19a8 8 0 100-16 8 8 0 000 16zm10 2l-4.35-4.35', active: route.path.startsWith('/search') },
   { path: '/me', label: '我', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 0114 0', active: route.path === '/me' || route.path.startsWith('/connections') || route.path.startsWith('/admin') },
 ]);
 function go(path: string): void {

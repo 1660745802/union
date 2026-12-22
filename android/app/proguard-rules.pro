@@ -1,4 +1,7 @@
 -keepattributes *Annotation*, InnerClasses
 -dontwarn kotlinx.serialization.**
--keepclassmembers class com.union.core.network.dto.** { *** Companion; }
--keepclasseswithmembers class com.union.core.network.dto.** { kotlinx.serialization.KSerializer serializer(...); }
+-keepclassmembers class com.union.** { *** Companion; }
+-keepclasseswithmembers class com.union.** { kotlinx.serialization.KSerializer serializer(...); }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

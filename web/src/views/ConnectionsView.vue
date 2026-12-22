@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { apiDelete, apiGet, apiPost } from '../api/client.js';
+import { apiDelete, apiGet, apiPatch, apiPost } from '../api/client.js';
 import type { CoupleState, UserBrief } from '../api/types.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatDayKeyWd } from '../composables/time.js';
@@ -39,11 +39,16 @@ const blocks = ref<{ user: UserBrief; created_at: number }[]>([]);
 const q = ref('');
 const results = ref<UserBrief[]>([]);
 const busy = ref(false);
+const editingDate = ref(false);
+const editStartDate = ref('');
+let searchSeq = 0;
+let searchTimer: number | null = null;
 
 async function load(): Promise<void> {
   try {
     const [c, b, t] = await Promise.all([apiGet<CoupleState>('/couple'), apiGet<{ user: UserBrief; created_at: number }[]>('/blocks'), apiGet<{ day_number: number }>('/together').catch(() => null)]);
     couple.value = c;
+    editStartDate.value = c.couple?.start_date ?? '';
     // 这一页自己发绑定/解绑请求，把最新结果同步给共享的 couple 状态，
     // 否则回到首页/仪式页还读到旧值。
     applyCoupleState(c);
@@ -57,14 +62,34 @@ async function load(): Promise<void> {
   }
 }
 
-async function search(): Promise<void> {
+function search(): void {
+  if (searchTimer) window.clearTimeout(searchTimer);
   const term = q.value.trim();
   if (!term) {
+    searchSeq++;
     results.value = [];
     return;
   }
-  results.value = await apiGet<UserBrief[]>('/users/search', { q: term }).catch(() => []);
+  searchTimer = window.setTimeout(async () => {
+    const seq = ++searchSeq;
+    const list = await apiGet<UserBrief[]>('/users/search', { q: term }).catch(() => []);
+    if (seq === searchSeq) results.value = list;
+  }, 250);
 }
+
+async function saveStartDate(): Promise<void> {
+  const d = editStartDate.value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    toast.error('请选择正确的在一起日期');
+    return;
+  }
+  await act(() => apiPatch('/couple/start-date', { start_date: d }), '已更新在一起日期');
+  editingDate.value = false;
+}
+
+onBeforeUnmount(() => {
+  if (searchTimer) window.clearTimeout(searchTimer);
+});
 
 async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
   if (busy.value) return;
@@ -156,11 +181,19 @@ onMounted(load);
         </p>
         <div class="row">
           <template v-if="couple.couple.unbind_requested_at">
-            <button class="btn btn-danger" type="button" @click="confirmUnbind(couple.couple.uid)">确认解绑</button>
-            <button class="btn" type="button" @click="withdrawUnbind(couple.couple.uid)">撤回请求</button>
+            <button v-if="!couple.couple.unbind_requested_by_me" class="btn btn-danger" type="button" @click="confirmUnbind(couple.couple.uid)">确认解绑</button>
+            <button class="btn" type="button" @click="withdrawUnbind(couple.couple.uid)">{{ couple.couple.unbind_requested_by_me ? '撤回请求' : '拒绝解绑' }}</button>
           </template>
-          <button v-else-if="!askUnbind" class="btn btn-danger" type="button" @click="askUnbind = true">解除绑定</button>
+          <template v-else>
+            <button v-if="!editingDate" class="btn" type="button" @click="editingDate = true">修改在一起日期</button>
+            <button v-if="!askUnbind" class="btn btn-danger" type="button" @click="askUnbind = true">解除绑定</button>
+          </template>
         </div>
+        <form v-if="editingDate" class="row" @submit.prevent="saveStartDate">
+          <input v-model="editStartDate" class="field" type="date" aria-label="在一起日期" required />
+          <button class="btn btn-primary" type="submit" :disabled="busy">保存</button>
+          <button class="btn btn-ghost" type="button" @click="editingDate = false">取消</button>
+        </form>
         <div v-if="askUnbind && !couple.couple.unbind_requested_at" class="confirm-box" role="alertdialog" aria-label="确认解除绑定">
           <p class="sub">解除绑定要等 ta 确认。解绑后你们共享的页面只剩各自能看到。继续吗？</p>
           <div class="row">

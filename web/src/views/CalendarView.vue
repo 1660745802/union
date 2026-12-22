@@ -68,11 +68,16 @@ interface CalendarData {
   bound: boolean;
   days: Record<string, { mine: number; partner: number; plans: number; events: string[] }>;
 }
+let monthSeq = 0;
+let daySeq = 0;
+
 async function loadMonth(): Promise<void> {
+  const seq = ++monthSeq;
   loadingMonth.value = true;
   loadFailed.value = false;
   try {
     const data = await apiGet<CalendarData>('/calendar', { month: `${year.value}-${String(month.value + 1).padStart(2, '0')}` });
+    if (seq !== monthSeq) return;
     const map: Record<string, DayMark> = {};
     const ev: Record<string, string[]> = {};
     for (const [k, v] of Object.entries(data.days)) {
@@ -82,13 +87,14 @@ async function loadMonth(): Promise<void> {
     marks.value = map;
     eventTitles.value = ev;
   } catch {
-    loadFailed.value = true;
+    if (seq === monthSeq) loadFailed.value = true;
   } finally {
-    loadingMonth.value = false;
+    if (seq === monthSeq) loadingMonth.value = false;
   }
 }
 async function pick(d: Date | null): Promise<void> {
   if (!d) return;
+  const seq = ++daySeq;
   selected.value = keyOf(d);
   loadingDay.value = true;
   try {
@@ -98,11 +104,12 @@ async function pick(d: Date | null): Promise<void> {
       to: endOfDaySec(d),
       limit: 50,
     });
+    if (seq !== daySeq) return;
     dayItems.value = page.items;
   } catch (err) {
-    toast.error(errorMessage(err, '这一天没加载出来'));
+    if (seq === daySeq) toast.error(errorMessage(err, '这一天没加载出来'));
   } finally {
-    loadingDay.value = false;
+    if (seq === daySeq) loadingDay.value = false;
   }
 }
 

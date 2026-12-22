@@ -13,6 +13,7 @@ import { getDb } from '../../kernel/db/index.js';
 const targetSchema = z.object({ username: z.string().min(1).max(64) });
 const uidSchema = z.object({ uid: z.string().min(1).max(32) });
 const acceptSchema = z.object({ start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
+const startDateSchema = z.object({ start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD') });
 
 export async function socialRoutes(app: FastifyInstance): Promise<void> {
   // ── 情侣绑定 ─────────────────────────────────────
@@ -57,6 +58,12 @@ export async function socialRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/v1/couple/:uid/unbind-withdraw', async (req, reply) => {
     const userId = requireUserId(req);
     return ok(reply, svc.withdrawUnbind(userId, (req.params as { uid: string }).uid));
+  });
+
+  app.patch('/api/v1/couple/start-date', async (req, reply) => {
+    const userId = requireUserId(req);
+    const body = parse(startDateSchema, req.body);
+    return ok(reply, svc.updateCoupleStartDate(userId, body.start_date));
   });
 
   // ── 屏蔽 ────────────────────────────────────────

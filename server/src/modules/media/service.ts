@@ -153,16 +153,22 @@ export function detachFromEntry(userId: number, entryUid: string, attachmentUid:
   });
 }
 
-/** 鉴权取流：继承所属条目的可见性；未挂载的附件只有上传者可看。 */
-export function readAttachment(viewerId: number | null, uid: string) {
+/** 鉴权定位附件文件（流式读取，不把大文件整块读入内存）。 */
+export function resolveAttachmentFile(viewerId: number | null, uid: string): { row: AttachmentRow; size: number } {
   const db = getDb();
   const att = getAttachmentRow(uid);
   if (!att) throw new AppError('NOT_FOUND', '附件不存在');
   if (canServeAttachment(db, viewerId, att, nowSec()) !== 'full') throw new AppError('NOT_FOUND', '附件不存在');
   if (!localDisk.exists(att.storage_key)) throw new AppError('NOT_FOUND', '附件不存在');
+  return { row: att, size: localDisk.stat(att.storage_key).size };
+}
+
+/** 鉴权取流：继承所属条目的可见性；未挂载的附件只有上传者可看。 */
+export function readAttachment(viewerId: number | null, uid: string) {
+  const { row } = resolveAttachmentFile(viewerId, uid);
   return {
-    row: att,
-    data: localDisk.read(att.storage_key),
+    row,
+    data: localDisk.read(row.storage_key),
   };
 }
 

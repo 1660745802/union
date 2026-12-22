@@ -143,10 +143,12 @@ class TokenRefreshCoordinator(
             val refresh = current.refreshToken ?: return@withLock null
             val base = session.baseUrl()
             val result = runCatching { refreshCall(base, refresh) }
+            val err = result.exceptionOrNull()
+            if (err is kotlinx.coroutines.CancellationException) throw err
             val fresh = result.getOrNull()
             if (fresh == null) {
                 // 只有服务端明确拒绝（4xx）才清会话；网络不通时保留会话，等联网后再刷新
-                if (result.exceptionOrNull() is RefreshRejected) session.clear()
+                if (err is RefreshRejected) session.clear()
                 return@withLock null
             }
             session.save(fresh.toLike())

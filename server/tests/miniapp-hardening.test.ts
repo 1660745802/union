@@ -37,8 +37,17 @@ describe('静态资源', () => {
     const r = await ctx.app.inject({ method: 'GET', url: '/miniapps/csp/index.html' });
     const csp = String(r.headers['content-security-policy']);
     expect(csp).toContain("img-src 'self' data: blob:;");
+    expect(csp).toContain('sandbox allow-scripts');
+    expect(csp).not.toContain('allow-same-origin');
     expect(csp).not.toContain('https:');
     for (const d of ["form-action 'none'", "base-uri 'none'", "object-src 'none'", "frame-src 'none'"]) expect(csp).toContain(d);
+  });
+
+  it('SDK 严格校验 session 与消息来源（不能省略 session 绕过）', async () => {
+    const r = await ctx.app.inject({ method: 'GET', url: '/sdk/union.js' });
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toContain('if (session && msg.session !== session) return;');
+    expect(r.body).toContain('ev.source !== window.parent');
   });
 
   it('ETag 匹配时返回 304', async () => {
@@ -126,5 +135,25 @@ describe('授权按作用域', () => {
     expect(grants.body.data.capabilities).toEqual([]);
     const photos = await req(ctx.app, 'GET', '/api/v1/miniapps/gr/photos/random', { token: a.token });
     expect(photos.status).toBe(403);
+  });
+
+  it('回滚到不声明某能力的旧版后不再保留新版权限，且支持主动撤销授权', async () => {
+    const a = await setupAdmin(ctx.app, 'alice');
+    await install({ slug: 'rb', version: '1.0.0', capabilities: ['storage'] });
+    await install({ slug: 'rb', version: '2.0.0', capabilities: ['storage', 'scores'] });
+    await req(ctx.app, 'POST', '/api/v1/miniapps/rb/grants', { token: a.token, body: { capability: 'storage' } });
+    await req(ctx.app, 'POST', '/api/v1/miniapps/rb/grants', { token: a.token, body: { capability: 'scores' } });
+    expect((await req(ctx.app, 'POST', '/api/v1/miniapps/rb/scores', { token: a.token, body: { score: 10 } })).status).toBe(201);
+
+    // 回滚回 v1.0.0（无 scores 能力）
+    const rb = await req(ctx.app, 'POST', '/api/v1/miniapps/rb/rollback', { token: a.token, body: { version: '1.0.0' } });
+    expect(rb.status).toBe(200);
+    expect(rb.body.data.capabilities).toEqual(['storage']);
+    expect((await req(ctx.app, 'POST', '/api/v1/miniapps/rb/scores', { token: a.token, body: { score: 20 } })).status).toBe(403);
+
+    // 撤销 storage 授权
+    const rev = await req(ctx.app, 'DELETE', '/api/v1/miniapps/rb/grants/storage', { token: a.token });
+    expect(rev.status).toBe(200);
+    expect((await req(ctx.app, 'GET', '/api/v1/miniapps/rb/state', { token: a.token })).status).toBe(403);
   });
 });

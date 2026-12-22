@@ -1,4 +1,4 @@
-import { api, apiGet, apiPost, apiPut } from './client';
+import { api, apiDelete, apiGet, apiPost, apiPut, apiRaw } from './client';
 
 export interface Miniapp {
   uid: string;
@@ -12,6 +12,16 @@ export interface Miniapp {
   capabilities: string[];
   size_bytes: number;
   installed_at: number;
+  enabled?: boolean;
+  prev_version?: string | null;
+}
+
+export interface MiniappVersion {
+  version: string;
+  sha256: string;
+  size_bytes: number;
+  installed_at: number;
+  current: boolean;
 }
 
 export interface MiniappDetail {
@@ -21,9 +31,13 @@ export interface MiniappDetail {
 }
 
 export const miniappsApi = {
-  list: () => apiGet<{ items: Miniapp[] }>('/miniapps').then((r) => r.items),
+  list: (includeDisabled = false) =>
+    apiGet<{ items: Miniapp[] }>('/miniapps', includeDisabled ? { all: '1' } : undefined).then((r) => r.items),
   detail: (slug: string) => apiGet<MiniappDetail>(`/miniapps/${slug}`),
   setEnabled: (slug: string, enabled: boolean) => apiPost<Miniapp>(`/miniapps/${slug}/enabled`, { enabled }),
+  versions: (slug: string) => apiGet<{ items: MiniappVersion[] }>(`/miniapps/${slug}/versions`).then((r) => r.items),
+  rollback: (slug: string, version?: string) => apiPost<Miniapp>(`/miniapps/${slug}/rollback`, version ? { version } : {}),
+  revokeGrant: (slug: string, capability: string) => apiDelete<{ capability: string; revoked: boolean }>(`/miniapps/${slug}/grants/${encodeURIComponent(capability)}`),
   stateGet: (slug: string) =>
     apiGet<{ state: Record<string, { value: string; rev: number }> }>(`/miniapps/${slug}/state`).then((r) => r.state),
   stateSet: (slug: string, key: string, value: string, expectedRev: number | null) =>
@@ -71,13 +85,9 @@ export function openMiniappEvents(
   const connect = async () => {
     if (closed) return;
     controller = new AbortController();
-    const token = localStorage.getItem('union.access_token');
     try {
-      const res = await fetch(`/api/v1/miniapps/${slug}/events`, {
-        headers: {
-          accept: 'text/event-stream',
-          ...(token ? { authorization: `Bearer ${token}` } : {}),
-        },
+      const res = await apiRaw(`/miniapps/${slug}/events`, {
+        headers: { accept: 'text/event-stream' },
         signal: controller.signal,
       });
       if (!res.ok || !res.body) throw new Error(`sse ${res.status}`);

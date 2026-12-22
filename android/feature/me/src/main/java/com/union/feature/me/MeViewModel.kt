@@ -27,6 +27,8 @@ import com.union.core.network.dto.Me
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -154,13 +156,17 @@ class MeViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            val meResult = runCatching { auth.me() }
+            val (meResult, trash, notifyResult, today, status) = coroutineScope {
+                val meDef = async { runCatching { auth.me() } }
+                val trashDef = async { runCatching { entries.trash() }.getOrElse { emptyList() } }
+                val notifyDef = async { runCatching { rituals.notifySettings() } }
+                val todayDef = async { runCatching { rituals.today() }.getOrNull() }
+                val statusDef = async { runCatching { auth.setupStatus() }.getOrNull() }
+                RefreshBundle(meDef.await(), trashDef.await(), notifyDef.await(), todayDef.await(), statusDef.await())
+            }
             val me = meResult.getOrNull()
-            val trash = runCatching { entries.trash() }.getOrElse { emptyList() }
             val url = settings.baseUrl()
-            val notifyResult = runCatching { rituals.notifySettings() }
             val notify = notifyResult.getOrNull()
-            val today = runCatching { rituals.today() }.getOrNull()
             val bound = today?.bound ?: false
             if (me != null) {
                 com.union.core.designsystem.MemberRoles.bindCouple(me.uid, today?.partner?.uid)
@@ -173,7 +179,6 @@ class MeViewModel @Inject constructor(
                 else -> null
             }
             val key = userKey(me?.uid)
-            val status = runCatching { auth.setupStatus() }.getOrNull()
             val inviteSite = status?.registrationMode == "invite"
             val inviteList = if (inviteSite) runCatching { inviteRepo.mine() }.getOrNull() else null
             val lastExport = ExportCooldown.readLastExportAt(context, key)
@@ -301,9 +306,18 @@ class MeViewModel @Inject constructor(
 
     fun setDefaultVisibility(key: String) {
         if (key !in DefaultVisibilityPolicy.ALLOWED) return
+        val prev = _state.value.defaultVisibility
         defaultVisibilityStore.set(userKey(), key)
         val effective = DefaultVisibilityPolicy.effective(key, _state.value.bound)
         _state.update { it.copy(defaultVisibility = effective) }
+        viewModelScope.launch {
+            runCatching { auth.updateProfile(nickname = null, bio = null, defaultVisibility = key) }
+                .onSuccess { me -> _state.update { it.copy(me = me) } }
+                .onFailure { e ->
+                    defaultVisibilityStore.set(userKey(), prev)
+                    _state.update { it.copy(defaultVisibility = prev, error = e.toDisplayMessage("没保存，再试一次")) }
+                }
+        }
     }
 
     /** P-C6：三类通知开关（partner / event / capsule）。 */
@@ -342,28 +356,36 @@ class MeViewModel @Inject constructor(
     fun setServerUrl(url: String) {
         viewModelScope.launch {
             settings.setBaseUrl(url)
-            _state.update { it.copy(serverUrl = url, message = "服务器地址已保存，重启 App 生效") }
+            com.union.core.designsystem.MediaBase.origin = url.trim().removeSuffix("/").removeSuffix("/api/v1").trimEnd('/')
+            _state.update { it.copy(serverUrl = url, message = "服务器地址已保存") }
         }
     }
 
-    /** 选好图后：先拷进缓存（拿真实 mime），再传附件并 PATCH /me。服务端只接受自己上传的图片。 */
+    /** 选好图后：先在 IO 线程拷进缓存（拿真实 mime），再传附件并 PATCH /me，结束后清理临时文件。 */
     fun pickAvatar(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(avatarBusy = true, message = null, error = null) }
             runCatching {
-                val resolver = context.contentResolver
-                val mime = resolver.getType(uri).orEmpty()
-                require(mime.startsWith("image/")) { "头像要用图片" }
-                val ext = when {
-                    mime.contains("png") -> "png"
-                    mime.contains("webp") -> "webp"
-                    mime.contains("gif") -> "gif"
-                    else -> "jpg"
+                val (file, mime) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val resolver = context.contentResolver
+                    val m = resolver.getType(uri).orEmpty()
+                    require(m.startsWith("image/")) { "头像要用图片" }
+                    val ext = when {
+                        m.contains("png") -> "png"
+                        m.contains("webp") -> "webp"
+                        m.contains("gif") -> "gif"
+                        else -> "jpg"
+                    }
+                    val f = java.io.File(context.cacheDir, "avatar-" + System.currentTimeMillis() + "." + ext)
+                    resolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+                        ?: throw IllegalArgumentException("读不到这张图")
+                    f to m
                 }
-                val file = java.io.File(context.cacheDir, "avatar-" + System.currentTimeMillis() + "." + ext)
-                resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-                    ?: throw IllegalArgumentException("读不到这张图")
-                auth.setAvatar(file, mime)
+                try {
+                    auth.setAvatar(file, mime)
+                } finally {
+                    runCatching { file.delete() }
+                }
             }.onSuccess { me ->
                 _state.update { it.copy(avatarBusy = false, me = me, message = "头像已更新") }
                 refresh()
@@ -506,4 +528,12 @@ class MeViewModel @Inject constructor(
     }
 
     fun clearFeedback() = _state.update { it.copy(message = null, error = null) }
+
+    private data class RefreshBundle(
+        val me: Result<Me>,
+        val trash: List<Entry>,
+        val notify: Result<NotifySettings>,
+        val today: com.union.core.network.dto.TodaySummary?,
+        val status: com.union.core.network.dto.SetupStatus?,
+    )
 }

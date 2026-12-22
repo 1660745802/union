@@ -169,30 +169,40 @@ function locationOf(row: EntryRow) {
 }
 
 /** 今日一问揭晓条目：结构化展示（问题 + 两位作答者各自的答案），不再裸露「我：/ta：」原文。 */
-function questionOf(conn: Db, viewerId: number | null, refs: unknown, entryCoupleId: number | null): unknown {
+function questionOf(
+  conn: Db,
+  viewerId: number | null,
+  refs: unknown,
+  entryCoupleId: number | null,
+  authorId: number,
+): unknown {
   const qu = (refs as { question_uid?: string } | null)?.question_uid;
   if (!qu) return null;
   const q = conn.prepare('SELECT id, text FROM questions WHERE uid = ?').get(qu) as { id: number; text: string } | undefined;
   if (!q) return null;
-  const all = conn
-    .prepare('SELECT user_id, answer, couple_id FROM question_answers WHERE question_id = ? ORDER BY created_at')
-    .all(q.id) as Array<{ user_id: number; answer: string; couple_id: number | null }>;
   // 答案只保留与条目同情侣的那一对，绝不跨情侣泄露
-  let answers: Array<{ user_id: number; answer: string }>;
+  let answers: Array<{ user_id: number; answer: string }> = [];
   if (entryCoupleId != null) {
-    answers = all.filter((a) => a.couple_id === entryCoupleId);
+    answers = conn
+      .prepare('SELECT user_id, answer FROM question_answers WHERE question_id = ? AND couple_id = ? ORDER BY created_at')
+      .all(q.id, entryCoupleId) as Array<{ user_id: number; answer: string }>;
   } else {
-    // 旧条目无 couple_id：保守兜底，只保留互为情侣的第一对；取不到就当作没答案
-    answers = [];
-    const used = new Set<number>();
-    for (const a of all) {
-      if (used.has(a.user_id)) continue;
-      const partner = all.find((b) => b !== a && !used.has(b.user_id) && activeCoupleBetween(conn, a.user_id, b.user_id));
-      if (partner) {
-        answers.push(a, partner);
-        used.add(a.user_id);
-        used.add(partner.user_id);
-        break;
+    // 兼容无 couple_id 的旧数据或作者将问答条目改为 private/public：
+    // 严格限定在条目作者本人参与的那一对作答记录内，绝不跨用户返回其他情侣的答案。
+    const own = conn
+      .prepare('SELECT user_id, answer, couple_id FROM question_answers WHERE question_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1')
+      .get(q.id, authorId) as { user_id: number; answer: string; couple_id: number | null } | undefined;
+    if (own) {
+      if (own.couple_id != null) {
+        answers = conn
+          .prepare('SELECT user_id, answer FROM question_answers WHERE question_id = ? AND couple_id = ? ORDER BY created_at')
+          .all(q.id, own.couple_id) as Array<{ user_id: number; answer: string }>;
+      } else {
+        const all = conn
+          .prepare('SELECT user_id, answer FROM question_answers WHERE question_id = ? AND user_id != ? ORDER BY created_at')
+          .all(q.id, authorId) as Array<{ user_id: number; answer: string }>;
+        const partner = all.find((b) => activeCoupleBetween(conn, authorId, b.user_id));
+        if (partner) answers = [own, partner];
       }
     }
   }
@@ -206,7 +216,20 @@ function questionOf(conn: Db, viewerId: number | null, refs: unknown, entryCoupl
   };
 }
 
-export function serializeEntry(conn: Db, viewerId: number | null, row: EntryRow, author?: UserBrief) {
+interface PreloadedEntryRelations {
+  tags?: string[];
+  attachments?: ReturnType<typeof attachmentsOf>;
+  reactions?: ReturnType<typeof reactionsOf>;
+  commentCount?: number;
+}
+
+export function serializeEntry(
+  conn: Db,
+  viewerId: number | null,
+  row: EntryRow,
+  author?: UserBrief,
+  preloaded?: PreloadedEntryRelations,
+) {
   const now = nowSec();
   const mode = entryViewMode(conn, viewerId, row, now);
   const brief = author ?? briefOf(conn, row.author_id);
@@ -253,18 +276,17 @@ export function serializeEntry(conn: Db, viewerId: number | null, row: EntryRow,
     ...base,
     title: row.title,
     content: row.content,
-    question: row.kind === 'question' ? questionOf(conn, viewerId, refs, row.couple_id) : null,
+    question: row.kind === 'question' ? questionOf(conn, viewerId, refs, row.couple_id, row.author_id) : null,
     mood: row.mood || null,
     location: locationOf(row),
     refs,
-    tags: tagsOf(conn, row.id),
-    attachments: attachmentsOf(conn, row.uid),
-    reactions: reactionsOf(conn, row.id, viewerId),
-    comment_count: row.kind === 'comment' ? 0 : commentCountOf(conn, row.uid),
+    tags: preloaded?.tags ?? tagsOf(conn, row.id),
+    attachments: preloaded?.attachments ?? attachmentsOf(conn, row.uid),
+    reactions: preloaded?.reactions ?? reactionsOf(conn, row.id, viewerId),
+    comment_count: row.kind === 'comment' ? 0 : (preloaded?.commentCount ?? commentCountOf(conn, row.uid)),
   };
 }
 
-const briefCache = new WeakMap<Db, Map<number, UserBrief>>();
 function briefOf(conn: Db, userId: number): UserBrief {
   const m = getUserBriefMap(conn, [userId]);
   const b = m.get(userId);
@@ -275,9 +297,112 @@ function briefOf(conn: Db, userId: number): UserBrief {
     : { uid: '', username: 'unknown', nickname: '已注销', avatar_attachment_uid: null, is_bot: false };
 }
 
+/** 批量序列化条目列表：固定 5 条查询拉齐作者/标签/附件/回应/评论数，消除每页 300+ 次 N+1 查询。 */
 function serializeMany(conn: Db, viewerId: number | null, rows: EntryRow[]) {
+  if (rows.length === 0) return [];
   const briefs = getUserBriefMap(conn, rows.map((r) => r.author_id));
-  return rows.map((r) => serializeEntry(conn, viewerId, r, briefs.get(r.author_id)));
+  const ids = rows.map((r) => r.id);
+  const uids = rows.map((r) => r.uid);
+  const idPh = ids.map(() => '?').join(',');
+  const uidPh = uids.map(() => '?').join(',');
+
+  const tagsMap = new Map<number, string[]>();
+  const tagRows = conn
+    .prepare(
+      `SELECT et.entry_id, t.name FROM entry_tags et JOIN tags t ON t.id = et.tag_id
+        WHERE et.entry_id IN (${idPh}) ORDER BY t.name ASC`,
+    )
+    .all(...ids) as Array<{ entry_id: number; name: string }>;
+  for (const t of tagRows) {
+    let arr = tagsMap.get(t.entry_id);
+    if (!arr) {
+      arr = [];
+      tagsMap.set(t.entry_id, arr);
+    }
+    arr.push(t.name);
+  }
+
+  const attMap = new Map<string, ReturnType<typeof attachmentsOf>>();
+  const attRows = conn
+    .prepare(
+      `SELECT entry_uid, uid, filename, mime_type, size_bytes, width, height, created_at
+         FROM attachments WHERE entry_uid IN (${uidPh}) ORDER BY id ASC`,
+    )
+    .all(...uids) as Array<{
+    entry_uid: string;
+    uid: string;
+    filename: string;
+    mime_type: string;
+    size_bytes: number;
+    width: number | null;
+    height: number | null;
+    created_at: number;
+  }>;
+  for (const a of attRows) {
+    let arr = attMap.get(a.entry_uid);
+    if (!arr) {
+      arr = [];
+      attMap.set(a.entry_uid, arr);
+    }
+    arr.push({
+      uid: a.uid,
+      filename: a.filename,
+      mime_type: a.mime_type,
+      size_bytes: a.size_bytes,
+      width: a.width,
+      height: a.height,
+      created_at: a.created_at,
+      url: `/api/v1/attachments/${a.uid}`,
+    });
+  }
+
+  const reactMap = new Map<number, ReturnType<typeof reactionsOf>>();
+  const reactRows = conn
+    .prepare(
+      `SELECT r.entry_id, r.stamp, r.user_id, u.uid AS user_uid, u.username, u.nickname, u.avatar_attachment_uid
+         FROM reactions r JOIN users u ON u.id = r.user_id
+        WHERE r.entry_id IN (${idPh}) ORDER BY r.created_at ASC`,
+    )
+    .all(...ids) as Array<{
+    entry_id: number;
+    stamp: string;
+    user_id: number;
+    user_uid: string;
+    username: string;
+    nickname: string;
+    avatar_attachment_uid: string | null;
+  }>;
+  for (const r of reactRows) {
+    let arr = reactMap.get(r.entry_id);
+    if (!arr) {
+      arr = [];
+      reactMap.set(r.entry_id, arr);
+    }
+    arr.push({
+      stamp: r.stamp,
+      user: { uid: r.user_uid, username: r.username, nickname: r.nickname || r.username, avatar_attachment_uid: r.avatar_attachment_uid },
+      mine: viewerId === r.user_id,
+    });
+  }
+
+  const countMap = new Map<string, number>();
+  const countRows = conn
+    .prepare(
+      `SELECT parent_uid, COUNT(*) AS n FROM entries
+        WHERE parent_uid IN (${uidPh}) AND kind = 'comment' AND deleted_at IS NULL
+        GROUP BY parent_uid`,
+    )
+    .all(...uids) as Array<{ parent_uid: string; n: number }>;
+  for (const c of countRows) countMap.set(c.parent_uid, c.n);
+
+  return rows.map((r) =>
+    serializeEntry(conn, viewerId, r, briefs.get(r.author_id), {
+      tags: tagsMap.get(r.id) ?? [],
+      attachments: attMap.get(r.uid) ?? [],
+      reactions: reactMap.get(r.id) ?? [],
+      commentCount: countMap.get(r.uid) ?? 0,
+    }),
+  );
 }
 
 export interface ListParams {
@@ -669,6 +794,23 @@ export function patchEntry(authorId: number, uid: string, input: PatchInput) {
     const row = getEntryByUid(conn, uid);
     if (!row || row.deleted_at !== null) throw new AppError('NOT_FOUND', '条目不存在');
     if (row.author_id !== authorId) throw new AppError('FORBIDDEN', '只有作者可以编辑');
+    if (row.kind === 'comment') {
+      if (
+        input.visibility !== undefined ||
+        input.state !== undefined ||
+        input.pinned !== undefined ||
+        input.locked_until !== undefined ||
+        input.refs !== undefined
+      ) {
+        throw new AppError('VALIDATION', '评论不支持修改可见性或元数据');
+      }
+    }
+    if (
+      input.refs !== undefined &&
+      (row.kind === 'question' || row.kind === 'wish_done' || row.kind === 'milestone')
+    ) {
+      throw new AppError('VALIDATION', '系统生成条目的关联信息不能修改');
+    }
     const sets: string[] = [];
     const args: unknown[] = [];
     const vis = input.visibility ?? row.visibility;
@@ -745,6 +887,7 @@ export function togglePin(authorId: number, uid: string, pinned: boolean) {
     if (row.author_id !== authorId) throw new AppError('FORBIDDEN', '只有作者可以置顶');
     if (row.kind === 'capsule' && pinned) throw new AppError('VALIDATION', '胶囊不能置顶');
     conn.prepare('UPDATE entries SET pinned = ?, updated_at_ms = ? WHERE id = ?').run(pinned ? 1 : 0, nowMs(), row.id);
+    recordChange({ entity: 'entry', entityUid: row.uid, op: 'upsert', authorId, coupleId: row.couple_id ?? null, visibility: row.visibility, actorId: authorId }, conn);
     return serializeEntry(conn, authorId, getEntryByUid(conn, uid)!);
   });
 }
@@ -764,6 +907,7 @@ export function addReaction(viewerId: number, entryUid: string, stamp: string) {
       stamp,
       nowSec(),
     );
+    recordChange({ entity: 'entry', entityUid: row.uid, op: 'upsert', authorId: row.author_id, coupleId: row.couple_id ?? null, visibility: row.visibility, actorId: viewerId }, conn);
     return { reactions: reactionsOf(conn, row.id, viewerId) };
   });
 }
@@ -773,7 +917,9 @@ export function removeReaction(viewerId: number, entryUid: string, stamp: string
     const conn = getDb();
     const row = getEntryByUid(conn, entryUid);
     if (!row || row.deleted_at !== null) throw new AppError('NOT_FOUND', '条目不存在');
+    if (!canInteractEntry(conn, viewerId, row, nowSec())) throw new AppError('NOT_FOUND', '条目不存在');
     conn.prepare('DELETE FROM reactions WHERE entry_id = ? AND user_id = ? AND stamp = ?').run(row.id, viewerId, stamp);
+    recordChange({ entity: 'entry', entityUid: row.uid, op: 'upsert', authorId: row.author_id, coupleId: row.couple_id ?? null, visibility: row.visibility, actorId: viewerId }, conn);
     return { reactions: reactionsOf(conn, row.id, viewerId) };
   });
 }

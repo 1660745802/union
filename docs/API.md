@@ -144,7 +144,8 @@
 - **附件上传幂等**：`POST /api/v1/attachments?client_id=<≤64>`（也可放表单字段，须在文件之前）；同一上传者同一 `client_id` 返回同一附件。迁移 `0009_attachments_client_solo.sql`，测试 `tests/api-gaps.test.ts`。
 - **对方增改安排的通知**：伴侣新增/修改安排推「加了/改了一个安排」，点击打开 `/calendar`；受「ta 发了新内容」开关控制。
 - **孤儿附件清理**：未挂条目、未作头像、创建超过 24 小时的附件由进程内调度器每小时清理（`purgeOrphanAttachments`，测试环境不启定时器）；客户端丢弃草稿时可 `DELETE /api/v1/attachments/:uid`。
-- **`GET /couple`**：`couple` 对象含 `uid, status, start_date, created_at, accepted_at, ended_at, partner(UserBrief|null), requested_by_me(bool), unbind_requested_by_me(bool), unbind_requested_at`，不返回 `requested_by` 的用户 id；客户端只用两个 `_by_me` 布尔判断方向。
+- **`GET /couple` 与 `PATCH /couple/start-date`**：`couple` 对象含 `uid, status, start_date, created_at, accepted_at, ended_at, partner(UserBrief|null), requested_by_me(bool), unbind_requested_by_me(bool), unbind_requested_at`，不返回 `requested_by` 的用户 id；客户端只用两个 `_by_me` 布尔判断方向。已绑定情侣任一方可调 `PATCH /api/v1/couple/start-date`（body `{ start_date: 'YYYY-MM-DD' }`，不允许未来日期）修改在一起日期，返回最新 `CoupleState`。
+- **小应用管理与能力撤销**：管理员可通过 `GET /api/v1/miniapps?all=1` 查看含已下架在内的全部小应用；用户可通过 `DELETE /api/v1/miniapps/:slug/grants/:capability` 撤销先前授予小应用的某项能力。
 - **单人模式**：`users.solo_mode`；`GET /api/v1/me` 返回 `solo_mode: boolean`，`PATCH /api/v1/me` 接受 `{ solo_mode: boolean }`。
 - **限流**：只计 `/api/` 下写接口与认证接口（`isLimitedRequest`），静态资源与 API 读请求豁免（`tests/rate-limit.test.ts`）。
 
@@ -171,8 +172,8 @@
 
 | 接口 | 说明 |
 |---|---|
-| `GET /api/v1/admin/ai/settings` | `{enabled, switch_on, base_url, model, daily_limit, api_key_set, api_key_masked, api_key_unreadable, helper_posts, source:{base_url,model,api_key,daily_limit:'db'\|'env'\|'none'/'default'}, used_today, unused_questions}` |
-| `PUT /api/v1/admin/ai/settings` | 可传 `{enabled?, base_url?, model?, daily_limit?(0..100000), api_key?, helper_posts?}`；`api_key` 不传=不改、空串=清空；`base_url` 仅 http/https；返回同 GET |
+| `GET /api/v1/admin/ai/settings` | `{enabled, switch_on, base_url, model, daily_limit, api_key_set, api_key_masked, api_key_unreadable, helper_posts, helper_comments, source:{base_url,model,api_key,daily_limit:'db'\|'env'\|'none'/'default'}, used_today, unused_questions}` |
+| `PUT /api/v1/admin/ai/settings` | 可传 `{enabled?, base_url?, model?, daily_limit?(0..100000), api_key?, helper_posts?, helper_comments?}`；`api_key` 不传=不改、空串=清空；`base_url` 仅 http/https（拦截云元数据与链路本地地址）；返回同 GET |
 | `POST /api/v1/admin/ai/test` | 用已保存配置发一句最短请求（总开关关着也能测），返回 `{ok, latency_ms, error?, model?}`；未配置 `error: 'not_configured'`；不占额度 |
 | `GET /api/v1/admin/ai/status` | `{enabled, used_today, failed_today, daily_limit, helper_posts, unused_questions}` |
 | `GET /api/v1/admin/ai/questions` | `{enabled, items:[{uid,text,disabled,used_days,created_at}], unused}`，仅 `source='ai'` 的题 |

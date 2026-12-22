@@ -64,11 +64,19 @@ function load(uid: string): Promise<string> {
   return p;
 }
 
+/** 退出登录或会话失效时彻底清空所有私有附件的 ObjectURL 缓存。 */
+export function clearMediaCache(): void {
+  for (const s of slots.values()) URL.revokeObjectURL(s.url);
+  slots.clear();
+  inflight.clear();
+}
+
 /** 响应式地拿到某个附件的 objectURL；失败时 state='error'，由调用方显示占位。 */
 export function useMediaUrl(uid: Ref<string>) {
   const url = ref<string | null>(null);
   const state = ref<'loading' | 'ready' | 'error'>('loading');
   let held: string | null = null;
+  let unmounted = false;
   function release(): void {
     if (held) {
       const s = slots.get(held);
@@ -84,7 +92,10 @@ export function useMediaUrl(uid: Ref<string>) {
     const id = uid.value;
     try {
       const u = await load(id);
-      if (id !== uid.value) return; // 期间 uid 已变
+      if (unmounted || id !== uid.value) {
+        trimIdle();
+        return; // 组件已卸载或 uid 已变
+      }
       const s = slots.get(id);
       if (!s) throw new Error('evicted');
       s.refs++;
@@ -92,10 +103,13 @@ export function useMediaUrl(uid: Ref<string>) {
       url.value = u;
       state.value = 'ready';
     } catch {
-      if (id === uid.value) state.value = 'error';
+      if (!unmounted && id === uid.value) state.value = 'error';
     }
   }
   watch(uid, run, { immediate: true });
-  onBeforeUnmount(release);
+  onBeforeUnmount(() => {
+    unmounted = true;
+    release();
+  });
   return { url, state, retry: run };
 }

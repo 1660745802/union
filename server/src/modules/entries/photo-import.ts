@@ -1,6 +1,6 @@
 import { getDb } from '../../kernel/db/index.js';
 import { AppError } from '../../kernel/errors.js';
-import { activeCoupleOf, type Visibility } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf, type Visibility } from '../../kernel/access/index.js';
 import { dayKey } from '../../kernel/calendar.js';
 import { getAttachmentRow } from '../media/service.js';
 import { createEntry } from './service.js';
@@ -63,7 +63,7 @@ export function importOldPhotos(userId: number, input: PhotoImportInput) {
 
   // 默认情侣可见；未绑定情侣时自动落到私有（与创建条目的退化规则一致）
   let visibility: Visibility = input.visibility ?? 'couple';
-  if (visibility === 'couple' && activeCoupleOf(getDb(), userId) === null) {
+  if (visibility === 'couple' && effectiveActiveCoupleOf(getDb(), userId) === null) {
     if (input.visibility === 'couple') throw new AppError('COUPLE_NOT_ACTIVE', '还没有绑定情侣：绑定后才能把照片设为「情侣可见」');
     visibility = 'private';
   }

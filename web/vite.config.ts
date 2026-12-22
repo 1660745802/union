@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: process.env.VITE_API_TARGET ?? 'http://localhost:3100', changeOrigin: true },
       '/sdk': { target: process.env.VITE_API_TARGET ?? 'http://localhost:3100', changeOrigin: true },
+      '/miniapps': { target: process.env.VITE_API_TARGET ?? 'http://localhost:3100', changeOrigin: true },
     },
   },
   build: { outDir: 'dist', sourcemap: false },

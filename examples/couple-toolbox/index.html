@@ -110,7 +110,7 @@
   var docRev = 0;
   var tab = 'todo';
 
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function say(el, t, err) { el.textContent = t || ''; el.className = err ? 'msg err' : 'msg'; }
   function nameOf(uid) { return uid === me.uid ? '我' : (names[uid] || 'ta'); }
   function normalize(d) {
@@ -160,10 +160,10 @@
     var items = doc.todo.slice().sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || b.at - a.at; });
     $('todoList').innerHTML = items.length ? items.map(function (it) {
       return '<li class="' + (it.done ? 'done' : '') + '">' +
-        '<button class="chk" type="button" data-act="todo-toggle" data-id="' + it.id + '" aria-label="' + (it.done ? '取消完成' : '完成') + '">' + (it.done ? '✓' : '') + '</button>' +
+        '<button class="chk" type="button" data-act="todo-toggle" data-id="' + esc(it.id) + '" aria-label="' + (it.done ? '取消完成' : '完成') + '">' + (it.done ? '✓' : '') + '</button>' +
         '<span class="txt">' + esc(it.text) + '</span>' +
         '<span class="who">' + esc(nameOf(it.by)) + '</span>' +
-        '<button class="del" type="button" data-act="todo-del" data-id="' + it.id + '">删</button></li>';
+        '<button class="del" type="button" data-act="todo-del" data-id="' + esc(it.id) + '">删</button></li>';
     }).join('') : '<div class="empty">清单还是空的，写下第一个想一起做的事吧。</div>';
   }
   function tzList() {
@@ -208,8 +208,8 @@
       var label = { idea: '想去', plan: '已计划', done: '去过啦' }[it.status] || '想去';
       return '<li><span class="tag">' + label + '</span><span class="txt">' + esc(it.name) + '</span>' +
         '<span class="who">' + esc(nameOf(it.by)) + '</span>' +
-        '<button class="del" type="button" data-act="trip-next" data-id="' + it.id + '">改状态</button>' +
-        '<button class="del" type="button" data-act="trip-del" data-id="' + it.id + '">删</button></li>';
+        '<button class="del" type="button" data-act="trip-next" data-id="' + esc(it.id) + '">改状态</button>' +
+        '<button class="del" type="button" data-act="trip-del" data-id="' + esc(it.id) + '">删</button></li>';
     }).join('') : '<div class="empty">还没有目的地，先写一个两个人都想去的地方。</div>';
   }
   function render() { renderTodo(); renderMeet(); renderTrip(); }

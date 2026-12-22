@@ -3,6 +3,21 @@
 // 插画来自 web/src/assets/art/（命名见 docs/design/ART-ASSETS.md），缺图时优雅降级为无图。
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+import artEmptyMemories from '../assets/art/empty-memories.webp';
+import artEmptyPlaza from '../assets/art/empty-plaza.webp';
+import artEmptyTimeline from '../assets/art/empty-timeline.webp';
+import artEmptyWishes from '../assets/art/empty-wishes.webp';
+import artLogoMark from '../assets/art/logo-mark.webp';
+import artQuestion from '../assets/art/question.webp';
+
+const EMPTY_ARTS: Record<string, string> = {
+  'empty-memories': artEmptyMemories,
+  'empty-plaza': artEmptyPlaza,
+  'empty-timeline': artEmptyTimeline,
+  'empty-wishes': artEmptyWishes,
+  'logo-mark': artLogoMark,
+  question: artQuestion,
+};
 
 const props = withDefaults(
   defineProps<{
@@ -19,8 +34,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ action: []; secondary: [] }>();
 const router = useRouter();
-const arts = import.meta.glob('../assets/art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
-const artSrc = computed(() => (props.art ? arts[`../assets/art/${props.art}.webp`] : undefined));
+const artSrc = computed(() => (props.art ? EMPTY_ARTS[props.art] : undefined));
 function onAction(): void {
   if (props.actionTo) void router.push(props.actionTo);
   emit('action');

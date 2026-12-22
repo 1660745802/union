@@ -168,6 +168,8 @@ class PendingQueue @Inject constructor(
             try {
                 sendOp(api, op)
                 sent++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 when (val f = classifySendError(e, hasSession)) {
                     is SendFailure.Permanent -> dao.markFailed(op.clientId, f.message.take(120))
@@ -192,6 +194,8 @@ class PendingQueue @Inject constructor(
         val api = runCatching { apiProvider.api() }.getOrNull() ?: return@withLock null
         try {
             sendOp(api, op)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             when (val f = classifySendError(e, hasSession = session.current() != null)) {
                 is SendFailure.Permanent -> {

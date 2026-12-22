@@ -309,6 +309,7 @@ fun MeScreen(
             }
 
             items(state.trash, key = { it.uid }) { e ->
+                var confirmPurge by remember(e.uid) { mutableStateOf(false) }
                 UnionCard {
                     Row {
                         Column(Modifier.weight(1f)) {
@@ -316,7 +317,21 @@ fun MeScreen(
                             MutedText(timeAgo(e.occurredAt))
                         }
                         TextButton(onClick = { vm.restore(e.uid) }) { Text("恢复") }
-                        TextButton(onClick = { vm.purge(e.uid) }) { Text("彻底删除") }
+                        TextButton(onClick = { confirmPurge = true }) { Text("彻底删除") }
+                    }
+                }
+                if (confirmPurge) {
+                    com.union.core.designsystem.UnionAlertDialog(
+                        title = "彻底删除这一页？",
+                        onDismissRequest = { confirmPurge = false },
+                        confirmLabel = "彻底删除",
+                        onConfirm = {
+                            confirmPurge = false
+                            vm.purge(e.uid)
+                        },
+                        danger = true,
+                    ) {
+                        MutedText("删除后无法恢复，关联照片也会一并移除。")
                     }
                 }
             }
@@ -355,7 +370,7 @@ fun MeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x2)) {
                             Text("版本", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold, color = Union.colors.ink)
                             MutedText("当前版本 ${vm.appVersionName.ifBlank { "未知" }}")
                         }
@@ -375,7 +390,22 @@ fun MeScreen(
 
             item { Spacer(Modifier.height(12.dp)) }
             item {
-                UnionButton("退出登录", onClick = vm::logout, style = UnionButtonStyle.Danger, modifier = Modifier.fillMaxWidth())
+                var confirmLogout by remember { mutableStateOf(false) }
+                UnionButton("退出登录", onClick = { confirmLogout = true }, style = UnionButtonStyle.Danger, modifier = Modifier.fillMaxWidth())
+                if (confirmLogout) {
+                    com.union.core.designsystem.UnionAlertDialog(
+                        title = "退出登录？",
+                        onDismissRequest = { confirmLogout = false },
+                        confirmLabel = "退出",
+                        onConfirm = {
+                            confirmLogout = false
+                            vm.logout()
+                        },
+                        danger = true,
+                    ) {
+                        MutedText("退出后会清掉本机缓存，下次需要重新登录。")
+                    }
+                }
             }
             item { Spacer(Modifier.height(20.dp)) }
         }
@@ -727,12 +757,19 @@ private fun DefaultVisibilityCard(
                 color = c.ink2,
             )
         }
-        val options = listOf(
-            // 未绑定时不出现「情侣」：只留只有自己能看的档位
-            "private" to "只有自己",
-            "private" to "私密",
-            "public" to "公开",
-        )
+        val options = if (bound) {
+            listOf(
+                "couple" to "情侣",
+                "private" to "私密",
+                "public" to "公开",
+            )
+        } else {
+            // 未绑定时不出现「情侣」
+            listOf(
+                "private" to "只有自己",
+                "public" to "公开",
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),

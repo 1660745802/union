@@ -1,10 +1,12 @@
 import { getDb, tx } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
+import { dayKey } from '../../kernel/calendar.js';
 import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
 import { bumpRev, recordChange } from '../../kernel/sync.js';
 import { findUserByUid, findUserById, userBrief, type UserRow } from '../../kernel/users.js';
 import { activeCoupleOf, isBlockedEitherWay } from '../../kernel/access/index.js';
+import { disconnectUser } from '../miniapps/service.js';
 
 type CoupleRow = {
   id: number;
@@ -111,11 +113,12 @@ function acceptCoupleTx(userId: number, coupleUid: string, startDate?: string) {
     throw new AppError('COUPLE_EXISTS', '其中一方已绑定其他情侣');
   }
   const now = nowSec();
+  const effectiveStartDate = startDate ?? dayKey(now);
   // 互斥索引兜底
   try {
     db.prepare(
-      `UPDATE couples SET status = 'active', accepted_at = ?, start_date = COALESCE(?, date(?, 'unixepoch')) WHERE id = ?`,
-    ).run(now, startDate ?? null, now, c.id);
+      `UPDATE couples SET status = 'active', accepted_at = ?, start_date = ? WHERE id = ?`,
+    ).run(now, effectiveStartDate, c.id);
   } catch (e) {
     const msg = String((e as Error).message);
     if (msg.includes('UNIQUE') || msg.includes('COUPLE_EXISTS')) throw new AppError('COUPLE_EXISTS', '其中一方已绑定其他情侣');
@@ -187,6 +190,8 @@ export function confirmUnbind(userId: number, coupleUid: string, downgradeMine =
       if (u) recordChange({ entity: 'profile', entityUid: u.uid, op: 'upsert', authorId: c.requested_by, coupleId: c.id, actorId: userId });
     }
     const downgraded = downgradeMine ? downgradeCoupleEntries(db, userId, c.id) : 0;
+    disconnectUser(c.user_a_id);
+    disconnectUser(c.user_b_id);
     return { ok: true as const, ended: true as const, downgraded };
   });
 }
@@ -232,6 +237,8 @@ export function blockUser(userId: number, targetUid: string) {
       nowSec(),
     );
     bumpRev(db);
+    disconnectUser(userId);
+    disconnectUser(target.id);
     return { ok: true };
   });
 }
@@ -243,7 +250,25 @@ export function unblockUser(userId: number, targetUid: string) {
     if (!target) throw new AppError('NOT_FOUND', '用户不存在');
     db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').run(userId, target.id);
     bumpRev(db);
+    disconnectUser(userId);
+    disconnectUser(target.id);
     return { ok: true };
+  });
+}
+
+/** 修改当前绑定情侣的「在一起日期」（双方任一方可修改，同步触发变更记录）。 */
+export function updateCoupleStartDate(userId: number, startDate: string) {
+  return tx(() => {
+    const db = getDb();
+    const active = activeCoupleOf(db, userId);
+    if (!active) throw new AppError('COUPLE_NOT_ACTIVE', '还没有绑定情侣');
+    db.prepare(`UPDATE couples SET start_date = ? WHERE id = ?`).run(startDate, active.id);
+    const updated = db.prepare('SELECT * FROM couples WHERE id = ?').get(active.id) as CoupleRow;
+    for (const uid of [updated.user_a_id, updated.user_b_id]) {
+      const u = findUserById(db, uid);
+      if (u) recordChange({ entity: 'profile', entityUid: u.uid, op: 'upsert', authorId: uid, coupleId: updated.id, actorId: userId });
+    }
+    return { couple: coupleDto(updated, userId) };
   });
 }
 

@@ -14,7 +14,7 @@ export interface UserBrief {
 export interface Me extends UserBrief {
   bio: string;
   created_at: number;
-  role: 'admin' | 'member';
+  role: 'admin' | 'member' | 'bot';
   status: 'active' | 'disabled';
   default_visibility: Visibility;
   solo_mode?: boolean;
@@ -34,11 +34,20 @@ export interface Attachment {
 
 export interface Reaction {
   stamp: string;
+  /** 服务端标准结构：{ stamp, user: UserBrief, mine: boolean } */
+  user?: UserBrief;
+  mine?: boolean;
+  /** 兼容历史扁平结构 */
   user_id?: number;
-  user_uid: string;
-  username: string;
-  nickname: string;
-  avatar_attachment_uid: string | null;
+  user_uid?: string;
+  username?: string;
+  nickname?: string;
+  avatar_attachment_uid?: string | null;
+}
+
+export interface EntryQuestion {
+  text: string;
+  answers: Array<{ author: UserBrief; answer: string }>;
 }
 
 export interface Entry {
@@ -58,6 +67,7 @@ export interface Entry {
   viewer_can_edit: boolean;
   title: string | null;
   content: string | null;
+  question?: EntryQuestion | null;
   mood: string | null;
   location: { name: string | null; lat: number | null; lng: number | null } | null;
   refs: unknown;

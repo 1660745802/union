@@ -76,6 +76,19 @@ function validBaseUrl(raw: string): string {
     throw new AppError('VALIDATION', 'AI 地址格式不正确，应以 http:// 或 https:// 开头');
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new AppError('VALIDATION', 'AI 地址只支持 http / https');
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  // 拦截云厂商元数据与链路本地地址（防 SSRF 探测云凭证），仍保留 127.0.0.1/局域网自建网关可用性
+  if (
+    host === 'metadata' ||
+    host === 'metadata.google.internal' ||
+    host === 'metadata.goog' ||
+    host.startsWith('169.254.') ||
+    host.startsWith('fe80:') ||
+    host === 'fd00:ec2::254' ||
+    host === '100.100.100.200'
+  ) {
+    throw new AppError('VALIDATION', '不允许将 AI 地址指向云元数据或链路本地地址');
+  }
   return raw.replace(/\/+$/, '');
 }
 

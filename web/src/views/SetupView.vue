@@ -38,7 +38,7 @@ async function submit(): Promise<void> {
 <template>
   <div class="auth">
     <h1 class="h">初始化并集</h1>
-    <p class="muted">创建第一个账号，它会成为站点管理员。注册方式、邀请码之后在「管理」里调整。</p>
+    <p class="muted">创建第一个账号，它会成为站点管理员。用户、邀请码与站点功能之后在「管理」里调整（注册方式通过环境变量 ALLOW_REGISTRATION 配置）。</p>
 
     <form class="card form" @submit.prevent="submit">
       <label class="label">管理员账号</label>

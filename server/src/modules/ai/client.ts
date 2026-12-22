@@ -78,9 +78,15 @@ function envLimit(env: NodeJS.ProcessEnv): number {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_DAILY_LIMIT;
 }
 
+let cachedDerivedKey: { secret: string; key: Buffer } | null = null;
+
 /** 用 JWT_SECRET 派生的 32 字节密钥（HKDF-SHA256），换了 JWT_SECRET 旧密文就解不开。 */
 function secretKey(): Buffer {
-  return Buffer.from(hkdfSync('sha256', config().jwtSecret, 'union-ai-settings', 'api-key-v1', 32));
+  const s = config().jwtSecret;
+  if (cachedDerivedKey && cachedDerivedKey.secret === s) return cachedDerivedKey.key;
+  const key = Buffer.from(hkdfSync('sha256', s, 'union-ai-settings', 'api-key-v1', 32));
+  cachedDerivedKey = { secret: s, key };
+  return key;
 }
 
 /** AES-256-GCM：base64(iv12 | tag16 | 密文)。空串不加密，返回空串。 */
@@ -117,18 +123,42 @@ export interface ResolvedSettings {
   source: { base_url: 'db' | 'env' | 'none'; model: 'db' | 'env' | 'none'; api_key: 'db' | 'env' | 'none'; daily_limit: 'db' | 'env' | 'default' };
 }
 
+let decryptedKeyCache: { enc: string; secret: string; plain: string | null } | null = null;
+
+export function invalidateAiSettingsCache(): void {
+  decryptedKeyCache = null;
+}
+
 export function resolveSettings(env: NodeJS.ProcessEnv = process.env): ResolvedSettings {
-  const dbBase = getSetting(CFG_KEYS.baseUrl);
-  const dbModel = getSetting(CFG_KEYS.model);
-  const dbLimit = getSetting(CFG_KEYS.dailyLimit);
-  const dbKey = getSetting(CFG_KEYS.apiKeyEnc);
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT key, value FROM ai_settings WHERE key IN (?, ?, ?, ?, ?)`,
+    )
+    .all(CFG_KEYS.baseUrl, CFG_KEYS.model, CFG_KEYS.dailyLimit, CFG_KEYS.enabled, CFG_KEYS.apiKeyEnc) as Array<{
+    key: string;
+    value: string;
+  }>;
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const dbBase = map.get(CFG_KEYS.baseUrl) ?? null;
+  const dbModel = map.get(CFG_KEYS.model) ?? null;
+  const dbLimit = map.get(CFG_KEYS.dailyLimit) ?? null;
+  const dbKey = map.get(CFG_KEYS.apiKeyEnc) ?? null;
+  const dbEnabled = map.get(CFG_KEYS.enabled) ?? null;
   const envBase = (env.AI_BASE_URL ?? '').trim().replace(/\/+$/, '');
   const envModel = (env.AI_MODEL ?? '').trim();
   const envKey = (env.AI_API_KEY ?? '').trim();
   let apiKey = envKey;
   let keyUnreadable = false;
   if (dbKey !== null) {
-    const plain = decryptSecret(dbKey);
+    const secret = config().jwtSecret;
+    let plain: string | null;
+    if (decryptedKeyCache && decryptedKeyCache.enc === dbKey && decryptedKeyCache.secret === secret) {
+      plain = decryptedKeyCache.plain;
+    } else {
+      plain = decryptSecret(dbKey);
+      decryptedKeyCache = { enc: dbKey, secret, plain };
+    }
     apiKey = plain ?? '';
     keyUnreadable = plain === null;
   }
@@ -138,7 +168,7 @@ export function resolveSettings(env: NodeJS.ProcessEnv = process.env): ResolvedS
     model: dbModel ?? envModel,
     dailyLimit: dbLimit !== null ? Math.max(0, Number.parseInt(dbLimit, 10) || 0) : envLimit(env),
     apiKey,
-    switchOn: getSetting(CFG_KEYS.enabled) !== 'off',
+    switchOn: dbEnabled !== 'off',
     keyUnreadable,
     source: {
       base_url: dbBase !== null ? 'db' : envBase ? 'env' : 'none',
@@ -297,6 +327,7 @@ export function setSetting(key: string, value: string): void {
   getDb()
     .prepare('INSERT INTO ai_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, value);
+  invalidateAiSettingsCache();
 }
 
 export function jobDone(job: string, period: string): boolean {

@@ -69,7 +69,7 @@ function ym(d) { return d.getFullYear() * 100 + d.getMonth() + 1; }
 function shift(m, n) { var y = Math.floor(m / 100), mo = m % 100 - 1 + n; return (y + Math.floor(mo / 12)) * 100 + ((mo % 12) + 12) % 12 + 1; }
 function yuan(c) { return '¥' + (c / 100).toFixed(2); }
 function say(t, err) { var el = $('msg'); el.textContent = t || ''; el.className = err ? 'err' : ''; }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function parseState(st) {
   data = {}; names = {};
   var s = (st && st.state) || {};
@@ -112,8 +112,8 @@ function render() {
   $('list').innerHTML = rows.length ? rows.map(function (x) {
     var d = new Date(x.r.t), mine = x.u === me.uid;
     var who = mine ? '我' : (names[x.u] || 'ta');
-    return '<li><span class="dot d' + idx(x.u) + '" aria-hidden="true">' + esc(who.slice(0, 1)) + '</span><div class="meta"><div>' + esc(x.r.n || '一笔') + '</div><small>' + who + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div><span class="amt">' + yuan(x.r.c) + '</span>' +
-      (mine ? '<button class="link" data-del="' + x.r.id + '">删除</button>' : '') + '</li>';
+    return '<li><span class="dot d' + idx(x.u) + '" aria-hidden="true">' + esc(who.slice(0, 1)) + '</span><div class="meta"><div>' + esc(x.r.n || '一笔') + '</div><small>' + esc(who) + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</small></div><span class="amt">' + yuan(x.r.c) + '</span>' +
+      (mine ? '<button class="link" data-del="' + esc(x.r.id) + '">删除</button>' : '') + '</li>';
   }).join('') : '<div class="empty">这个月还没有记录。花了一笔就记一下。</div>';
 }
 async function save(m, mut) {

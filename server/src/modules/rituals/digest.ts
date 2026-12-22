@@ -9,7 +9,7 @@
 import { getDb } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
 import { dayKey } from '../../kernel/calendar.js';
-import { activeCoupleOf, type Visibility } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf, type Visibility } from '../../kernel/access/index.js';
 import { entryScope } from '../../kernel/access/scope.js';
 import { getUserBriefMap } from '../../kernel/users.js';
 
@@ -164,7 +164,7 @@ export function pickQuarterPhotos(rows: DigestPhoto[]): string[] {
 export function periodDigest(userId: number, range: { from: number; to: number }, opts: { clip?: (raw: string) => string } = {}): PeriodDigest {
   const conn = getDb();
   const now = nowSec();
-  const couple = activeCoupleOf(conn, userId);
+  const couple = effectiveActiveCoupleOf(conn, userId);
   let coupleId: number | null = null;
   let userAId = userId;
   let userBId: number | null = null;

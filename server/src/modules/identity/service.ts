@@ -10,8 +10,10 @@ import { revokeAllForUser } from '../../kernel/auth/tokens.js';
 import { findUserById, findUserByUsername, toPublicUser, type UserRow } from '../../kernel/users.js';
 import { VISIBILITIES, type Visibility } from '../../kernel/access/index.js';
 import { issueTokenPair, rotateRefreshToken, revokeRefreshFamily, type IssuedTokens } from '../../kernel/auth/tokens.js';
+import { disconnectUser } from '../miniapps/service.js';
 
 const BCRYPT_COST = 10;
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('union-timing-equalizer-dummy', BCRYPT_COST);
 export const USERNAME_RE = /^[a-zA-Z0-9_]{2,32}$/;
 
 function hashPassword(pw: string): string {
@@ -110,8 +112,10 @@ export function register(input: { username: string; password: string; nickname?:
 export function login(username: string, password: string) {
   const db = getDb();
   const user = findUserByUsername(db, username);
-  // 统一错误文案，避免枚举用户名
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  // 无论账号是否存在均执行一次 bcrypt 对比，抹平响应耗时差异，防用户名枚举时间侧信道
+  const hash = user ? user.password_hash : DUMMY_PASSWORD_HASH;
+  const matched = verifyPassword(password, hash);
+  if (!user || !matched) {
     throw new AppError('AUTH_INVALID', '用户名或密码错误');
   }
   if (user.status !== 'active') throw new AppError('USER_DISABLED', '账号已被停用');
@@ -194,6 +198,7 @@ export function changePassword(userId: number, currentPassword: string, newPassw
       userId,
     );
     revokeAllForUser(userId);
+    disconnectUser(userId);
     return { ok: true };
   });
 }
@@ -325,7 +330,11 @@ export function setUserStatus(adminId: number, userUid: string, status: 'active'
       nowSec(),
       user.id,
     );
-    if (status === 'disabled') revokeAllForUser(user.id);
+    if (status === 'disabled') {
+      revokeAllForUser(user.id);
+      disconnectUser(user.id);
+    }
+    bumpRev(db);
     recordChange({ entity: 'profile', entityUid: user.uid, op: 'upsert', authorId: user.id, actorId: adminId });
     return toPublicUser(findUserById(db, user.id)!, true);
   });
@@ -347,12 +356,14 @@ export function adminResetPassword(adminId: number, userUid: string, newPassword
     const db = getDb();
     const user = db.prepare('SELECT * FROM users WHERE uid = ?').get(userUid) as UserRow | undefined;
     if (!user) throw new AppError('NOT_FOUND', '用户不存在');
+    if (user.role === 'bot') throw new AppError('FORBIDDEN', '不能重置系统小助手的密码');
     db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = ? WHERE id = ?').run(
       hashPassword(newPassword),
       nowSec(),
       user.id,
     );
     revokeAllForUser(user.id);
+    disconnectUser(user.id);
     return { ok: true };
   });
 }

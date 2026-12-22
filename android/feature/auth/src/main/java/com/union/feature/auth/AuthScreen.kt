@@ -185,7 +185,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                         .fillMaxWidth()
                                         .heightIn(min = 44.dp)
                                         .clip(RoundedCornerShape(Union.radius.pill))
-                                        .background(c.a)
+                                        .background(c.aInk)
                                         .clickable { vm.setServerUrl(url) },
                                     contentAlignment = Alignment.Center,
                                 ) {

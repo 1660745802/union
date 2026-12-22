@@ -23,7 +23,7 @@
 - A1 注册（邀请码/开放）、登录、登出、刷新令牌（轮换；重用则撤销整族）、修改密码（`token_version++` 踢出其他设备）。
 - A2 资料：昵称、用户名（唯一）、头像、简介、`default_visibility`。
 - A3 个人主页 `/u/:username`：接口需登录（`GET /api/v1/users/:username` 未登录 401，页面跳登录），显示对方**对我可见**的条目与公开统计；被屏蔽时只返回最小资料（`relation: 'blocked'`，不含条目与统计），不暴露关系细节。
-- A4 管理端：用户列表、停用/启用、重置密码；邀请码管理（可看全部）；注册模式切换；小助手设置（见 O4）。无角色调整（唯一管理员）。
+- A4 管理端：用户列表、停用/启用、重置密码；邀请码管理（可看全部）；小助手设置（见 O4）。注册模式由环境变量 `ALLOW_REGISTRATION` 配置；无角色调整（唯一管理员）。
 
 ### 4.2 条目（帖子）与回应（E）
 - E1 条目字段：`uid`、作者、`title?`、`content`、`occurred_at`、`created_at/updated_at`、`visibility`、`kind`（`memo | capsule | question | milestone | wish_done | plan | comment`）、`pinned`、`state`（`normal | archived | deleted`）、`parent_uid?`（评论/批注）、`location?`、`mood?`、`locked_until?`、`source`（`web | android | import | system | ai | miniapp`）、`source_uid`、`couple_id`（couple 级条目归属的那段关系）。
@@ -34,7 +34,7 @@
 - E6 筛选：作者、日期/月份/某天、标签、关键词、类型、置顶。
 
 ### 4.3 附件与媒体（M）
-- M1 图片/音视频附件上传；图片生成缩略图（WebP），读取 EXIF 时间与 GPS 回填位置；大图按需变体。
+- M1 图片/音视频附件上传；JPEG 上传解析 EXIF 拍摄时间（不解析 GPS，见 §7.3）；流式读取并支持 Range 分片。
 - M2 取流必须鉴权（继承所属条目可见性）；未挂载附件的上传者可见。
 - M3 附件存储本地目录，可备份。
 
@@ -57,10 +57,10 @@
   - 授权规则：服务端对全部能力接口强制 `requireGrant`（`storage`/`scores`/`realtime`/`photos`/`timeline`）；宿主调用前先确保已授权：Android 对 `photos`/`timeline`/`notify` 弹确认（`SENSITIVE_CAPS`），其余自动记录授权；Web 对基础能力静默记录授权，敏感能力弹授权抽屉。
 - P5 **实时**：SSE（Bearer 鉴权，房间=小应用+情侣作用域）；消息不落库，≤4KB/条、每用户每房间 5 秒 ≤20 条；每房间 ≤8 连接、全实例 ≤200 连接；在线人数广播。
 - P6 **上架约束**：小应用之间、小应用与核心数据之间隔离；对局史/分数按 `couple_id` 隔离；未绑定情侣时仅展示单机小工具。
-- P7 **示例**：现有 `examples/`：`couple-toolbox`（双人工具箱：共同清单/见面时差/旅行计划，storage + realtime 实时同步 + haptic）、`love-ledger`、`good-morning-night`；原五子棋/翻牌/转盘三个小游戏已移除；提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
+- P7 **示例**：现有 `examples/`：`couple-toolbox`（双人工具箱：共同清单/见面时差/旅行计划，storage + realtime 实时同步 + haptic）、`love-ledger`、`good-morning-night`（早晚安打卡墙）；原五子棋/翻牌/转盘三个小游戏已移除；提供模板与打包脚本，允许移植第三方开源小游戏（按开源许可署名）。
 
 ### 4.6 数据导出（I）
-- I1 用户导出自己的全部条目与附件（`/api/v1/export`、`/api/v1/import`）——**v1 必做**（M2，见 §7）；流式 zip 导出包只含本人内容，可在新实例按 `client_id`/`uid` 去重还原（`couple` 降级为 `private`，`public` 保留，`private` 不变）。
+- I1 用户导出与还原自己的全部条目与附件（`/api/v1/export`、`/api/v1/import`）——**v1 必做**（M2，见 §7）；流式 zip 导出包只含本人内容，可在 Web「我 → 数据导出与还原」或接口按 `client_id`/`uid` 去重还原（`couple` 降级为 `private`，`public` 保留，`private` 不变）。
 - I2 管理员整库备份：复制 SQLite 文件与 `uploads/` 目录（运维手段，无 API）。
 
 ### 4.7 同步与实时（S）
@@ -71,13 +71,13 @@
 
 ### 4.8 Web 与 Android 客户端（C）
 - C1 Web（Vue 3 + Vite + TS，PWA，移动优先）：路由见 `web/src/router/` 与 design/SCREENS.md；含管理页、小应用宿主；未登录只能访问登录/注册与公开页。
-- C2 Android（Kotlin + Compose，多模块，minSdk 26）：登录/注册（邀请码）、关系页（绑定/解绑、屏蔽）、底栏 4 项（今天/日历/工具箱/我们）+ 居中「写一页」，「我」在右上头像；原「回忆」并入「今天」与「日历」）、发布页（三档可见性选择器、拍照、上传队列）、Glance 小组件、系统分享直达、**MiniappActivity 小应用容器**。
+- C2 Android（Kotlin + Compose，多模块，minSdk 26）：登录/注册（邀请码）、关系页（绑定/解绑、屏蔽与取消屏蔽）、底栏 4 项（今天/日历/工具箱/我们）+ 居中「写一页」，「我」在右上头像；原「回忆」并入「今天」与「日历」（日历支持选中日安排与记录浏览）、发布页（三档可见性选择器、拍照、上传队列）、条目详情支持正文编辑与可见性调整、Glance 小组件、系统分享直达、**MiniappActivity 小应用容器**。
 - C3 通知（可选，ntfy 或 WebPush），**仅 3 类，均可单独关闭**：① 伴侣新内容（仅 `couple` 级）② 纪念日临近 ③ 胶囊解锁。评论、印章、每日一问、绑定请求、小应用通知等不推送。
 
 ### 4.9 运维与管理（O）
 - O1 Docker 多阶段构建 + `docker compose`（端口 3100，数据卷 `${UNION_DATA_DIR:-~/.union}`，HEALTHCHECK）。
 - O2 环境变量（`.env.example`；详见 ARCHITECTURE.md §10）：部署用 `UNION_PORT`（compose 映射为容器内 `PORT`，默认 3100）、`UNION_DATA_DIR`、`JWT_SECRET`、`TZ`、`ALLOW_REGISTRATION`、`SITE_NAME`、`SITE_URL`、`CORS_ORIGINS`、`NTFY_URL?`、`NTFY_TOKEN?`、`RATE_LIMIT?`、`RATE_LIMIT_MAX?`、`AI_BASE_URL?`、`AI_API_KEY?`、`AI_MODEL?`、`AI_DAILY_LIMIT?`（AI 四项仅作小助手首次默认值）。
-- O3 管理后台：用户、邀请码、注册模式、小应用（上传/版本/回滚）、APK 发布（上传/停用）、备份。
+- O3 管理后台：用户、邀请码、小应用（上传/上下架/版本/回滚）、APK 发布（上传/列表/停用）、小助手设置与运营面板（注册模式由环境变量 `ALLOW_REGISTRATION` 控制）。
 - O4 小助手（服务端 AI，默认关闭）：管理员在 `/admin` 配置地址/Key（加密存库，只显示打码）/模型/每日上限/开关；普通用户没有任何 AI 设置或入口，界面不出现「AI」。只做服务器自己的事：每日一问补题、起笔提示库、通知文案变体、站务小助手在节日/节气发公开短帖（每天 ≤1 条，可关），并在广场公开帖下温和回帖（每天 ≤3 条，同一帖只回一次，可单独关）、管理员运营周报（只用聚合数字）、公开内容疑似广告/辱骂标记给管理员（不自动删）。全部后台批量生成、存库、离线读取，不在用户请求里调模型；模型不读情侣/私密/胶囊内容与附件；失败静默退回内置内容。生成内容管理员可停用。App 内不做 AI 出图。
 - O5 应用内更新（M7）：管理员在 `/admin` 上传 APK（`POST /api/v1/admin/releases`，`version_code` 必须递增）；`GET /api/v1/app/latest` 返回最新未停用版本；`GET /api/v1/app/releases/:code.apk` 免登录、支持 Range。Android 在「我」页顶部提示（今天页不弹窗、不强制更新），用系统 DownloadManager 下载、校验 sha256 后调起系统安装器。接口见 [API.md §11](API.md)。
 

@@ -8,9 +8,8 @@ import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import { formatDateWd } from '../composables/time.js';
 import { relationshipStatus, useRelationship, type RelationshipStatus } from '../composables/relationship.js';
-import heroWash from '../assets/art/empty-timeline.webp';
+import heroWash from '../assets/art/hero-wash.webp';
 import bindStep1 from '../assets/art/bind-step1.webp';
-import anniversaryArt from '../assets/art/anniversary.webp';
 import heroSoloArt from '../assets/art/hero-solo-mode.webp';
 import Avatar from './Avatar.vue';
 
@@ -373,12 +372,22 @@ defineExpose({ reload: load });
 }
 .ring.other {
   margin-left: -10px;
-  animation-direction: reverse;
+  animation-name: heroInRight;
 }
 @keyframes heroIn {
   from {
     opacity: 0;
     transform: translateX(-10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes heroInRight {
+  from {
+    opacity: 0;
+    transform: translateX(10px) scale(0.9);
   }
   to {
     opacity: 1;

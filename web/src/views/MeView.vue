@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, apiDelete, apiGet, apiPatch, apiPost, tokenStore } from '../api/client.js';
+import { api, apiDelete, apiGet, apiPatch, apiPost, apiRaw } from '../api/client.js';
 import type { Attachment, Entry, ListPage, Me, Visibility } from '../api/types.js';
 import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
@@ -12,6 +12,7 @@ import { visibilityPolicy } from '../composables/visibility.js';
 import Avatar from '../components/Avatar.vue';
 import NotificationSettings from '../components/NotificationSettings.vue';
 import InviteCard from '../components/InviteCard.vue';
+import { readStoredThemePref, saveAndApplyThemePref, type ThemePref } from '../composables/theme.js';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -137,30 +138,61 @@ const THEME_OPTS = [
   { v: 'light', label: '浅色' },
   { v: 'dark', label: '深色' },
 ] as const;
-const themePref = ref<'system' | 'light' | 'dark'>(
-  (() => {
-    try {
-      const v = window.localStorage.getItem('union.theme');
-      return v === 'dark' || v === 'light' ? v : 'system';
-    } catch {
-      return 'system';
-    }
-  })(),
-);
-function setThemePref(v: 'system' | 'light' | 'dark'): void {
+const themePref = ref<ThemePref>(readStoredThemePref());
+function setThemePref(v: ThemePref): void {
   themePref.value = v;
-  const eff = v === 'system' ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v;
-  theme.value = eff;
-  document.documentElement.dataset.theme = eff;
-  try {
-    if (v === 'system') window.localStorage.removeItem('union.theme');
-    else window.localStorage.setItem('union.theme', v);
-  } catch {
-    // ignore
-  }
+  theme.value = saveAndApplyThemePref(v);
 }
 
-// ---------- M2 数据导出（与 Android MeScreen 同文案）----------
+// ---------- M2 数据导出与还原（与 Android MeScreen 同文案）----------
+interface ImportResult {
+  entry_count: number;
+  skipped_entries: number;
+  comment_count: number;
+  skipped_comments: number;
+  attachment_count: number;
+  skipped_attachments: number;
+  downgraded_to_private: number;
+  preserved_public: number;
+}
+const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
+const importInput = ref<HTMLInputElement | null>(null);
+const importBusy = ref(false);
+const importErr = ref('');
+const importSummary = ref('');
+
+async function onImportPicked(ev: Event): Promise<void> {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || importBusy.value) return;
+  importErr.value = '';
+  importSummary.value = '';
+  if (file.size > MAX_IMPORT_BYTES) {
+    importErr.value = '导入包不能超过 50MB';
+    return;
+  }
+  importBusy.value = true;
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const r = await api<ImportResult>('/import', { method: 'POST', form });
+    const parts = [`导入 ${r.entry_count} 页`];
+    if (r.comment_count > 0) parts.push(`${r.comment_count} 条评论`);
+    if (r.attachment_count > 0) parts.push(`${r.attachment_count} 个附件`);
+    const notes: string[] = [];
+    const skipped = r.skipped_entries + r.skipped_comments + r.skipped_attachments;
+    if (skipped > 0) notes.push(`跳过重复 ${skipped} 项`);
+    if (r.downgraded_to_private > 0) notes.push(`${r.downgraded_to_private} 条情侣内容已降级为仅自己可见`);
+    if (r.preserved_public > 0) notes.push(`${r.preserved_public} 条公开内容保持公开`);
+    importSummary.value = notes.length ? `已${parts.join('、')}（${notes.join('，')}）。` : `已${parts.join('、')}。`;
+    toast.success('备份已还原');
+  } catch (e) {
+    importErr.value = errorMessage(e, '导入失败，请确认是并集导出的 zip 包');
+  } finally {
+    importBusy.value = false;
+  }
+}
 const exportBusy = ref(false);
 const exportErr = ref('');
 const exported = ref(false);
@@ -186,9 +218,7 @@ async function exportData(): Promise<void> {
   exportBusy.value = true;
   exportErr.value = '';
   try {
-    const res = await fetch('/api/v1/export', {
-      headers: { authorization: `Bearer ${tokenStore.access ?? ''}` },
-    });
+    const res = await apiRaw('/export');
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get('retry-after') ?? '0');
       cooldownUntil.value = Date.now() + (retryAfter > 0 ? retryAfter : 600) * 1000;
@@ -282,14 +312,20 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
     <InviteCard v-if="auth.status?.registration_mode === 'invite'" />
     <NotificationSettings />
     <section class="card section">
-      <h2 class="t">导出我的数据</h2>
-      <p class="muted sub">打包保存你写过的全部一页、评论与附件为 zip，不含他人内容。每 10 分钟可导出一次。</p>
+      <h2 class="t">数据导出与还原</h2>
+      <p class="muted sub">导出你写过的全部一页、评论与附件为 zip（不含他人内容，每 10 分钟一次）；也可从之前的备份包还原，已存在的内容会自动跳过。</p>
       <div class="row">
-        <button class="btn" type="button" :disabled="exportBusy || !!cooldownLabel" @click="exportData">
+        <button class="btn" type="button" :disabled="exportBusy || importBusy || !!cooldownLabel" @click="exportData">
           {{ exportBusy ? '正在打包导出…' : cooldownLabel || (exported ? '再次导出' : '导出为 zip') }}
         </button>
-        <span v-if="exportErr" class="muted sub" role="alert">{{ exportErr }}</span>
+        <input ref="importInput" type="file" accept=".zip,application/zip" class="sr-only" @change="onImportPicked" />
+        <button class="btn" type="button" :disabled="importBusy || exportBusy" @click="importInput?.click()">
+          {{ importBusy ? '正在导入…' : '导入备份 zip' }}
+        </button>
       </div>
+      <p v-if="exportErr" class="muted sub" role="alert">{{ exportErr }}</p>
+      <p v-if="importErr" class="muted sub" role="alert">{{ importErr }}</p>
+      <p v-if="importSummary" class="muted sub" role="status">{{ importSummary }}</p>
     </section>
 
     <section class="card section">

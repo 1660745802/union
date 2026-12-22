@@ -10,7 +10,7 @@ import { nowSec } from '../../kernel/clock.js';
 import { dayKey, dayNumber, dayStartSec, monthRange, tzOffsetSec, yearRange } from '../../kernel/calendar.js';
 import { newUid } from '../../kernel/ids.js';
 import { AppError } from '../../kernel/errors.js';
-import { activeCoupleOf, isBlockedEitherWay, type Visibility } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf, isBlockedEitherWay, type Visibility } from '../../kernel/access/index.js';
 import { entryScope } from '../../kernel/access/scope.js';
 import { getUserBriefMap } from '../../kernel/users.js';
 import { createEntry, getEntry, listCalendarRows } from '../entries/service.js';
@@ -86,7 +86,7 @@ export interface CoupleCtx {
 }
 
 export function requireCouple(conn: ReturnType<typeof getDb>, userId: number): CoupleCtx {
-  const c = activeCoupleOf(conn, userId);
+  const c = effectiveActiveCoupleOf(conn, userId);
   if (!c) throw new AppError('COUPLE_NOT_ACTIVE', '还没有绑定情侣');
   const row = conn
     .prepare('SELECT uid, user_a_id, user_b_id, start_date FROM couples WHERE id = ?')
@@ -288,7 +288,7 @@ export function togetherDays(
   userId: number,
 ): { days: number; day_number: number; start_date: string | null } | null {
   const conn = getDb();
-  const c = activeCoupleOf(conn, userId);
+  const c = effectiveActiveCoupleOf(conn, userId);
   if (!c) return null;
   const row = conn.prepare('SELECT start_date, accepted_at FROM couples WHERE id = ?').get(c.id) as {
     start_date: string | null;
@@ -565,10 +565,21 @@ function pickQuestionForCouple(coupleId: number, day: string): QuestionRow {
     ).map((r) => r.question_id),
   );
   const all = conn.prepare('SELECT * FROM questions WHERE disabled = 0 ORDER BY id').all() as QuestionRow[];
-  const pool = all.filter((q) => !recent.has(q.id));
-  const list = pool.length ? pool : all;
-  const idx = Math.abs(dayNumber(day) + coupleId * 7) % list.length;
-  const chosen = list[idx]!;
+  if (all.length === 0) throw new AppError('NOT_FOUND', '题库暂时为空，稍后再来');
+  // 优先避开该情侣已经答过的所有题目（防 51 题答满后因 question_answers 唯一键冲突报 500），其次避开最近 90 天抽过的题
+  const answered = new Set(
+    (
+      conn
+        .prepare('SELECT DISTINCT question_id FROM question_answers WHERE couple_id = ?')
+        .all(coupleId) as Array<{ question_id: number }>
+    ).map((r) => r.question_id),
+  );
+  const freshPool = all.filter((q) => !answered.has(q.id) && !recent.has(q.id));
+  const unansweredPool = freshPool.length ? freshPool : all.filter((q) => !answered.has(q.id));
+  const list = unansweredPool.length ? unansweredPool : all.filter((q) => !recent.has(q.id));
+  const candidates = list.length ? list : all;
+  const idx = Math.abs(dayNumber(day) + coupleId * 7) % candidates.length;
+  const chosen = candidates[idx]!;
   conn.prepare('INSERT INTO couple_questions (couple_id, day, question_id, created_at) VALUES (?, ?, ?, ?)').run(coupleId, day, chosen.id, nowSec());
   return chosen;
 }
@@ -790,7 +801,7 @@ export function onThisDay(userId: number): { day: string; years: Array<{ year: s
   const conn = getDb();
   // 未绑定也可用（只看自己）；已绑定时伴侣的条目只取非私有、非未解锁胶囊，
   // 情侣级还必须属于当前这段关系（不把前一段关系的内容带进来）。
-  const c = activeCoupleOf(conn, userId);
+  const c = effectiveActiveCoupleOf(conn, userId);
   const today = dayKey();
   const [, mm, dd] = today.split('-') as [string, string, string];
   const now = nowSec();
@@ -837,21 +848,33 @@ export function onThisDay(userId: number): { day: string; years: Array<{ year: s
 /** 随机翻开一页（只抽可见范围内的条目）。 */
 export function randomMemory(userId: number): MemoryCard | null {
   const conn = getDb();
-  const c = requireCouple(conn, userId);
+  const c = effectiveActiveCoupleOf(conn, userId);
   const now = nowSec();
   const scope = entryScope(conn, userId, now);
   const vis = scope.visibleWhere('e');
-  const row = conn
-    .prepare(
-      `SELECT ${MEMORY_COLS} FROM entries e
-        WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
-          AND e.visibility IN ('couple','public')
-          AND (e.visibility <> 'couple' OR e.couple_id = ?)
-          AND e.author_id IN (?, ?)
-          AND ${vis.sql}
-        ORDER BY RANDOM() LIMIT 1`,
-    )
-    .get(c.id, c.user_a_id, c.user_b_id, ...vis.params) as { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number } | undefined;
+  const row = (
+    c
+      ? conn
+          .prepare(
+            `SELECT ${MEMORY_COLS} FROM entries e
+              WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
+                AND e.visibility IN ('couple','public')
+                AND (e.visibility <> 'couple' OR e.couple_id = ?)
+                AND e.author_id IN (?, ?)
+                AND ${vis.sql}
+              ORDER BY RANDOM() LIMIT 1`,
+          )
+          .get(c.id, userId, c.partner_id, ...vis.params)
+      : conn
+          .prepare(
+            `SELECT ${MEMORY_COLS} FROM entries e
+              WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
+                AND e.author_id = ?
+                AND ${vis.sql}
+              ORDER BY RANDOM() LIMIT 1`,
+          )
+          .get(userId, ...vis.params)
+  ) as { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number } | undefined;
   if (!row) return null;
   return memoryFromRow(conn, row, getUserBriefMap(conn, [row.author_id]));
 }
@@ -1012,7 +1035,7 @@ import { todayGreetings } from '../greetings/service.js';
 export function todaySummary(userId: number): TodaySummary {
   const conn = getDb();
   const memories = onThisDay(userId).years.reduce((n, y) => n + y.items.length, 0);
-  const couple = activeCoupleOf(conn, userId);
+  const couple = effectiveActiveCoupleOf(conn, userId);
   const recorded = recordedDays(conn, userId);
   if (!couple) {
     return {
@@ -1081,7 +1104,7 @@ export interface CalendarDay {
 export function calendarMonth(userId: number, month: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AppError('VALIDATION', 'month 格式应为 YYYY-MM');
   const conn = getDb();
-  const couple = activeCoupleOf(conn, userId);
+  const couple = effectiveActiveCoupleOf(conn, userId);
   const authorIds = couple ? [userId, couple.partner_id] : [userId];
   const { from, to } = monthRange(month);
   const rows = listCalendarRows(userId, authorIds, from, to);
@@ -1140,7 +1163,7 @@ function latestPhoto(conn: ReturnType<typeof getDb>, where: string, args: unknow
 
 export function widgetSummary(userId: number): WidgetSummary {
   const conn = getDb();
-  const couple = activeCoupleOf(conn, userId);
+  const couple = effectiveActiveCoupleOf(conn, userId);
   const recorded = recordedDays(conn, userId);
   const toPhoto = (p: ReturnType<typeof latestPhoto>, from: 'partner' | 'me') =>
     p

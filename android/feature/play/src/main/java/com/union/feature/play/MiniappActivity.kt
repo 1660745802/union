@@ -77,7 +77,8 @@ class MiniappActivity : ComponentActivity() {
     @Inject @com.union.core.di.RawHttp lateinit var miniappOkHttp: okhttp3.OkHttpClient
 
     private var webView: WebView? = null
-    private var detail: MiniappDetail? = null
+    private var detail by mutableStateOf<MiniappDetail?>(null)
+    private var loadedEntryUrl: String? = null
     private var slug: String = ""
     private var baseUrl: String = ""
     private val json = Json { ignoreUnknownKeys = true }
@@ -126,13 +127,20 @@ class MiniappActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     @androidx.compose.runtime.Composable
     private fun HostScreen() {
-        var title by androidx.compose.runtime.remember { mutableStateOf(slug) }
-        androidx.compose.runtime.LaunchedEffect(detail) {
-            detail?.let { title = it.app.name }
-        }
+        val appDetail = detail
+        val displayTitle = currentTitle.ifBlank { appDetail?.app?.name ?: slug }
         var canGoBack by androidx.compose.runtime.remember { mutableStateOf(false) }
         // 小应用内部翻页后，返回键先回上一页，回到首页再退出
         BackHandler(enabled = canGoBack) { webView?.goBack() }
+        androidx.compose.runtime.LaunchedEffect(appDetail, webView) {
+            val wv = webView ?: return@LaunchedEffect
+            if (appDetail == null) return@LaunchedEffect
+            val targetUrl = "https://miniapp.union.local/$slug/${entryOf()}"
+            if (loadedEntryUrl != targetUrl) {
+                loadedEntryUrl = targetUrl
+                wv.loadUrl(targetUrl)
+            }
+        }
         Scaffold(
             containerColor = com.union.core.designsystem.Union.colors.paper,
             topBar = {
@@ -141,7 +149,7 @@ class MiniappActivity : ComponentActivity() {
                         containerColor = com.union.core.designsystem.Union.colors.paper,
                         titleContentColor = com.union.core.designsystem.Union.colors.ink,
                     ),
-                    title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    title = { Text(displayTitle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     navigationIcon = {
                         IconButton(onClick = { finish() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -210,7 +218,11 @@ class MiniappActivity : ComponentActivity() {
                                 return runCatching { serveViaOkHttp(request) }.onFailure { debugLog("UnionMini", "intercept failed ${request.url}: ${it.message}", it) }.getOrNull()
                             }
                         }
-                        loadUrl("https://miniapp.union.local/$slug/${entryOf()}")
+                        if (detail != null) {
+                            val targetUrl = "https://miniapp.union.local/$slug/${entryOf()}"
+                            loadedEntryUrl = targetUrl
+                            loadUrl(targetUrl)
+                        }
                     }.also { webView = it }
                 },
             )
@@ -231,15 +243,20 @@ class MiniappActivity : ComponentActivity() {
      */
     private fun serveViaOkHttp(request: WebResourceRequest): WebResourceResponse {
         val method = request.method.uppercase()
-        val path = request.url.encodedPath.orEmpty()
-        val allowed = (method == "GET" || method == "HEAD") &&
-            !path.contains("..") &&
-            (path.startsWith("/$slug/") || path.startsWith("/sdk/"))
+        val rawPath = request.url.encodedPath.orEmpty()
+        val decodedPath = runCatching { java.net.URLDecoder.decode(rawPath, "UTF-8") }.getOrDefault(rawPath)
+        val safeSlug = Regex("^[A-Za-z0-9_-]+$").matches(slug)
+        val allowed = safeSlug &&
+            (method == "GET" || method == "HEAD") &&
+            !rawPath.contains("..") &&
+            !decodedPath.contains("..") &&
+            !decodedPath.contains('\\') &&
+            (decodedPath.startsWith("/$slug/") || decodedPath.startsWith("/sdk/"))
         if (!allowed) return denied()
         // baseUrl 形如 http://host:3100/api/v1；小应用静态资源在站点根的 /miniapps/<slug>/ 与 /sdk/ 下
         val origin = store.baseUrlBlocking().trimEnd('/').removeSuffix("/api/v1")
-        val prefix = if (path.startsWith("/sdk/")) origin else "$origin/miniapps"
-        val target = prefix + path + (request.url.encodedQuery?.let { "?$it" } ?: "")
+        val prefix = if (decodedPath.startsWith("/sdk/")) origin else "$origin/miniapps"
+        val target = prefix + rawPath + (request.url.encodedQuery?.let { "?$it" } ?: "")
         val req = Request.Builder().url(target).method(method, null).build()
         val resp = miniappOkHttp.newCall(req).execute()
         val contentType = resp.header("content-type") ?: "text/plain"
@@ -247,7 +264,13 @@ class MiniappActivity : ComponentActivity() {
         val encoding = Regex("charset=([\\w-]+)").find(contentType)?.groupValues?.get(1) ?: "utf-8"
         val headers = linkedMapOf<String, String>()
         listOf("cache-control", "etag", "content-security-policy", "x-content-type-options").forEach { h ->
-            resp.header(h)?.let { headers[h] = it }
+            resp.header(h)?.let { v ->
+                // Android WebView 已运行在独立虚拟源 https://miniapp.union.local（不带主站令牌/Cookie），
+                // 剥离服务端用于防浏览器顶层打开的 sandbox 指令，保留其余 CSP 限制以维持 WebMessageListener 来源校验。
+                headers[h] = if (h == "content-security-policy") {
+                    v.split(';').map { it.trim() }.filterNot { it.startsWith("sandbox", ignoreCase = true) }.joinToString("; ")
+                } else v
+            }
         }
         val reason = resp.message.ifBlank { if (resp.isSuccessful) "OK" else "Error" }
         return WebResourceResponse(mime, encoding, resp.code, reason, headers, resp.body?.byteStream())
@@ -543,6 +566,8 @@ class MiniappActivity : ComponentActivity() {
             .replace("'", "\\'")
             .replace("\n", "\\n")
             .replace("\r", "\\r")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
         handler.post {
             webView?.evaluateJavascript(
                 "window.dispatchEvent(new MessageEvent('message',{data:JSON.parse('$literal')}))",

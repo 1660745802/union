@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { getDb } from '../../kernel/db/index.js';
 import { nowSec } from '../../kernel/clock.js';
 import { config } from '../../config.js';
-import { activeCoupleOf, isBlockedEitherWay } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf, isBlockedEitherWay } from '../../kernel/access/index.js';
 import { AppError } from '../../kernel/errors.js';
 import { dayKey, hourIn, siteTz } from '../../kernel/calendar.js';
 import { dueReminders } from '../rituals/service.js';
@@ -161,6 +161,14 @@ async function deliver(userId: number, kind: NotifyKind, key: string | null, msg
     await sender({ ...msg, topic: row.ntfy_topic });
     return true;
   } catch (e) {
+    // 瞬时网络故障时回滚去重记录，避免重要纪念日/胶囊提醒永久丢失
+    if (key) {
+      try {
+        getDb().prepare('DELETE FROM notify_log WHERE key = ?').run(key);
+      } catch {
+        /* ignore */
+      }
+    }
     console.warn(`[notify] 推送失败 (${kind}): ${(e as Error).message}`);
     return false;
   }
@@ -179,13 +187,13 @@ export async function sendTest(userId: number): Promise<{ sent: boolean }> {
   return { sent };
 }
 
-// 订阅条目事件（entries/service 在事务提交后 emit；系统生成的仪式条目不推）
+// 订阅条目事件（entries/service 在事务提交后 emit；系统生成的仪式条目和批量导入旧照片不推）
 on('entry:created', ({ authorId, entry }) => {
-  if (entry.source === 'system') return;
+  if (entry.source === 'system' || entry.source === 'import') return;
   onPartnerContent(authorId, entry, 'created');
 });
 on('entry:updated', ({ authorId, entry }) => {
-  if (entry.source === 'system') return;
+  if (entry.source === 'system' || entry.source === 'import') return;
   onPartnerContent(authorId, entry, 'updated');
 });
 
@@ -196,9 +204,8 @@ on('entry:updated', ({ authorId, entry }) => {
 export function onPartnerContent(authorId: number, entry: { uid: string; visibility: string; kind: string; is_plan?: boolean }, action: 'created' | 'updated'): void {
   if (entry.visibility !== 'couple' || entry.kind === 'comment') return;
   if (action === 'updated' && !entry.is_plan) return; // 普通条目只在新建时提醒；安排改时间也提醒（P-C2）
-  const couple = activeCoupleOf(getDb(), authorId);
+  const couple = effectiveActiveCoupleOf(getDb(), authorId);
   if (!couple) return;
-  if (isBlockedEitherWay(getDb(), authorId, couple.partner_id)) return;
   const author = getDb().prepare('SELECT nickname, username FROM users WHERE id = ?').get(authorId) as { nickname: string | null; username: string };
   const name = author.nickname || author.username;
   const bucket = Math.floor(nowSec() / 600);
@@ -223,12 +230,12 @@ export async function runNotifyTick(now: number = nowSec()): Promise<{ events: n
   const today = dayKey(now);
   const hour = hourIn(siteTz(), now);
   const conn = getDb();
-  if (hour >= 9) {
+  if (hour >= 9 && hour < 23) {
     for (const { couple_id, event } of dueReminders(today)) {
       const c = conn.prepare("SELECT user_a_id, user_b_id FROM couples WHERE id = ? AND status = 'active'").get(couple_id) as
         | { user_a_id: number; user_b_id: number }
         | undefined;
-      if (!c) continue;
+      if (!c || isBlockedEitherWay(conn, c.user_a_id, c.user_b_id)) continue;
       const title =
         event.reminder_due === 'today' ? (pickCopy('notify_remind', { name: event.title }) ?? `今天是${event.title}`) : `${event.title}还有 ${event.days_left} 天`;
       for (const uid of [c.user_a_id, c.user_b_id]) {
@@ -253,8 +260,8 @@ export async function runNotifyTick(now: number = nowSec()): Promise<{ events: n
   for (const r of rows) {
     const targets = [r.author_id];
     if (r.visibility === 'couple' && r.couple_id) {
-      const c = activeCoupleOf(conn, r.author_id);
-      if (c && c.id === r.couple_id && !isBlockedEitherWay(conn, r.author_id, c.partner_id)) targets.push(c.partner_id);
+      const c = effectiveActiveCoupleOf(conn, r.author_id);
+      if (c && c.id === r.couple_id) targets.push(c.partner_id);
     }
     for (const uid of targets) {
       const ok = await deliver(uid, 'capsule', `capsule:${r.uid}:${uid}`, {

@@ -125,6 +125,9 @@ class EntryRepository @Inject constructor(
 
     suspend fun myEntries(cursor: String? = null): List<Entry> = api().myEntries(cursor = cursor).items
 
+    suspend fun entriesInRange(scope: String, from: Long, to: Long): List<Entry> =
+        api().myEntries(scope = scope, from = from, to = to, limit = 50).items
+
     suspend fun search(q: String): List<Entry> = api().search(q).items
 
     suspend fun trash(): List<Entry> = api().trash().items
@@ -178,6 +181,18 @@ class EntryRepository @Inject constructor(
     }
 
     suspend fun entry(uid: String): Entry = api().entry(uid)
+
+    /** 更新正文或可见性，并同步本地缓存与跨页广播。 */
+    suspend fun update(uid: String, content: String? = null, visibility: String? = null): Entry {
+        val body = buildMap {
+            if (content != null) put("content", content)
+            if (visibility != null) put("visibility", visibility)
+        }
+        val updated = api().updateEntry(uid, body)
+        if (dao.observeOne(uid).first() != null) dao.insert(updated.toEntity(json))
+        _changes.tryEmit(Change.Updated(updated))
+        return updated
+    }
 
     /** 时间轴里存过的这一条（点进详情时先上屏）。 */
     suspend fun entryCached(uid: String): Entry? = runCatching { dao.observeOne(uid).first()?.toEntry() }.getOrNull()

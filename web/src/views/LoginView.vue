@@ -21,11 +21,11 @@ async function submit(): Promise<void> {
   err.value = '';
   try {
     await auth.login(username.value.trim(), password.value);
-    const next = typeof route.query.next === 'string' ? route.query.next : '/';
+    const rawNext = typeof route.query.next === 'string' ? route.query.next : '/';
+    const next = /^\/(?!\/)/.test(rawNext) ? rawNext : '/';
     await router.replace(next);
   } catch (e) {
     err.value = errorMessage(e, '没登录上，检查一下账号和密码');
-    toast.error(err.value);
   } finally {
     busy.value = false;
   }

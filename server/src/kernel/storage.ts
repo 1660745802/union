@@ -5,6 +5,8 @@ import { config } from '../config.js';
 export interface StorageDriver {
   put(key: string, data: Buffer): string;
   read(key: string): Buffer;
+  stat(key: string): fs.Stats;
+  readStream(key: string, opts?: { start?: number; end?: number }): fs.ReadStream;
   exists(key: string): boolean;
   remove(key: string): void;
 }
@@ -29,6 +31,12 @@ export const localDisk: StorageDriver = {
   },
   read(key) {
     return fs.readFileSync(safeKeyPath(key));
+  },
+  stat(key) {
+    return fs.statSync(safeKeyPath(key));
+  },
+  readStream(key, opts) {
+    return fs.createReadStream(safeKeyPath(key), opts);
   },
   exists(key) {
     return fs.existsSync(safeKeyPath(key));

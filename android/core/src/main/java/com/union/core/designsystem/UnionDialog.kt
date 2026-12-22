@@ -43,7 +43,7 @@ fun UnionAlertDialog(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .softCard(RoundedCornerShape(Union.radius.card), c.card, androidx.compose.foundation.isSystemInDarkTheme())
-                .padding(20.dp),
+                .padding(UnionSpacing.x20),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         ) {
             Text(title, fontSize = UnionType.bodyXL, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.ink)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiGet, apiPost } from '../api/client.js';
 import { useAuthStore } from '../stores/auth.js';
@@ -89,12 +89,27 @@ function onDeleted(): void {
   void router.replace('/');
 }
 
+function goBack(): void {
+  if (window.history.length > 1) router.back();
+  else void router.push('/');
+}
+
 onMounted(load);
+watch(
+  () => route.params.uid,
+  () => {
+    entry.value = null;
+    comments.value = [];
+    cursor.value = null;
+    loadingMain.value = true;
+    void load();
+  },
+);
 </script>
 
 <template>
   <div class="page">
-    <router-link class="back" to="/">‹ 返回</router-link>
+    <button type="button" class="back" @click="goBack">‹ 返回</button>
 
     <p v-if="notFound" class="card empty">这一页不存在，或者你看不到它。</p>
     <InlineError v-else-if="loadErr" @retry="load" />
@@ -131,7 +146,7 @@ onMounted(load);
         </button>
 
         <form class="reply" @submit.prevent="send">
-          <input v-model="draft" class="field" placeholder="写条评论…" />
+          <input v-model="draft" class="field" placeholder="写条评论…" aria-label="写条评论" />
           <button class="btn btn-primary" type="submit" :disabled="busy || !draft.trim()">发送</button>
         </form>
       </section>
@@ -149,9 +164,18 @@ onMounted(load);
   gap: var(--sp-12);
 }
 .back {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   color: var(--color-ink-2);
   text-decoration: none;
+  font-family: inherit;
   font-size: var(--fs-body-s);
+  cursor: pointer;
 }
 .empty {
   padding: var(--sp-24);

@@ -9,7 +9,7 @@ import { nowSec } from '../../kernel/clock.js';
 import { AppError } from '../../kernel/errors.js';
 import { getDb, tx, type Db } from '../../kernel/db/index.js';
 import { newUid } from '../../kernel/ids.js';
-import { isAllowedMime } from '../media/service.js';
+import { isAllowedMime, isImageMime, sniffImageMime } from '../media/service.js';
 import { validateCapsule } from '../entries/service.js';
 import { localDisk, safeKeyPath } from '../../kernel/storage.js';
 import { recordChange } from '../../kernel/sync.js';
@@ -286,12 +286,12 @@ export function buildExportArchive(userId: number): ExportArchiveStream {
     attachment_count: validAttachments.length,
   };
 
-  // 使用 yazl 流式构建，附件直接用 fs.createReadStream 从磁盘按需读取，不整包缓存在内存
+  // 使用 yazl 流式构建，addFile 按需逐个打开/关闭磁盘文件，避免大相册一次性打开全部 FD 触发 EMFILE
   const zip = new yazl.ZipFile();
   zip.addBuffer(Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'), 'manifest.json');
   zip.addBuffer(Buffer.from(JSON.stringify(entriesJson, null, 2) + '\n', 'utf8'), 'entries.json');
   for (const att of validAttachments) {
-    zip.addReadStream(fs.createReadStream(att.absPath), att.zipPath);
+    zip.addFile(att.absPath, att.zipPath);
   }
   zip.end();
 
@@ -721,7 +721,17 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
         const now = nowSec();
         const createdAt = e.created_at ?? now;
         const updatedAt = e.updated_at ?? createdAt;
-        const refsJson = e.refs && Object.keys(e.refs).length > 0 ? JSON.stringify(e.refs) : '{}';
+        // 导入的 question 条目绝不动态挂接当前站点的 question_answers，剥离 question_uid 防跨情侣关联
+        let sanitizedRefs = e.refs;
+        if (e.kind === 'question' && sanitizedRefs && typeof sanitizedRefs === 'object' && 'question_uid' in sanitizedRefs) {
+          const copy = { ...(sanitizedRefs as Record<string, unknown>) };
+          delete copy.question_uid;
+          sanitizedRefs = copy;
+        }
+        const refsJson = sanitizedRefs && Object.keys(sanitizedRefs).length > 0 ? JSON.stringify(sanitizedRefs) : '{}';
+
+        const normalizedKind = e.kind === 'plan' ? 'memo' : e.kind;
+        const normalizedPlan = e.kind === 'plan' || e.is_plan ? 1 : 0;
 
         const inserted = conn
           .prepare(
@@ -737,7 +747,7 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
             finalUid,
             e.client_id ?? null,
             userId,
-            e.kind,
+            normalizedKind,
             e.title ?? '',
             e.content,
             e.occurred_at,
@@ -754,7 +764,7 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
             e.location?.lng ?? null,
             refsJson,
             e.uid,
-            e.is_plan ? 1 : 0,
+            normalizedPlan,
           );
 
         const entryId = Number(inserted.lastInsertRowid);
@@ -762,7 +772,11 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
         recordChange({ entity: 'entry', entityUid: finalUid, op: 'upsert', authorId: userId, coupleId: null, visibility: vis.visibility, actorId: userId }, conn);
         result.entry_count += 1;
 
-        // 4. 导入挂在该条目上的附件
+        // 4. 导入挂在该条目上的附件（含 512MB 用户配额与图片魔数校验）
+        const USER_QUOTA_BYTES = 512 * 1024 * 1024;
+        let usedBytes = (
+          conn.prepare('SELECT COALESCE(SUM(size_bytes),0) AS n FROM attachments WHERE uploader_id = ?').get(userId) as { n: number }
+        ).n;
         for (const att of e.attachments) {
           if (att.client_id) {
             const dupAtt = conn
@@ -774,15 +788,31 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
             }
           }
           const data = files.get(att.path)!;
-          // 导入的附件 MIME 重走白名单：导入包可能来自旧实例或被改过
-          if (!isAllowedMime(att.mime_type)) {
+          // 导入的附件 MIME 重走白名单 + 魔数校验：防导入包绕过类型检查或伪造图片
+          let finalMime = (att.mime_type || '').toLowerCase();
+          if (!isAllowedMime(finalMime)) {
             result.skipped_attachments += 1;
             continue;
           }
+          if (isImageMime(finalMime)) {
+            const sniffed = sniffImageMime(data);
+            if (!sniffed) {
+              result.skipped_attachments += 1;
+              continue;
+            }
+            if (sniffed !== finalMime && !(sniffed === 'image/heic' && (finalMime === 'image/heif' || finalMime === 'image/heic'))) {
+              finalMime = sniffed;
+            }
+          }
+          if (usedBytes + data.length > USER_QUOTA_BYTES) {
+            throw new AppError('VALIDATION', '导入附件将超出 512MB 存储上限');
+          }
+          usedBytes += data.length;
           const sha256 = crypto.createHash('sha256').update(data).digest('hex');
           const attConflict = conn.prepare('SELECT 1 FROM attachments WHERE uid = ?').get(att.uid);
           const finalAttUid = attConflict ? newUid() : att.uid;
-          const ext = attachmentExt(att.filename, att.mime_type);
+          const safeName = path.basename(att.filename || 'file').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_').slice(0, 120) || 'file';
+          const ext = attachmentExt(safeName, finalMime);
           const d = new Date((att.created_at ?? now) * 1000);
           const ym = path.posix.join(String(d.getUTCFullYear()), String(d.getUTCMonth() + 1).padStart(2, '0'));
           const storageKey = path.posix.join('uploads', ym, `${finalAttUid}${ext}`);
@@ -801,8 +831,8 @@ async function importUserArchiveInner(userId: number, zipBuf: Buffer): Promise<I
               finalAttUid,
               finalUid,
               userId,
-              att.filename,
-              att.mime_type,
+              safeName,
+              finalMime,
               data.length,
               att.width ?? null,
               att.height ?? null,

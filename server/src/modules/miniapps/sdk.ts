@@ -29,12 +29,14 @@ export const SDK_JS = `/* union miniapp SDK v1 */
   }
 
   window.addEventListener('message', function (ev) {
+    // Web iframe 内只接受来自父窗口（宿主）的消息；Android 原生通过 evaluateJavascript 派发事件（ev.source 为 null）
+    if (!window.UnionNative && window.parent && window.parent !== window && ev.source !== window.parent) return;
     var msg = ev.data;
     if (typeof msg === 'string') {
       try { msg = JSON.parse(msg); } catch (e) { return; }
     }
     if (!msg || !msg.__union) return;
-    if (session && msg.session && msg.session !== session) return;
+    if (session && msg.session !== session) return;
     if (msg.type === 'response' && pending[msg.id]) {
       var cb = pending[msg.id];
       delete pending[msg.id];

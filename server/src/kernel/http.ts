@@ -83,7 +83,8 @@ export function installErrorHandling(app: FastifyInstance): void {
     }
     const anyErr = err as { statusCode?: number; message?: string };
     if (anyErr.statusCode && anyErr.statusCode >= 400 && anyErr.statusCode < 500) {
-      return reply.code(anyErr.statusCode).send({ error: { code: 'VALIDATION', message: anyErr.message ?? '请求无效' } });
+      const code = anyErr.statusCode === 429 ? 'RATE_LIMITED' : 'VALIDATION';
+      return reply.code(anyErr.statusCode).send({ error: { code, message: anyErr.message ?? '请求无效' } });
     }
     request.log.error({ err }, 'unhandled error');
     return reply.code(500).send({ error: { code: 'INTERNAL', message: '服务器内部错误' } });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import type { Entry, ListPage } from '../api/types.js';
@@ -72,28 +72,41 @@ function query(cursorVal: string | null): Record<string, string | number> {
   return q;
 }
 
+let loadSeq = 0;
+let loadCtrl: AbortController | null = null;
+
 async function load(reset = false): Promise<void> {
-  if (loading.value) return;
+  if (!reset && loading.value) return;
   if (reset) {
+    loadCtrl?.abort();
     items.value = [];
     cursor.value = null;
     done.value = false;
     failed.value = '';
   }
+  const seq = ++loadSeq;
+  const ctrl = new AbortController();
+  loadCtrl = ctrl;
   loading.value = true;
   try {
-    const page = await api<ListPage<Entry>>(endpoint(), { query: query(cursor.value) });
+    const page = await api<ListPage<Entry>>(endpoint(), { query: query(cursor.value), signal: ctrl.signal });
+    if (seq !== loadSeq) return;
     items.value = reset ? page.items : [...items.value, ...page.items];
     cursor.value = page.next_cursor;
     done.value = !page.next_cursor;
   } catch (err) {
+    if (seq !== loadSeq || (err instanceof DOMException && err.name === 'AbortError')) return;
     if (reset) failed.value = errorMessage(err, '没加载出来，再试一次');
     else toast.error(errorMessage(err, '没加载出来，再试一次'));
     done.value = true;
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) loading.value = false;
   }
 }
+
+onBeforeUnmount(() => {
+  loadCtrl?.abort();
+});
 
 function openCompose(): void {
   composeOpen.value = true;

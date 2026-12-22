@@ -6,9 +6,11 @@ import com.union.core.data.EntryRepository
 import com.union.core.data.OfflineQueuedException
 import com.union.core.data.RitualRepository
 import com.union.core.network.dto.CalendarMonth
+import com.union.core.network.dto.Entry
 import com.union.core.network.dto.NewEntry
 import com.union.core.network.toDisplayMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +26,8 @@ data class CalendarUiState(
     val month: YearMonth = YearMonth.now(),
     val selected: LocalDate = LocalDate.now(),
     val data: CalendarMonth? = null,
+    val dayEntries: List<Entry> = emptyList(),
+    val loadingDay: Boolean = false,
     val loading: Boolean = true,
     val error: String? = null,
     val notice: String? = null,
@@ -43,12 +47,13 @@ class CalendarViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(CalendarUiState())
     val state: StateFlow<CalendarUiState> = _state.asStateFlow()
+    private var dayJob: Job? = null
 
     init {
-        // 别处删了条目：当前月的格子重新拉一次（有快照，不会闪空）
+        // 别处删了/改了条目：当前月与选中日同步刷新（有快照，不会闪空）
         viewModelScope.launch {
-            entries.changes.collect { ch ->
-                if (ch is com.union.core.data.EntryRepository.Change.Deleted) load()
+            entries.changes.collect {
+                load()
             }
         }
         // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
@@ -93,7 +98,10 @@ class CalendarViewModel @Inject constructor(
                 st.copy(data = if (keep) st.data else cached, loading = !keep && cached == null, error = null)
             }
             runCatching { rituals.calendar(month.toString()) }
-                .onSuccess { d -> _state.update { if (it.month == month) it.copy(data = d, loading = false) else it } }
+                .onSuccess { d ->
+                    _state.update { if (it.month == month) it.copy(data = d, loading = false) else it }
+                    if (_state.value.month == month) loadDay(_state.value.selected, d.bound)
+                }
                 .onFailure { _ ->
                     _state.update {
                         if (it.month != month) it
@@ -104,13 +112,38 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
+    fun loadDay(day: LocalDate = _state.value.selected, bound: Boolean = _state.value.data?.bound ?: false) {
+        dayJob?.cancel()
+        dayJob = viewModelScope.launch {
+            _state.update { it.copy(loadingDay = true) }
+            val zone = ZoneId.systemDefault()
+            val from = day.atStartOfDay(zone).toEpochSecond()
+            val to = day.plusDays(1).atStartOfDay(zone).toEpochSecond() - 1
+            val scope = if (bound) "couple" else "me"
+            runCatching { entries.entriesInRange(scope = scope, from = from, to = to) }
+                .onSuccess { list ->
+                    if (_state.value.selected == day) {
+                        _state.update { it.copy(dayEntries = list.filter { e -> !e.isPlan }, loadingDay = false) }
+                    }
+                }
+                .onFailure {
+                    if (_state.value.selected == day) {
+                        _state.update { it.copy(loadingDay = false) }
+                    }
+                }
+        }
+    }
+
     fun shift(months: Long) {
         val m = _state.value.month.plusMonths(months)
-        _state.update { it.copy(month = m, selected = m.atDay(1)) }
+        _state.update { it.copy(month = m, selected = m.atDay(1), dayEntries = emptyList()) }
         load()
     }
 
-    fun select(day: LocalDate) = _state.update { it.copy(selected = day) }
+    fun select(day: LocalDate) {
+        _state.update { it.copy(selected = day, dayEntries = emptyList()) }
+        loadDay(day)
+    }
 
     fun clearNotice() = _state.update { it.copy(notice = null) }
 

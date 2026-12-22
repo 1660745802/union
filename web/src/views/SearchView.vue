@@ -3,11 +3,13 @@ import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiGet } from '../api/client.js';
 import type { Entry, ListPage } from '../api/types.js';
+import { useAuthStore } from '../stores/auth.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import EntryCard from '../components/EntryCard.vue';
 
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
 const toast = useToast();
 
 const q = ref(String(route.query.q ?? ''));
@@ -57,6 +59,7 @@ onMounted(() => {
         v-for="e in items"
         :key="e.uid"
         :entry="e"
+        :me-uid="auth.user?.uid ?? null"
         @changed="(c) => (items = items.map((x) => (x.uid === c.uid ? c : x)))"
         @deleted="(uid) => (items = items.filter((x) => x.uid !== uid))"
         @tag="onTag"

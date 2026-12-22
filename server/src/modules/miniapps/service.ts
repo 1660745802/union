@@ -6,7 +6,7 @@ import { getDb, type Db, tx } from '../../kernel/db/index.js';
 import { nowSec, nowMs } from '../../kernel/clock.js';
 import { newUid } from '../../kernel/ids.js';
 import { config } from '../../config.js';
-import { activeCoupleOf } from '../../kernel/access/index.js';
+import { effectiveActiveCoupleOf } from '../../kernel/access/index.js';
 import { entryScope } from '../../kernel/access/scope.js';
 import { recordChange } from '../../kernel/sync.js';
 import crypto from 'node:crypto';
@@ -53,6 +53,7 @@ export interface MiniappBrief {
   installed_at: number;
   sha256: string;
   prev_version: string | null;
+  enabled: boolean;
 }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
@@ -87,6 +88,7 @@ function brief(row: MiniappRow): MiniappBrief {
     installed_at: row.installed_at,
     sha256: row.version_sha256 ?? '',
     prev_version: row.prev_version,
+    enabled: row.enabled === 1,
   };
 }
 
@@ -104,9 +106,9 @@ function bySlugAny(slug: string): MiniappRow {
   return row;
 }
 
-/** 实例内用户 + 可选情侣作用域：未绑定用户用负数 user id，互不串数据。 */
+/** 实例内用户 + 可选情侣作用域：未绑定或已互相屏蔽的用户用负数 user id，互不串数据。 */
 function scopeOf(userId: number): { scopeId: number; coupleId: number | null; partnerId: number | null } {
-  const couple = activeCoupleOf(getDb(), userId);
+  const couple = effectiveActiveCoupleOf(getDb(), userId);
   if (couple) return { scopeId: couple.id, coupleId: couple.id, partnerId: couple.partner_id };
   return { scopeId: -userId, coupleId: null, partnerId: null };
 }
@@ -139,10 +141,11 @@ export function listVersions(slug: string): MiniappVersion[] {
 
 // ---------- 列表 / 详情 ----------
 
-export function listApps(viewerId: number): MiniappBrief[] {
-  const rows = getDb()
-    .prepare('SELECT * FROM miniapps WHERE enabled = 1 ORDER BY installed_at DESC')
-    .all() as MiniappRow[];
+export function listApps(_viewerId: number, includeDisabled = false): MiniappBrief[] {
+  const sql = includeDisabled
+    ? 'SELECT * FROM miniapps ORDER BY installed_at DESC'
+    : 'SELECT * FROM miniapps WHERE enabled = 1 ORDER BY installed_at DESC';
+  const rows = getDb().prepare(sql).all() as MiniappRow[];
   return rows.map(brief);
 }
 
@@ -152,7 +155,7 @@ export function getApp(slug: string, userId: number | null): { app: MiniappBrief
   return {
     app,
     manifest: JSON.parse(row.manifest) as Record<string, unknown>,
-    scope: { couple: userId !== null && activeCoupleOf(getDb(), userId) !== null },
+    scope: { couple: userId !== null && effectiveActiveCoupleOf(getDb(), userId) !== null },
   };
 }
 
@@ -245,6 +248,31 @@ export function rollbackApp(adminId: number, slug: string, version?: string): Mi
   };
   walk(dir, '');
   writeFiles(slug, files);
+  // 从目标版本的 manifest 还原入口、元数据与声明能力，防止回滚后残留高版本权限
+  const targetManifest = (() => {
+    try {
+      return JSON.parse(target.manifest) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  })();
+  const restoredEntry = typeof targetManifest.entry === 'string' && targetManifest.entry.trim() ? targetManifest.entry.trim() : row.entry;
+  const restoredIcon = typeof targetManifest.icon === 'string' ? targetManifest.icon : row.icon;
+  const restoredCategory = typeof targetManifest.category === 'string' && targetManifest.category.trim() ? targetManifest.category.trim() : row.category;
+  const restoredMode =
+    targetManifest.mode === 'solo' ||
+    targetManifest.mode === 'async' ||
+    targetManifest.mode === 'realtime' ||
+    targetManifest.mode === 'same-screen'
+      ? targetManifest.mode
+      : row.mode;
+  const restoredOrientation =
+    targetManifest.orientation === 'portrait' || targetManifest.orientation === 'landscape' || targetManifest.orientation === 'any'
+      ? targetManifest.orientation
+      : row.orientation;
+  const restoredCaps = Array.isArray(targetManifest.capabilities)
+    ? targetManifest.capabilities.filter((c): c is string => typeof c === 'string' && CAPABILITIES.has(c))
+    : [];
   const now = nowSec();
   tx(() => {
     const conn = getDb();
@@ -257,12 +285,12 @@ export function rollbackApp(adminId: number, slug: string, version?: string): Mi
       )
       .run(
         target.version,
-        row.entry,
-        row.icon,
-        row.category,
-        row.mode,
-        row.orientation,
-        row.capabilities,
+        restoredEntry,
+        restoredIcon,
+        restoredCategory,
+        restoredMode,
+        restoredOrientation,
+        JSON.stringify(restoredCaps),
         target.manifest,
         target.size_bytes,
         adminId,
@@ -615,16 +643,31 @@ export function grantCapability(userId: number, slug: string, capability: string
   return { capability };
 }
 
+export function revokeCapability(userId: number, slug: string, capability: string): { capability: string; revoked: boolean } {
+  const app = bySlug(slug);
+  const { scopeId } = scopeOf(userId);
+  const res = getDb()
+    .prepare('DELETE FROM miniapp_grants WHERE miniapp_uid = ? AND scope_id = ? AND user_id = ? AND capability = ?')
+    .run(app.uid, scopeId, userId, capability);
+  if (capability === 'realtime') disconnectUser(userId);
+  return { capability, revoked: res.changes > 0 };
+}
+
 export function listGrants(userId: number, slug: string): string[] {
   const app = bySlug(slug);
+  const declared = new Set(JSON.parse(app.capabilities) as string[]);
   return (
     getDb()
       .prepare('SELECT capability FROM miniapp_grants WHERE miniapp_uid = ? AND scope_id = ? AND user_id = ?')
       .all(app.uid, scopeOf(userId).scopeId, userId) as Array<{ capability: string }>
-  ).map((r) => r.capability);
+  )
+    .map((r) => r.capability)
+    .filter((c) => declared.has(c));
 }
 
 function requireGrant(userId: number, app: MiniappRow, capability: string): void {
+  const declared = JSON.parse(app.capabilities) as string[];
+  if (!declared.includes(capability)) throw new AppError('FORBIDDEN', `该小应用未声明能力 ${capability}`);
   const granted = getDb()
     .prepare('SELECT 1 AS x FROM miniapp_grants WHERE miniapp_uid = ? AND scope_id = ? AND user_id = ? AND capability = ?')
     .get(app.uid, scopeOf(userId).scopeId, userId, capability);
@@ -687,7 +730,7 @@ export function timelinePost(
 
 // ---------- 实时通道（SSE，房间 = 小应用 + 作用域） ----------
 
-type Subscriber = { write: (chunk: string) => void; close: () => void };
+type Subscriber = { userId: number; write: (chunk: string) => void; close: () => void };
 const rooms = new Map<string, Set<Subscriber>>();
 /** SSE 连接上限：每房间最多 8 条、全局最多 200 条，超过直接拒绝，避免单实例被连接打满。 */
 const MAX_ROOM_CONNECTIONS = 8;
@@ -698,6 +741,40 @@ function totalConnections(): number {
   return n;
 }
 
+/** 主动断开指定用户的全部实时 SSE 连接（拉黑/解绑/停用账号/修改密码/撤销 realtime 授权时调用）。 */
+export function disconnectUser(userId: number): void {
+  for (const [key, set] of [...rooms.entries()]) {
+    let changed = false;
+    for (const s of [...set]) {
+      if (s.userId === userId) {
+        set.delete(s);
+        changed = true;
+        try {
+          s.close();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (set.size === 0) rooms.delete(key);
+    else if (changed) broadcast(key, { type: 'presence', count: set.size });
+  }
+}
+
+/** 服务优雅停机时断开所有 SSE 长连接，避免阻塞 HTTP server 关闭。 */
+export function disconnectAll(): void {
+  for (const set of [...rooms.values()]) {
+    for (const s of [...set]) {
+      try {
+        s.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  rooms.clear();
+}
+
 function roomKey(uid: string, scopeId: number): string {
   return `${uid}:${scopeId}`;
 }
@@ -705,7 +782,7 @@ function roomKey(uid: string, scopeId: number): string {
 export function subscribe(
   userId: number,
   slug: string,
-  sub: Subscriber,
+  sub: Omit<Subscriber, 'userId'>,
 ): { room: string; scopeId: number; leave: () => void } {
   const app = bySlug(slug);
   requireGrant(userId, app, 'realtime');
@@ -715,14 +792,16 @@ export function subscribe(
   if (set.size >= MAX_ROOM_CONNECTIONS) throw new AppError('RATE_LIMITED', '该小应用房间的实时连接已满');
   if (totalConnections() >= MAX_TOTAL_CONNECTIONS) throw new AppError('RATE_LIMITED', '实时连接数已达上限，请稍后再试');
   if (!rooms.has(key)) rooms.set(key, set);
-  set.add(sub);
-  broadcast(key, { type: 'presence', count: set.size, user_id: userId }, sub);
+  const entry: Subscriber = { userId, ...sub };
+  set.add(entry);
+  broadcast(key, { type: 'presence', count: set.size, user_id: userId }, entry);
   return {
     room: key,
     scopeId,
     leave: () => {
-      set.delete(sub);
+      if (!set.delete(entry)) return;
       if (set.size === 0) rooms.delete(key);
+      else broadcast(key, { type: 'presence', count: set.size });
     },
   };
 }

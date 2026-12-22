@@ -71,4 +71,37 @@ describe('附件幂等与孤儿清理、单人模式偏好', () => {
     const after = await req(app, 'GET', '/api/v1/me', { token });
     expect(after.body.data.solo_mode).toBe(true);
   });
+
+  it('附件读取支持 Range 206 流式分片，/health 返回 200', async () => {
+    const up = await upload('range-test');
+    expect(up.statusCode).toBe(201);
+    const uid = up.json().data.uid as string;
+    const post = await req(app, 'POST', '/api/v1/entries', {
+      token,
+      body: { content: 'range test', visibility: 'private', attachment_uids: [uid] },
+    });
+    expect(post.status).toBe(201);
+
+    const partial = await app.inject({
+      method: 'GET',
+      url: `/api/v1/attachments/${uid}`,
+      headers: { authorization: `Bearer ${token}`, range: 'bytes=0-3' },
+    });
+    expect(partial.statusCode).toBe(206);
+    expect(partial.headers['accept-ranges']).toBe('bytes');
+    expect(partial.headers['content-range']).toMatch(/^bytes 0-3\/\d+$/);
+    expect(partial.rawPayload.length).toBe(4);
+    expect(partial.rawPayload.equals(Buffer.from('89504e47', 'hex'))).toBe(true);
+
+    const invalid = await app.inject({
+      method: 'GET',
+      url: `/api/v1/attachments/${uid}`,
+      headers: { authorization: `Bearer ${token}`, range: 'bytes=99999-100000' },
+    });
+    expect(invalid.statusCode).toBe(416);
+
+    const health = await app.inject({ method: 'GET', url: '/health' });
+    expect(health.statusCode).toBe(200);
+    expect(health.json().data.status).toBe('ok');
+  });
 });

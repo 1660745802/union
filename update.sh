@@ -27,14 +27,26 @@ if [ -n "${UNION_COMPOSE_OVERRIDE:-}" ]; then FILES+=(-f "$UNION_COMPOSE_OVERRID
 # 拉最新代码（如需可解开下面这一行）
 # git pull --rebase --autostash
 
-# 更新前备份数据库（容器还在跑也安全，用 SQLite 在线备份）
+# 更新前备份数据库到容器挂载目录之外，避免容器进程误删或覆盖历史备份
 DB="${UNION_DATA_DIR:-$HOME/.union}/union.db"
-if [ -f "$DB" ] && command -v sqlite3 >/dev/null; then
-  BAK="$DB.bak-$(date +%Y%m%d-%H%M%S)"
-  sqlite3 "$DB" ".backup '$BAK'"
-  echo "已备份数据库：$BAK"
-  # 只保留最近 10 份自动备份
-  ls -1t "$DB".bak-2* 2>/dev/null | tail -n +11 | xargs -r rm -f
+BACKUP_DIR="${UNION_BACKUP_DIR:-$HOME/.local/share/union-backups}"
+if [ -f "$DB" ]; then
+  if command -v sqlite3 >/dev/null; then
+    mkdir -p "$BACKUP_DIR"
+    BAK="$BACKUP_DIR/union.db.bak-$(date +%Y%m%d-%H%M%S)"
+    sqlite3 "$DB" ".backup '$BAK'"
+    echo "已备份数据库：$BAK"
+    # 只保留最近 10 份自动备份
+    ls -1t "$BACKUP_DIR"/union.db.bak-2* 2>/dev/null | tail -n +11 | xargs -r rm -f
+  else
+    echo "警告：宿主机未安装 sqlite3，已跳过数据库在线备份（请先安装 sqlite3 或手动备份 $DB）" >&2
+  fi
+fi
+
+# 保留上一版运行中镜像标签，便于升级异常时手动回滚
+CUR_IMAGE="$(docker inspect -f '{{.Image}}' union-app 2>/dev/null || true)"
+if [ -n "$CUR_IMAGE" ]; then
+  docker tag "$CUR_IMAGE" union-app:prev 2>/dev/null || true
 fi
 
 DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 docker compose "${FILES[@]}" build
@@ -47,5 +59,5 @@ for i in $(seq 1 30); do
   if curl -fs -o /dev/null "http://127.0.0.1:$PORT/health"; then echo "健康检查通过：http://127.0.0.1:$PORT"; exit 0; fi
   sleep 1
 done
-echo "30 秒内健康检查没通过，看日志：docker logs union-app" >&2
+echo "30 秒内健康检查没通过，看日志：docker logs union-app（如需回滚，上一版镜像已标为 union-app:prev）" >&2
 exit 1

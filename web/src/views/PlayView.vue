@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api/client.js';
 import { miniappsApi, openMiniappEvents, type Miniapp, type MiniappDetail } from '../api/miniapps.js';
+import { focusFirstInDialog, trapDialogFocus } from '../composables/focusTrap.js';
 import { useToast, errorMessage } from '../composables/toast.js';
 import { useAuthStore } from '../stores/auth.js';
 import Avatar from '../components/Avatar.vue';
@@ -116,6 +117,7 @@ function probeSandboxViewport(): Promise<number> {
       resolve(scale);
     };
     const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== probe.contentWindow) return;
       const d = ev.data as { __unionProbe?: number; iw?: number } | null;
       if (d && d.__unionProbe === 1 && typeof d.iw === 'number' && d.iw > 0) done(W / d.iw);
     };
@@ -124,12 +126,17 @@ function probeSandboxViewport(): Promise<number> {
     window.setTimeout(() => done(1), 700);
   });
 }
-/** Esc 关闭授权抽屉（等同「暂不」） */
+/** Esc 关闭授权抽屉（等同「暂不」），Tab 在抽屉内循环 */
+const grantSheetRef = ref<HTMLElement | null>(null);
+const grantTrigger = ref<HTMLElement | null>(null);
 function onKeydown(ev: KeyboardEvent) {
-  if (ev.key === 'Escape' && current.value && grantSheet.value) {
+  if (!current.value || !grantSheet.value) return;
+  if (ev.key === 'Escape') {
     ev.stopPropagation();
     rejectGrant();
+    return;
   }
+  trapDialogFocus(ev, grantSheetRef.value);
 }
 
 const loadErr = ref(false);
@@ -146,28 +153,34 @@ async function loadApps() {
 }
 
 async function open(slug: string) {
-  closePlayer();
+  closePlayer(false);
+  sessionId.value = newSessionId();
+  const activeSession = sessionId.value;
   try {
     bridgeSpec.value = await loadBridgeSpec();
     const detail = await miniappsApi.detail(slug);
+    if (sessionId.value !== activeSession) return;
     current.value = detail;
     granted.value = await miniappsApi.grants(slug).catch(() => []);
+    if (sessionId.value !== activeSession) return;
     // 基础能力（storage / scores / realtime / haptic）与 Android 对齐：静默授予；敏感能力留给用户当场同意
     const baseMissing = (detail.app.capabilities ?? []).filter((c) => !granted.value.includes(c) && !capSensitive(c));
     for (const c of baseMissing) {
       await miniappsApi.grant(slug, c).catch(() => {});
     }
+    if (sessionId.value !== activeSession) return;
     if (baseMissing.length) granted.value = await miniappsApi.grants(slug).catch(() => granted.value);
     scoreBoard.value = await miniappsApi.scoreList(slug, 10).catch(() => []);
+    if (sessionId.value !== activeSession) return;
     grantSheet.value = needsGrant.value.length > 0; // 只在有敏感能力待同意时弹抽屉；用户可「暂不」跳过
     frameReady.value = false;
     iframeTitle.value = detail.app.name;
   } catch (err) {
-    toast.error(errorMessage(err, '没打开，再试一次'));
+    if (sessionId.value === activeSession) toast.error(errorMessage(err, '没打开，再试一次'));
   }
 }
 
-function closePlayer() {
+function closePlayer(syncRoute = true) {
   closeEvents?.();
   closeEvents = null;
   current.value = null;
@@ -177,6 +190,9 @@ function closePlayer() {
   frameWindow = null;
   frameReady.value = false;
   presence.value = 0;
+  if (syncRoute && route.params.slug) {
+    void router.push('/play');
+  }
 }
 
 /** 能力的中文说明（标题 + 一句人话），授权抽屉逐项解释「它能做什么」 */
@@ -208,6 +224,15 @@ function capMeta(c: string): { title: string; desc: string } {
  */
 const askedGrants = ref<string[]>([]);
 const grantSheet = ref(false);
+watch(grantSheet, (open) => {
+  if (open) {
+    grantTrigger.value = (document.activeElement as HTMLElement | null) ?? null;
+    void nextTick(() => focusFirstInDialog(grantSheetRef.value));
+  } else {
+    grantTrigger.value?.focus();
+    grantTrigger.value = null;
+  }
+});
 /** 待回给应用的 grant 请求回复函数，按能力 id 分组 */
 const pendingGrants = new Map<string, Array<(data: unknown) => void>>();
 const sheetList = computed(() => Array.from(new Set([...needsGrant.value, ...askedGrants.value])));
@@ -229,12 +254,14 @@ async function grantAll() {
     granted.value = await miniappsApi.grants(current.value.app.slug);
     askedGrants.value = [];
     grantSheet.value = false;
+    const hadPending = caps.some((c) => (pendingGrants.get(c)?.length ?? 0) > 0);
     for (const c of caps) {
       for (const reply of pendingGrants.get(c) ?? []) reply({ granted: true });
       pendingGrants.delete(c);
     }
     toast.success('已允许');
-    frameKey.value += 1;
+    // 只有不是由运行中应用挂起申请时（例如首次打开预弹抽屉），才重载 iframe；运行中按需授权保留当前页面状态
+    if (!hadPending) frameKey.value += 1;
   } catch (err) {
     toast.error(errorMessage(err, '授权没成功，再试一次'));
   } finally {
@@ -428,8 +455,20 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('message', onFrameMessage);
   window.removeEventListener('keydown', onKeydown);
-  closePlayer();
+  closePlayer(false);
 });
+
+watch(
+  () => route.params.slug,
+  (slug) => {
+    const s = typeof slug === 'string' && slug ? slug : '';
+    if (s) {
+      if (current.value?.app.slug !== s) void open(s);
+    } else if (current.value) {
+      closePlayer(false);
+    }
+  },
+);
 
 function go(slug: string) {
   void router.push(`/play/${slug}`);
@@ -478,7 +517,7 @@ defineExpose({ loadApps, open });
 
     <section v-else class="flex flex-col gap-3">
       <div class="flex items-center gap-2">
-        <button class="btn btn-ghost text-sm" @click="closePlayer">← 返回</button>
+        <button class="btn btn-ghost text-sm" @click="closePlayer()">← 返回</button>
         <p class="flex-1 truncate font-bold">{{ iframeTitle }}</p>
         <span v-if="presence" class="rounded-full bg-b-soft px-2 py-0.5 text-xs text-b">{{ presence }} 人在线</span>
         <button v-if="needsGrant.length && !grantSheet" class="btn btn-ghost text-sm" type="button" @click="askGrantSheet">权限</button>
@@ -514,7 +553,7 @@ defineExpose({ loadApps, open });
     <!-- 能力授权：底部抽屉（桌面居中卡片），逐项用人话 + 图标解释 -->
     <Teleport to="body">
       <div v-if="current && grantSheet && sheetList.length" class="g-scrim" @click.self="rejectGrant">
-        <div class="g-sheet" role="dialog" aria-modal="true" aria-labelledby="g-title">
+        <div ref="grantSheetRef" class="g-sheet" role="dialog" aria-modal="true" aria-labelledby="g-title">
           <span class="g-handle" aria-hidden="true"></span>
           <div class="g-app">
             <span class="g-app-ic" aria-hidden="true">{{ current.app.name.slice(0, 1) }}</span>

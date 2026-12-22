@@ -70,19 +70,34 @@ class ComposeMedia @Inject constructor(
     }
 
     suspend fun importUri(uri: Uri): File = withContext(Dispatchers.IO) {
+        // 安全边界：绝不接受来自外部 Intent 的 file:// URI，避免以本应用 UID 读取私有目录（如 DataStore Token / SQLite 数据库）
+        if (uri.scheme != "content") throw IOException("不支持的图片来源")
         val resolver = context.contentResolver
-        val mime = runCatching { resolver.getType(uri) }.getOrNull() ?: "image/jpeg"
-        if (!mime.startsWith("image/")) throw IOException("只支持图片")
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
-        val stream = if (uri.scheme == "file") {
-            val path = uri.path ?: throw IOException("没读出这张图，换一张试试")
-            val src = File(path)
-            if (!src.exists()) throw IOException("没读出这张图，换一张试试")
-            src.inputStream()
-        } else {
-            resolver.openInputStream(uri) ?: throw IOException("没读出这张图，换一张试试")
+        val mime = runCatching { resolver.getType(uri) }.getOrNull()
+        if (mime != null && !mime.startsWith("image/")) throw IOException("只支持图片")
+        val stream = resolver.openInputStream(uri) ?: throw IOException("没读出这张图，换一张试试")
+        stream.use { input ->
+            val buffered = java.io.BufferedInputStream(input)
+            buffered.mark(32)
+            val header = ByteArray(16)
+            val read = buffered.read(header)
+            buffered.reset()
+            val detectedExt = sniffImageExt(header, read) ?: throw IOException("只支持常见图片格式")
+            val ext = mime?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+                ?.takeIf { it.isNotBlank() } ?: detectedExt
+            importStreamLocked(buffered, ext)
         }
-        stream.use { importStreamLocked(it, ext) }
+    }
+
+    private fun sniffImageExt(buf: ByteArray, len: Int): String? {
+        if (len >= 3 && buf[0] == 0xFF.toByte() && buf[1] == 0xD8.toByte() && buf[2] == 0xFF.toByte()) return "jpg"
+        if (len >= 8 && buf[0] == 0x89.toByte() && buf[1] == 0x50.toByte() && buf[2] == 0x4E.toByte() && buf[3] == 0x47.toByte()) return "png"
+        if (len >= 6 && buf[0] == 0x47.toByte() && buf[1] == 0x49.toByte() && buf[2] == 0x46.toByte() && buf[3] == 0x38.toByte()) return "gif"
+        if (len >= 12 && buf[0] == 0x52.toByte() && buf[1] == 0x49.toByte() && buf[2] == 0x46.toByte() && buf[3] == 0x46.toByte() &&
+            buf[8] == 0x57.toByte() && buf[9] == 0x45.toByte() && buf[10] == 0x42.toByte() && buf[11] == 0x50.toByte()
+        ) return "webp"
+        if (len >= 12 && buf[4] == 0x66.toByte() && buf[5] == 0x74.toByte() && buf[6] == 0x79.toByte() && buf[7] == 0x70.toByte()) return "heic"
+        return null
     }
 
     /** 从输入流拷贝到应用私有目录 `filesDir/compose-media/`（用于已有条目多选写草稿等场景）。 */

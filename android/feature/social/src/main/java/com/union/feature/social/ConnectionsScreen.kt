@@ -99,7 +99,39 @@ fun ConnectionsScreen(onBack: (() -> Unit)? = null, vm: ConnectionsViewModel = h
                 }
 
                 item {
-                    MutedText("不想让谁看到你，去 ta 的主页点「屏蔽」。被你屏蔽的人看不到你写的任何一页。")
+                    Text(
+                        "已屏蔽的人",
+                        fontFamily = com.union.core.designsystem.UnionSerif,
+                        fontSize = UnionType.title3,
+                        fontWeight = FontWeight.SemiBold,
+                        color = com.union.core.designsystem.Union.colors.ink,
+                    )
+                }
+
+                if (state.blocked.isEmpty()) {
+                    item {
+                        MutedText("还没有屏蔽任何人。被你屏蔽的人看不到你写的任何一页。")
+                    }
+                } else {
+                    items(state.blocked, key = { "blocked-${it.user.uid}" }) { item ->
+                        val u = item.user
+                        UnionCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                com.union.core.designsystem.UnionAvatar(
+                                    name = u.nickname.ifBlank { u.username },
+                                    slot = com.union.core.designsystem.MemberSlot.B,
+                                    avatarUid = u.avatarUid,
+                                    size = 36.dp,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(u.nickname.ifBlank { u.username }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text("@${u.username}", color = com.union.core.designsystem.Union.colors.ink2, fontSize = UnionType.note, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                                TextButton(onClick = { vm.unblock(u.uid) }) { Text("取消屏蔽") }
+                            }
+                        }
+                    }
                 }
 
                 state.message?.let { msg ->

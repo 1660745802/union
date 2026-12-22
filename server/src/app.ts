@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { config } from './config.js';
+import { getDb } from './kernel/db/index.js';
 import { installAuthHook, installErrorHandling, ok } from './kernel/http.js';
 import { identityRoutes } from './modules/identity/routes.js';
 import { socialRoutes } from './modules/social/routes.js';
@@ -52,6 +53,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     max: cfg.rateLimitMax,
     timeWindow: '1 minute',
     global: cfg.rateLimitEnabled,
+    hook: 'preHandler',
     allowList: (req) => !isLimitedRequest(req.method, req.url),
   });
 
@@ -71,7 +73,14 @@ export async function buildApp(): Promise<FastifyInstance> {
   }
   installAuthHook(app);
 
-  app.get('/health', async (_req, reply) => ok(reply, { status: 'ok', version: '0.1.0' }));
+  app.get('/health', async (_req, reply) => {
+    try {
+      getDb().prepare('SELECT 1').get();
+      return ok(reply, { status: 'ok', version: '0.1.0' });
+    } catch {
+      return reply.code(503).send({ error: { code: 'UNAVAILABLE', message: 'database unavailable' } });
+    }
+  });
 
   await app.register(aiRoutes); // 先注册：它的 5xx 计数钩子要覆盖后面所有路由
   await app.register(identityRoutes);

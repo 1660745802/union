@@ -1,28 +1,37 @@
 import { reactive } from 'vue';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void | Promise<void>;
+}
+
 interface ToastItem {
   id: number;
   text: string;
   tone: 'info' | 'error' | 'success';
+  action?: ToastAction;
 }
 
 const state = reactive<{ items: ToastItem[] }>({ items: [] });
 let seq = 1;
 
 export function useToast() {
-  function push(text: string, tone: ToastItem['tone'] = 'info'): void {
+  function dismiss(id: number): void {
+    const i = state.items.findIndex((t) => t.id === id);
+    if (i >= 0) state.items.splice(i, 1);
+  }
+  function push(text: string, tone: ToastItem['tone'] = 'info', opts?: { duration?: number; action?: ToastAction }): void {
     const id = seq++;
-    state.items.push({ id, text, tone });
-    setTimeout(() => {
-      const i = state.items.findIndex((t) => t.id === id);
-      if (i >= 0) state.items.splice(i, 1);
-    }, 2600);
+    state.items.push({ id, text, tone, action: opts?.action });
+    const ms = opts?.duration ?? (opts?.action ? 6000 : 2600);
+    setTimeout(() => dismiss(id), ms);
   }
   return {
     items: state.items,
-    info: (t: string) => push(t, 'info'),
-    success: (t: string) => push(t, 'success'),
-    error: (t: string) => push(t, 'error'),
+    dismiss,
+    info: (t: string, opts?: { duration?: number; action?: ToastAction }) => push(t, 'info', opts),
+    success: (t: string, opts?: { duration?: number; action?: ToastAction }) => push(t, 'success', opts),
+    error: (t: string, opts?: { duration?: number; action?: ToastAction }) => push(t, 'error', opts),
   };
 }
 

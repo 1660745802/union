@@ -27,6 +27,7 @@
     "jsonwebtoken": "9.0.2",
     "lunar-javascript": "1.7.7",
     "yauzl": "^3.2.0",
+    "yazl": "^3.3.1",
     "zod": "3.25.67"
   },
   "devDependencies": {
@@ -36,7 +37,6 @@
     "@types/yauzl": "^2.10.3",
     "tsx": "4.20.3",
     "typescript": "5.8.3",
-    "vitest": "3.2.6",
-    "yazl": "^3.3.1"
+    "vitest": "3.2.6"
   }
 }

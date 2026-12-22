@@ -259,14 +259,15 @@ describe('数据导出与还原（GET /api/v1/export, POST /api/v1/import）', (
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const dataDir = config().dataDir;
-    const putFile = (key: string, text: string) => {
+    const putFile = (key: string, content: Buffer | string) => {
       const abs = path.join(dataDir, key);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      fs.writeFileSync(abs, text);
+      fs.writeFileSync(abs, content);
     };
 
-    putFile('uploads/2026/12/a-own.jpg', 'XIAOYU_OWN_IMAGE_BYTES');
-    insertAtt.run('att_own_a1', eCouple.body.data.uid, uidA, 'own.jpg', 'image/jpeg', 22, 100, 100, 'uploads/2026/12/a-own.jpg', now);
+    const ownJpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]), Buffer.from('XIAOYU_OWN_IMAGE_BYTES')]);
+    putFile('uploads/2026/12/a-own.jpg', ownJpg);
+    insertAtt.run('att_own_a1', eCouple.body.data.uid, uidA, 'own.jpg', 'image/jpeg', ownJpg.length, 100, 100, 'uploads/2026/12/a-own.jpg', now);
 
     putFile('uploads/2026/12/b-own.jpg', 'AZHE_OWN_IMAGE_BYTES');
     insertAtt.run('att_own_b1', bCouple.body.data.uid, uidB, 'b.jpg', 'image/jpeg', 19, 100, 100, 'uploads/2026/12/b-own.jpg', now);
@@ -339,7 +340,7 @@ describe('数据导出与还原（GET /api/v1/export, POST /api/v1/import）', (
     // 附件只含本人上传且挂在本人条目上的那 1 张
     const attKeys = Array.from(files.keys()).filter((k) => k.startsWith('attachments/'));
     expect(attKeys).toEqual(['attachments/att_own_a1.jpg']);
-    expect(files.get('attachments/att_own_a1.jpg')!.toString('utf8')).toBe('XIAOYU_OWN_IMAGE_BYTES');
+    expect(files.get('attachments/att_own_a1.jpg')!.toString('latin1')).toContain('XIAOYU_OWN_IMAGE_BYTES');
     expect(files.has('attachments/att_own_b1.jpg')).toBe(false);
     expect(files.has('attachments/att_b_on_a.jpg')).toBe(false);
     expect(files.has('attachments/att_a_orphan.jpg')).toBe(false);
@@ -418,7 +419,7 @@ describe('数据导出与还原（GET /api/v1/export, POST /api/v1/import）', (
       .get(dstUid) as { uid: string; entry_uid: string; storage_key: string; source: string };
     expect(attRow.entry_uid).toBe(validEntryUid);
     expect(attRow.source).toBe('import');
-    expect(fs.readFileSync(path.join(config().dataDir, attRow.storage_key), 'utf8')).toBe('XIAOYU_OWN_IMAGE_BYTES');
+    expect(fs.readFileSync(path.join(config().dataDir, attRow.storage_key)).toString('latin1')).toContain('XIAOYU_OWN_IMAGE_BYTES');
 
     // 第二次用原始 application/zip 重复导入：按 client_id/uid 去重，绝不重复
     resetImportRateLimitForTest();
