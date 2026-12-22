@@ -41,6 +41,12 @@ class PlayViewModel @Inject constructor(
     val state: StateFlow<PlayUiState> = _state.asStateFlow()
 
     init {
+        // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
+        viewModelScope.launch {
+            auth.profile.collect { me ->
+                if (me != null) _state.update { it.copy(myUid = me.uid, myUsername = me.username, myName = me.nickname.ifBlank { me.username }, myAvatarUid = me.avatarUid) }
+            }
+        }
         viewModelScope.launch {
             runCatching { auth.meCached() }.getOrNull()?.let { me ->
                 _state.update {

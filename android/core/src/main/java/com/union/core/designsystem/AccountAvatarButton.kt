@@ -42,7 +42,8 @@ fun AccountAvatarButton(
             name = name.trim().ifBlank { if (slot == MemberSlot.B) "哲" else "鱼" },
             slot = slot,
             avatarUid = avatarUid,
-            size = if (selected) 32.dp else 36.dp,
+            // 选中与否同尺寸，切页时头像不跳动；选中只多一圈蓝环
+            size = 36.dp,
             ring = if (selected) c.b else null,
         )
     }

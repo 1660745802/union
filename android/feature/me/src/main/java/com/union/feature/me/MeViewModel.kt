@@ -1,5 +1,6 @@
 package com.union.feature.me
 
+import kotlinx.coroutines.flow.drop
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -69,6 +70,8 @@ data class MeUiState(
     val invitePendingCopy: String? = null,
     /** 换头像：上传 + PATCH 进行中。 */
     val avatarBusy: Boolean = false,
+    /** 手动「检查更新」进行中。 */
+    val checkingUpdate: Boolean = false,
 )
 
 @HiltViewModel
@@ -82,6 +85,7 @@ class MeViewModel @Inject constructor(
     private val defaultVisibilityStore: DefaultVisibilityStore,
     private val inviteRepo: InviteRepository,
     private val updater: AppUpdater,
+    private val social: com.union.core.data.SocialRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(MeUiState())
     val state: StateFlow<MeUiState> = _state.asStateFlow()
@@ -93,9 +97,42 @@ class MeViewModel @Inject constructor(
 
     fun installUpdate() = updater.install()
 
+    /** 「我」页底的当前版本号，例如 0.1.26122218。 */
+    val appVersionName: String get() = updater.localVersionName
+
+    /** 手动检查更新（无视自动检查的节流），结果写到 message / error。 */
+    fun checkUpdate() {
+        if (_state.value.checkingUpdate) return
+        _state.update { it.copy(checkingUpdate = true, message = null, error = null) }
+        viewModelScope.launch {
+            val res = runCatching { updater.checkNow() }.getOrNull()
+            _state.update {
+                it.copy(
+                    checkingUpdate = false,
+                    message = when (res) {
+                        true -> "有新版本，点上面的卡片更新"
+                        false -> "已是最新版本"
+                        null -> null
+                    },
+                    error = if (res == null) "没连上服务器，再试一次" else null,
+                )
+            }
+        }
+    }
+
     private fun userKey(uid: String? = _state.value.me?.uid): String = uid?.takeIf { it.isNotBlank() } ?: "current"
 
     init {
+        // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
+        viewModelScope.launch {
+            auth.profile.collect { me ->
+                if (me != null) _state.update { it.copy(me = me) }
+            }
+        }
+        // 绑定、解绑、屏蔽后（在「绑定与屏蔽」或绑定引导里操作）这里跟着刷新
+        viewModelScope.launch {
+            social.revision.drop(1).collect { refresh() }
+        }
         viewModelScope.launch {
             // 冷启动先摆上次的资料（头像、名字、简介），联网结果回来再覆盖
             val cached = runCatching { auth.meCached() }.getOrNull()

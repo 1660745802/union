@@ -28,6 +28,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
@@ -209,22 +211,11 @@ fun RitualsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = hPad, vertical = 16.dp),
+                    .padding(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
             ) {
                 // 顶栏标题 + 右上角「我」头像入口
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        "我们",
-                        fontSize = UnionType.n28,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        color = c.ink,
-                    )
+                com.union.core.designsystem.UnionPageHeader(title = "我们") {
                     AccountAvatarButton(
                         name = state.myName,
                         slot = state.mySlot,
@@ -1183,6 +1174,7 @@ private fun PastQuestionDetailDialog(
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(UnionSpacing.x22),
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
@@ -1204,6 +1196,8 @@ private fun PastQuestionDetailDialog(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Union.radius.pill))
                             .clickable(role = Role.Button, onClick = onDismiss)
+                            .heightIn(min = 44.dp)
+                            .wrapContentHeight()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -2032,6 +2026,7 @@ private fun WishDeleteConfirmDialog(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(UnionSpacing.x22),
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {
@@ -3299,6 +3294,7 @@ private fun DeleteEventConfirmDialog(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .softCard(RoundedCornerShape(Union.radius.sheet), c.card, dark, elevation = 12.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(UnionSpacing.x22),
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
             ) {

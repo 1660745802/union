@@ -164,20 +164,12 @@ fun TimelineScreen(
                 ) {
                     item(key = "brand") {
                         Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
+                            com.union.core.designsystem.UnionPageHeader(
+                                title = androidx.compose.ui.text.buildAnnotatedString {
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.aInk)); append("并"); pop()
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.b)); append("集"); pop()
+                                },
                             ) {
-                                Text(
-                                    androidx.compose.ui.text.buildAnnotatedString {
-                                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.aInk)); append("并"); pop()
-                                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.b)); append("集"); pop()
-                                    },
-                                    fontFamily = com.union.core.designsystem.UnionSerif,
-                                    fontSize = UnionType.titleXL,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                )
                                 AccountAvatarButton(
                                     name = state.myName,
                                     slot = MemberRoles.slotFor(state.myUid, state.myUsername.ifBlank { state.myName }),

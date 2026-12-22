@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -128,25 +129,12 @@ fun MeScreen(
     UnionTheme {
         Box(Modifier.fillMaxSize().background(Union.colors.paper)) {
         LazyColumn(
-            contentPadding = PaddingValues(14.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                ) {
-                    if (onBack != null) {
-                        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 44.dp)) {
-                            Text("‹ 返回")
-                        }
-                        Spacer(Modifier.padding(start = 4.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("我", style = MaterialTheme.typography.titleLarge)
-                        state.me?.let { MutedText("@${it.username}") }
-                    }
+                val avatar: @Composable () -> Unit = {
                     state.me?.let { me ->
                         com.union.core.designsystem.AccountAvatarButton(
                             name = me.nickname.ifBlank { me.username },
@@ -160,6 +148,12 @@ fun MeScreen(
                             selected = true,
                         )
                     }
+                }
+                val sub = state.me?.let { "@${it.username}" }
+                if (onBack != null) {
+                    com.union.core.designsystem.UnionBackHeader(title = "我", subtitle = sub, onBack = onBack, avatar = avatar)
+                } else {
+                    com.union.core.designsystem.UnionPageHeader(title = "我", subtitle = sub, avatar = avatar)
                 }
             }
             if (update !is UpdateState.None) {
@@ -175,8 +169,18 @@ fun MeScreen(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("绑定与屏蔽", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold, color = Union.colors.ink)
-                        MutedText("绑定情侣、查看屏蔽的人 ›")
+                        Text("绑定与屏蔽", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold, color = Union.colors.ink, maxLines = 1)
+                        Spacer(Modifier.width(12.dp))
+                        // 大字号下说明文字收成一行省略，不把标题挤成竖排
+                        Text(
+                            "绑定情侣、查看屏蔽的人 ›",
+                            color = Union.colors.ink2,
+                            fontSize = UnionType.note,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -340,6 +344,28 @@ fun MeScreen(
                             )
                             UnionButton("保存地址", onClick = { vm.setServerUrl(url) }, modifier = Modifier.fillMaxWidth())
                         }
+                    }
+                }
+            }
+
+            item {
+                UnionCard {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("版本", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold, color = Union.colors.ink)
+                            MutedText("当前版本 ${vm.appVersionName.ifBlank { "未知" }}")
+                        }
+                        UnionButton(
+                            if (state.checkingUpdate) "检查中…" else "检查更新",
+                            onClick = vm::checkUpdate,
+                            enabled = !state.checkingUpdate,
+                            style = UnionButtonStyle.Outline,
+                            compact = true,
+                        )
                     }
                 }
             }

@@ -61,18 +61,10 @@ fun PlayScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
             item {
-                Spacer(Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("工具箱", style = MaterialTheme.typography.headlineSmall, color = Union.colors.aInk)
-                        MutedText("两个人一起用的小工具")
-                    }
+                com.union.core.designsystem.UnionPageHeader(title = "工具箱", subtitle = "两个人一起用的小工具") {
                     AccountAvatarButton(
                         name = state.myName,
                         slot = MemberRoles.slotFor(state.myUid, state.myUsername),
@@ -80,7 +72,7 @@ fun PlayScreen(
                         onClick = onOpenAccount,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(6.dp))
             }
             if (state.loading && state.apps.isEmpty()) {
                 item { com.union.core.designsystem.CardSkeleton() }

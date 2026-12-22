@@ -14,6 +14,10 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -98,6 +102,8 @@ class MiniappActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 与主界面一致：边到边 + 状态栏图标随主题深浅，键盘由 Compose imePadding 让位
+        enableEdgeToEdge()
         slug = intent.getStringExtra(EXTRA_SLUG).orEmpty()
         if (slug.isEmpty()) {
             finish()
@@ -124,10 +130,18 @@ class MiniappActivity : ComponentActivity() {
         androidx.compose.runtime.LaunchedEffect(detail) {
             detail?.let { title = it.app.name }
         }
+        var canGoBack by androidx.compose.runtime.remember { mutableStateOf(false) }
+        // 小应用内部翻页后，返回键先回上一页，回到首页再退出
+        BackHandler(enabled = canGoBack) { webView?.goBack() }
         Scaffold(
+            containerColor = com.union.core.designsystem.Union.colors.paper,
             topBar = {
                 TopAppBar(
-                    title = { Text(title) },
+                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                        containerColor = com.union.core.designsystem.Union.colors.paper,
+                        titleContentColor = com.union.core.designsystem.Union.colors.ink,
+                    ),
+                    title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     navigationIcon = {
                         IconButton(onClick = { finish() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -139,7 +153,9 @@ class MiniappActivity : ComponentActivity() {
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding(),
                 factory = { context ->
                     WebView(context).apply {
                         layoutParams = ViewGroup.LayoutParams(
@@ -179,6 +195,10 @@ class MiniappActivity : ComponentActivity() {
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 currentPageUrl = url.orEmpty()
+                            }
+
+                            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                                canGoBack = view.canGoBack()
                             }
                             // miniapp.union.local 的请求只读本小应用静态文件；其它主机一律拦掉（CSP 之外再兜一层）
                             override fun shouldInterceptRequest(

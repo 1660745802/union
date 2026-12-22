@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -171,7 +172,7 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
         viewModelScope.launch {
             val mine = _state.value.entry?.reactions?.any { it.mine } == true
             runCatching { repo.react(uid, stamp, mine) }
-                .onSuccess { _state.update { it.copy(entry = repo.entry(uid)) } }
+                .onSuccess { _state.update { it.copy(entry = repo.refreshAndBroadcast(uid)) } }
                 .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没盖上，再试一次") } }
         }
     }
@@ -186,6 +187,8 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
             runCatching { repo.comment(uid, text) }
                 .onSuccess {
                     _state.update { it.copy(sending = false, draft = "") }
+                    // 评论数变了：时间轴卡片同步
+                    runCatching { repo.refreshAndBroadcast(uid) }
                     load(uid)
                 }
                 .onFailure { e ->
@@ -235,7 +238,8 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
             )
         },
         bottomBar = {
-            if (!isHelperAuthor(state.entry?.author)) Column(Modifier.fillMaxWidth().background(c.card)) {
+            // 边到边下 adjustResize 不再缩窗口：评论栏自己让出键盘高度（外层已消费的导航栏不会重复算）
+            if (!isHelperAuthor(state.entry?.author)) Column(Modifier.fillMaxWidth().background(c.card).imePadding()) {
                 HorizontalDivider(color = c.line)
                 Row(
                     Modifier
@@ -346,7 +350,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                     com.union.core.designsystem.UnionAvatar(
                                         name = cm.author.nickname.ifBlank { cm.author.username },
                                         slot = slot,
-                                        avatarUid = cm.author.avatarUid,
+                                        avatarUid = com.union.core.designsystem.AvatarOverrides.resolve(cm.author.uid, cm.author.avatarUid),
                                         size = 28.dp,
                                     )
                                     Spacer(Modifier.width(8.dp))

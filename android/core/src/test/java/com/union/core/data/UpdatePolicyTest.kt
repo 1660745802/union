@@ -15,12 +15,12 @@ class UpdatePolicyTest {
         assertFalse(UpdatePolicy.isNewer(1, 26122111))
     }
 
-    @Test fun checkThrottledToSixHours() {
-        val h = 60L * 60 * 1000
+    @Test fun checkThrottledToTenMinutes() {
+        val m = 60L * 1000
         val last = 1_000_000_000L
         assertTrue(UpdatePolicy.shouldCheck(0, last)) // 没查过
-        assertFalse(UpdatePolicy.shouldCheck(last, last + 5 * h + 59 * 60_000))
-        assertTrue(UpdatePolicy.shouldCheck(last, last + 6 * h))
+        assertFalse(UpdatePolicy.shouldCheck(last, last + 9 * m + 59_000))
+        assertTrue(UpdatePolicy.shouldCheck(last, last + 10 * m))
         assertTrue(UpdatePolicy.shouldCheck(last, last - 1)) // 时钟被往回拨
     }
 

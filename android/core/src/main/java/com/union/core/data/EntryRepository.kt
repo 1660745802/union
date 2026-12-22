@@ -11,6 +11,9 @@ import com.union.core.network.dto.NewEntry
 import com.union.core.network.dto.Reaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -75,6 +78,23 @@ class EntryRepository @Inject constructor(
         }
     private suspend fun api() = apiProvider.api()
     private val dao = db.entryDao()
+
+    /** 条目在某一页被改了（删、盖章、评论数变了），其它页（时间轴、日历）据此就地更新，不用等下拉刷新。 */
+    sealed interface Change {
+        data class Deleted(val uid: String) : Change
+        data class Updated(val entry: Entry) : Change
+    }
+
+    private val _changes = MutableSharedFlow<Change>(extraBufferCapacity = 16)
+    val changes: SharedFlow<Change> = _changes.asSharedFlow()
+
+    /** 拉一次最新的这一条并广播，同时刷新本机缓存（冷启动不再摆旧计数）。 */
+    suspend fun refreshAndBroadcast(uid: String): Entry {
+        val e = api().entry(uid)
+        if (dao.observeOne(uid).first() != null) dao.insert(e.toEntity(json))
+        _changes.tryEmit(Change.Updated(e))
+        return e
+    }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 
     fun observeTimeline(): Flow<List<Entry>> = dao.observeTimeline().map { list -> list.mapNotNull { it.toEntry() } }
@@ -139,10 +159,13 @@ class EntryRepository @Inject constructor(
     suspend fun delete(uid: String) {
         api().deleteEntry(uid)
         dao.delete(uid)
+        _changes.tryEmit(Change.Deleted(uid))
     }
 
     suspend fun restore(uid: String) {
         api().restoreEntry(uid)
+        // 恢复后时间轴要重新出现它：广播一次最新内容
+        runCatching { refreshAndBroadcast(uid) }
     }
 
     suspend fun purge(uid: String) {

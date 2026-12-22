@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -280,6 +281,7 @@ private fun TodayHero(
                             .clip(RoundedCornerShape(Union.radius.pill))
                             .background(c.goldSoft)
                             .clickable(onClickLabel = "查看纪念日", onClick = onOpenRituals)
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 32.dp)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )

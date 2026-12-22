@@ -822,7 +822,7 @@ internal fun AvatarDot(user: UserBrief, ring: Color?, size: Dp = 36.dp) {
         com.union.core.designsystem.UnionAvatar(
             name = user.nickname.ifBlank { user.username },
             slot = MemberRoles.slotFor(user.uid, user.username, user.nickname),
-            avatarUid = user.avatarUid,
+            avatarUid = com.union.core.designsystem.AvatarOverrides.resolve(user.uid, user.avatarUid),
             size = size,
         )
     }

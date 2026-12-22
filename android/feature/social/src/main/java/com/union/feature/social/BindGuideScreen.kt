@@ -112,33 +112,11 @@ fun BindGuideScreen(
                         .align(Alignment.TopCenter)
                         .width(contentW)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     // 顶栏：返回 + 标题
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "‹ 返回",
-                            fontSize = UnionType.bodyXL,
-                            color = c.ink,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(Union.radius.pill))
-                                .clickable(role = Role.Button, onClick = onBack)
-                                .heightIn(min = 44.dp)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "绑定引导",
-                            fontFamily = UnionSerif,
-                            fontSize = UnionType.titleXL,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.ink,
-                        )
-                    }
+                    com.union.core.designsystem.UnionBackHeader(title = "绑定引导", onBack = onBack)
 
                     // 引导标题与说明
                     Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {

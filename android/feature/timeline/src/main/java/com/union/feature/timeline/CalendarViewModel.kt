@@ -45,6 +45,18 @@ class CalendarViewModel @Inject constructor(
     val state: StateFlow<CalendarUiState> = _state.asStateFlow()
 
     init {
+        // 别处删了条目：当前月的格子重新拉一次（有快照，不会闪空）
+        viewModelScope.launch {
+            entries.changes.collect { ch ->
+                if (ch is com.union.core.data.EntryRepository.Change.Deleted) load()
+            }
+        }
+        // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
+        viewModelScope.launch {
+            auth.profile.collect { me ->
+                if (me != null) _state.update { it.copy(myUid = me.uid, myUsername = me.username, myName = me.nickname.ifBlank { me.username }, myAvatarUid = me.avatarUid) }
+            }
+        }
         viewModelScope.launch {
             // 冷启动先摆上次的资料，me() 回来再覆盖
             runCatching { auth.meCached() }.getOrNull()?.let { me ->

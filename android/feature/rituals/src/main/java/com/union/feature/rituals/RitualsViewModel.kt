@@ -1,5 +1,6 @@
 package com.union.feature.rituals
 
+import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.union.core.data.AuthRepository
@@ -84,6 +85,7 @@ data class RitualsUiState(
     val myUid: String = "",
     val myUsername: String = "",
     val myName: String = "我",
+    val myAvatarUid: String? = null,
     val partner: UserBrief? = null,
     val partnerName: String = "ta",
     val coupleMissing: Boolean = false,
@@ -119,19 +121,29 @@ data class RitualsUiState(
 ) {
     val mySlot: MemberSlot get() = MemberRoles.slotFor(myUid, myUsername, myName)
     val partnerSlot: MemberSlot get() = MemberRoles.slotFor(partner?.uid, partner?.username, partner?.nickname ?: partnerName)
-    val myAvatarUid: String? get() = if (myUid.isNotBlank()) "attachments/$myUid/raw" else null
 }
 
 @HiltViewModel
 class RitualsViewModel @Inject constructor(
     private val repo: RitualRepository,
     private val auth: AuthRepository,
+    private val social: com.union.core.data.SocialRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RitualsUiState())
     val state: StateFlow<RitualsUiState> = _state.asStateFlow()
 
     init {
+        // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
+        viewModelScope.launch {
+            auth.profile.collect { me ->
+                if (me != null) _state.update { it.copy(myUid = me.uid, myUsername = me.username, myName = me.nickname.ifBlank { me.username }, myAvatarUid = me.avatarUid) }
+            }
+        }
+        // 绑定、解绑、屏蔽后（在「绑定与屏蔽」或绑定引导里操作）这里跟着刷新
+        viewModelScope.launch {
+            social.revision.drop(1).collect { refresh() }
+        }
         viewModelScope.launch {
             prefillFromCache()
             refresh()
@@ -158,6 +170,7 @@ class RitualsViewModel @Inject constructor(
                 myUid = me?.uid ?: it.myUid,
                 myUsername = me?.username ?: it.myUsername,
                 myName = me?.let { m -> m.nickname.ifBlank { m.username } } ?: it.myName,
+                myAvatarUid = me?.avatarUid ?: it.myAvatarUid,
                 partner = today.partner,
                 partnerName = today.partnerName?.ifBlank { null } ?: today.partner?.nickname?.ifBlank { null } ?: "ta",
                 question = q?.question,
@@ -203,10 +216,12 @@ class RitualsViewModel @Inject constructor(
             var meUid = _state.value.myUid
             var meUser = _state.value.myUsername
             var meName = _state.value.myName
+            var meAvatar = _state.value.myAvatarUid
             runCatching { auth.me() }.onSuccess { me ->
                 meUid = me.uid
                 meUser = me.username
                 meName = me.nickname.ifBlank { me.username }
+                meAvatar = me.avatarUid
             }
 
             val today = runCatching { repo.today() }.getOrNull()
@@ -229,6 +244,7 @@ class RitualsViewModel @Inject constructor(
                         myUid = meUid,
                         myUsername = meUser,
                         myName = meName,
+                        myAvatarUid = meAvatar,
                         partner = null,
                         partnerName = "ta",
                         question = null,
@@ -290,6 +306,7 @@ class RitualsViewModel @Inject constructor(
                     myUid = meUid,
                     myUsername = meUser,
                     myName = meName,
+                    myAvatarUid = meAvatar,
                     partner = partner,
                     partnerName = partnerName,
                     question = qRes?.question,

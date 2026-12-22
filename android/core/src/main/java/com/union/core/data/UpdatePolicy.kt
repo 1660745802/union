@@ -5,8 +5,8 @@ import java.security.MessageDigest
 
 /** App 内更新的纯策略：不碰 Android 框架，便于单测。 */
 object UpdatePolicy {
-    /** 回前台或冷启动时查更新，两次之间至少隔这么久。 */
-    const val CHECK_INTERVAL_MS: Long = 6L * 60 * 60 * 1000
+    /** 回前台或冷启动时查更新，两次之间至少隔这么久；短一点，新版本发布后下次打开就能看到。 */
+    const val CHECK_INTERVAL_MS: Long = 10L * 60 * 1000
 
     fun isNewer(remoteCode: Long, localCode: Long): Boolean = remoteCode > localCode
 

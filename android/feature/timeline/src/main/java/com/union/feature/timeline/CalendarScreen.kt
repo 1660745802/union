@@ -70,10 +70,18 @@ fun CalendarScreen(
     UnionTheme {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
         ) {
             item {
+                com.union.core.designsystem.UnionPageHeader(title = "日历") {
+                    AccountAvatarButton(
+                        name = state.myName,
+                        slot = MemberRoles.slotFor(state.myUid, state.myUsername),
+                        avatarUid = state.myAvatarUid,
+                        onClick = onOpenAccount,
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { vm.shift(-1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("‹ 上月") }
                     Text(
@@ -81,15 +89,10 @@ fun CalendarScreen(
                         fontFamily = com.union.core.designsystem.UnionSerif,
                         fontSize = UnionType.titleXL,
                         fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { vm.shift(1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("下月 ›") }
-                    AccountAvatarButton(
-                        name = state.myName,
-                        slot = MemberRoles.slotFor(state.myUid, state.myUsername),
-                        avatarUid = state.myAvatarUid,
-                        onClick = onOpenAccount,
-                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12)) {
                     Legend(Union.colors.a, "我")

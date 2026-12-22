@@ -71,6 +71,9 @@ class AppUpdater @Inject constructor(
             return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
         }
 
+    val localVersionName: String
+        get() = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }.getOrDefault("")
+
     private fun apkDir(): File? = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
 
     private fun apkFile(code: Long): File? = apkDir()?.let { File(it, UpdatePolicy.apkFileName(code)) }
@@ -114,6 +117,27 @@ class AppUpdater @Inject constructor(
         } finally {
             checking = false
         }
+    }
+
+    /**
+     * 「我」页的手动检查：无视节流。返回 null=没连上 / true=有新版本 / false=已是最新。
+     * 正在下载或等安装权限时不打断，直接算有新版本。
+     */
+    suspend fun checkNow(): Boolean? {
+        val st = _state.value
+        if (st is UpdateState.Downloading || st is UpdateState.NeedInstallPermission) return true
+        if (session.current() == null) return null
+        val latest = runCatching { apiProvider.api().appLatest() }.getOrNull() ?: return null
+        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+        cleanOldApks()
+        if (latest == null) {
+            prefs.edit().remove(KEY_RELEASE).apply()
+            _state.value = UpdateState.None
+            return false
+        }
+        prefs.edit().putString(KEY_RELEASE, UnionJson.encodeToString(AppRelease.serializer(), latest)).apply()
+        applyRelease(latest)
+        return _state.value !is UpdateState.None
     }
 
     private fun cachedRelease(): AppRelease? =

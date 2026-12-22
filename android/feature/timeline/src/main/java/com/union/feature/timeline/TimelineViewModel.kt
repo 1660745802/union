@@ -1,5 +1,6 @@
 package com.union.feature.timeline
 
+import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.union.core.data.ComposeMedia
@@ -105,6 +106,45 @@ class TimelineViewModel @Inject constructor(
     val state: StateFlow<TimelineUiState> = _state.asStateFlow()
 
     init {
+        // 资料变了（换头像、改昵称）立刻跟上，不等下次进页面
+        viewModelScope.launch {
+            auth.profile.collect { me ->
+                if (me == null) return@collect
+                // 别的页（我、绑定引导）切了单人模式：默认可见范围跟着变，避免本该私密的内容发成共享
+                val stored = defaultVisStore.get(me.uid)
+                _state.update {
+                    if (it.myUid.isNotBlank() && it.myUid != me.uid) it else it.copy(
+                        myUid = me.uid,
+                        myUsername = me.username,
+                        myName = me.nickname.ifBlank { me.username },
+                        myAvatarUid = me.avatarUid,
+                        soloMode = me.soloMode,
+                        defaultVisibility = if (me.soloMode) "private" else DefaultVisibilityPolicy.effective(stored, it.today?.bound ?: true),
+                    )
+                }
+            }
+        }
+        // 绑定、解绑、屏蔽后（在「绑定与屏蔽」或绑定引导里操作）这里跟着刷新
+        viewModelScope.launch {
+            social.revision.drop(1).collect { refresh() }
+        }
+        // 详情页删了、盖章、评论了：卡片就地更新（三个分栏都改）
+        viewModelScope.launch {
+            repo.changes.collect { ch ->
+                _state.update { s ->
+                    when (ch) {
+                        is com.union.core.data.EntryRepository.Change.Deleted -> s.copy(
+                            items = s.items.filterNot { it.uid == ch.uid },
+                            feeds = s.feeds.mapValues { (_, f) -> f.copy(items = f.items.filterNot { it.uid == ch.uid }) },
+                        )
+                        is com.union.core.data.EntryRepository.Change.Updated -> s.copy(
+                            items = s.items.map { if (it.uid == ch.entry.uid) ch.entry else it },
+                            feeds = s.feeds.mapValues { (_, f) -> f.copy(items = f.items.map { if (it.uid == ch.entry.uid) ch.entry else it }) },
+                        )
+                    }
+                }
+            }
+        }
         // 待发队列变化时更新界面（发送成功会从队列移除）
         viewModelScope.launch {
             queue.observe().collect { list -> _state.update { it.copy(pending = list) } }
@@ -699,7 +739,7 @@ class TimelineViewModel @Inject constructor(
     fun delete(entry: Entry) {
         viewModelScope.launch {
             runCatching { repo.delete(entry.uid) }
-                .onSuccess { _state.update { s -> s.copy(items = s.items.filterNot { it.uid == entry.uid }) } }
+                .onSuccess { /* 由 repo.changes 统一从三个分栏移除 */ }
                 .onFailure { e ->
                     _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没删掉，再试一次") }
                 }

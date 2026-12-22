@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -147,7 +148,9 @@ fun UnionRoot(
                     }
                 },
             ) { padding ->
-                Box(Modifier.padding(padding)) {
+                // 外层 Scaffold 已经让出了状态栏/导航栏，必须同时标记为已消费：
+                // 否则详情页的 TopAppBar、全屏编辑器、看图层里的 statusBarsPadding 会再让一遍，顶部空出两倍状态栏高度
+                Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
                     NavHost(
                         navController = nav,
                         startDestination = when {
@@ -221,7 +224,7 @@ fun UnionRoot(
                             )
                         }
                         composable(Routes.Social) {
-                            ConnectionsScreen()
+                            ConnectionsScreen(onBack = { nav.popBackStack() })
                         }
                         composable(
                             Routes.Entry,
