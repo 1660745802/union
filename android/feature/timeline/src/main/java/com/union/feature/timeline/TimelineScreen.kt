@@ -159,13 +159,13 @@ fun TimelineScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.widthIn(max = maxW).fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     item(key = "brand") {
                         Column {
                             Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -200,7 +200,7 @@ fun TimelineScreen(
                         }
                     }
                     item(key = "space-tabs") {
-                        SpaceTabs(current = state.space, onSelect = vm::selectSpace)
+                        com.union.core.designsystem.UnionSegmentedTabs(items = Space.entries, selected = state.space, label = { it.label }, onSelect = vm::selectSpace)
                     }
                     if (!inUnion) {
                         val f = feed ?: SpaceFeed()
@@ -234,8 +234,8 @@ fun TimelineScreen(
                                     } else {
                                         com.union.core.designsystem.UnionEmpty(
                                             art = com.union.core.R.drawable.empty_timeline,
-                                            title = "你的私人空间还空着",
-                                            body = "有些话只想自己留着，也可以写在这里。",
+                                            title = "我的一页还空着",
+                                            body = "有些话只想自己留着，就写在这里。",
                                             primary = "写一页" to vm::openComposer,
                                         )
                                     }
@@ -243,11 +243,13 @@ fun TimelineScreen(
                             }
                             else -> {
                                 items(f.items, key = { state.space.key + "-" + it.uid }) { entry ->
-                                    EntryCard(
-                                        entry = entry,
-                                        onOpen = { onOpenEntry(entry.uid) },
-                                        onStamp = { stamp -> vm.react(entry, stamp) },
-                                    )
+                                    Box(Modifier.animateItem()) {
+                                        EntryCard(
+                                            entry = entry,
+                                            onOpen = { onOpenEntry(entry.uid) },
+                                            onStamp = { stamp -> vm.react(entry, stamp) },
+                                        )
+                                    }
                                 }
                                 if (f.loadingMore) {
                                     item(key = "feed-more") { com.union.core.designsystem.CardSkeleton() }
@@ -292,10 +294,12 @@ fun TimelineScreen(
                         item(key = "empty") { TimelineEmpty(onCompose = vm::openComposer, onOpenRituals = onOpenRituals) }
                     }
                     if (inUnion) items(state.pending, key = { "pending-" + it.clientId }) { p ->
-                        PendingCard(p, onRetry = { vm.retryPending(p) }, onDiscard = { vm.discardPending(p) })
+                        Box(Modifier.animateItem()) {
+                            PendingCard(p, onRetry = { vm.retryPending(p) }, onDiscard = { vm.discardPending(p) })
+                        }
                     }
                     if (inUnion) items(state.items, key = { it.uid }) { entry ->
-                        EntryCard(
+                        Box(Modifier.animateItem()) { EntryCard(
                             entry = entry,
                             onOpen = {
                                 if (state.selectMode) vm.toggleSelect(entry.uid)
@@ -304,7 +308,7 @@ fun TimelineScreen(
                             onStamp = { stamp -> vm.react(entry, stamp) },
                             selected = if (state.selectMode) (entry.uid in state.selectedUids) else null,
                             onLongClick = { vm.enterSelectMode(entry.uid) },
-                        )
+                        ) }
                     }
                     item { Spacer(Modifier.height(if (state.selectMode) 96.dp else 60.dp)) }
                 }
@@ -497,7 +501,7 @@ private fun PendingCard(p: PendingEntry, onRetry: () -> Unit, onDiscard: () -> U
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (p.failed) "发送失败" else if (p.retryNote != null) "待送达 · ${p.retryNote}，稍后自动重试" else "待送达 · 联网后自动发出",
+                    if (p.failed) "没发出去，再试一次" else if (p.retryNote != null) "待送达 · ${p.retryNote}，稍后自动重试" else "待送达 · 联网后自动发出",
                     color = if (p.failed) MaterialTheme.colorScheme.error else Union.colors.aInk,
                     fontSize = UnionType.label,
                 )
@@ -507,7 +511,7 @@ private fun PendingCard(p: PendingEntry, onRetry: () -> Unit, onDiscard: () -> U
                     color = vis.color,
                     fontSize = UnionType.label,
                     modifier = Modifier
-                        .background(vis.color.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                        .background(vis.color.copy(alpha = 0.14f), RoundedCornerShape(Union.radius.pill))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }

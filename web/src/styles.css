@@ -500,3 +500,12 @@ textarea.field {
 .btn.danger-text { color: var(--color-danger); font-weight: 600; }
 .reset-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
 .reset-row .field { flex: 1 1 180px; min-width: 0; }
+
+/* 分段选择：2-3 个互斥选项共用一套样式（凹槽底 + 选中项实心墨色）。
+   .seg 按内容宽度；.seg.fill 撑满一行、各项等宽。 */
+.seg { display: inline-flex; gap: var(--sp-2); padding: var(--sp-4); border-radius: 999px; background: var(--color-sunken); border: 1px solid var(--color-line); align-self: flex-start; max-width: 100%; }
+.seg.fill { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; width: 100%; align-self: stretch; box-sizing: border-box; }
+.seg-btn { min-height: 44px; padding: 0 var(--sp-18); border: 0; border-radius: 999px; background: transparent; color: var(--color-ink-2); font: inherit; font-size: var(--fs-body-s); white-space: nowrap; cursor: pointer; transition: background var(--t-fast, 120ms) ease, color var(--t-fast, 120ms) ease; }
+.seg-btn:hover { color: var(--color-ink); }
+.seg-btn.on { background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
+.seg-btn:focus-visible { outline: 2px solid var(--color-a-ink); outline-offset: 2px; }

@@ -87,14 +87,14 @@ fun UnionButton(
     modifier: Modifier = Modifier,
     style: UnionButtonStyle = UnionButtonStyle.Outline,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val c = Union.colors
-    val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(Union.radius.pill)
-    val dangerInk = if (dark) c.danger else Color(0xFFB3402A)
+    val dangerInk = c.dangerInk
     val bg = when {
         style == UnionButtonStyle.Primary && enabled -> c.aInk
-        style == UnionButtonStyle.Primary -> if (dark) c.sunken else Color(0xFFE5DED0)
+        style == UnionButtonStyle.Primary -> c.primaryDisabled
         else -> Color.Transparent
     }
     val fg = when {
@@ -110,12 +110,12 @@ fun UnionButton(
     }
     Box(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (compact) 44.dp else 48.dp)
             .clip(shape)
             .background(bg)
             .border(1.dp, borderColor, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = if (compact) 16.dp else 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = fg)

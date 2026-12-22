@@ -21,8 +21,12 @@
 | `hero-wash` | 英雄区背景 | 已生成（`.webp`） |
 | `logo-mark` | 品牌图标、分享卡缩略图 | 已生成（`.webp`） |
 | `app-icon-fg/bg` | Android 自适应图标；Web favicon 由 fg 缩放 | 已生成（`.webp`） |
+| `hero-solo-mode` | 单人模式英雄区背景（左半边水彩，右侧留白放数字） | 已生成（`.webp` / `.png`，2026-12） |
+| `question` | 今日一问空态 | 已生成（2026-12） |
+| `empty-wishes` | 99 件小事空态 | 已生成（2026-12） |
+| `empty-memories` | 回忆（那年今日）空态 | 已生成（2026-12） |
 
-待生成：`empty-search` `empty-memories` `empty-wishes` `empty-error` `solo-mode` `capsule-opened` `capsule-seal` `question` `wishes-star` `milestone-stamp` `widget-photo-empty` `launch-cover` `logo-wordmark` `favicon-256`。
+待生成：`empty-search` `empty-error` `capsule-opened` `capsule-seal` `wishes-star` `milestone-stamp` `widget-photo-empty` `launch-cover` `logo-wordmark` `favicon-256`。
 
 ## 3. 优先级与完成标准
 

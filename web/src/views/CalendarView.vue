@@ -234,11 +234,11 @@ onMounted(async () => {
           <label class="label" for="plan-time" style="margin: 0">时间</label>
           <input id="plan-time" v-model="planTime" class="field time" type="time" />
         </div>
-        <div v-if="planVisAllowed.includes('couple')" class="add-row" role="radiogroup" aria-label="谁能看到">
-          <button class="chip" type="button" role="radio" :aria-checked="planVis === 'couple'" :class="{ on: planVis === 'couple' }" @click="planVis = 'couple'">
+        <div v-if="planVisAllowed.includes('couple')" class="seg" role="radiogroup" aria-label="谁能看到">
+          <button class="seg-btn" type="button" role="radio" :aria-checked="planVis === 'couple'" :class="{ on: planVis === 'couple' }" @click="planVis = 'couple'">
             我们俩
           </button>
-          <button class="chip" type="button" role="radio" :aria-checked="planVis === 'private'" :class="{ on: planVis === 'private' }" @click="planVis = 'private'">
+          <button class="seg-btn" type="button" role="radio" :aria-checked="planVis === 'private'" :class="{ on: planVis === 'private' }" @click="planVis = 'private'">
             只有我
           </button>
         </div>
@@ -389,22 +389,6 @@ onMounted(async () => {
 }
 .field.time {
   width: auto;
-}
-.chip {
-  min-height: 44px;
-  padding: 0 var(--sp-16);
-  border-radius: 999px;
-  border: 1px solid var(--color-line-ctl);
-  background: var(--color-card);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--fs-body-s);
-  cursor: pointer;
-}
-.chip.on {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  border-color: var(--color-ink);
 }
 .events {
   background: var(--color-gold-soft);

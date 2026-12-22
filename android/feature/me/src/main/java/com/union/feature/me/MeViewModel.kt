@@ -96,7 +96,23 @@ class MeViewModel @Inject constructor(
     private fun userKey(uid: String? = _state.value.me?.uid): String = uid?.takeIf { it.isNotBlank() } ?: "current"
 
     init {
-        refresh()
+        viewModelScope.launch {
+            // 冷启动先摆上次的资料（头像、名字、简介），联网结果回来再覆盖
+            val cached = runCatching { auth.meCached() }.getOrNull()
+            val today = runCatching { rituals.todayCached() }.getOrNull()
+            if (cached != null) {
+                _state.update {
+                    if (it.me != null) it else it.copy(
+                        loading = false,
+                        me = cached,
+                        nickname = cached.nickname,
+                        bio = cached.bio,
+                        bound = today?.bound ?: it.bound,
+                    )
+                }
+            }
+            refresh()
+        }
     }
 
     fun refresh() {
@@ -115,7 +131,7 @@ class MeViewModel @Inject constructor(
                 com.union.core.designsystem.MemberRoles.clear()
             }
             val loadError = when {
-                meResult.isFailure -> "资料没能加载，再试一次"
+                meResult.isFailure && _state.value.me == null -> "资料没能加载，再试一次"
                 notifyResult.isFailure -> "通知设置没能加载，再试一次"
                 else -> null
             }
@@ -133,14 +149,15 @@ class MeViewModel @Inject constructor(
                 it.copy(
                     loading = false,
                     error = loadError ?: it.error,
-                    me = me,
+                    // 离线时保留快照里的资料，不把页面清空
+                    me = me ?: it.me,
                     trash = trash,
                     serverUrl = url,
-                    nickname = me?.nickname.orEmpty(),
-                    bio = me?.bio.orEmpty(),
+                    nickname = me?.nickname ?: it.nickname,
+                    bio = me?.bio ?: it.bio,
                     notify = notify,
                     defaultVisibility = savedVisibility,
-                    bound = bound,
+                    bound = if (today != null) bound else it.bound,
                     lastExportAtMs = lastExport,
                     invitesVisible = inviteSite,
                     invitesLoading = false,
@@ -257,7 +274,7 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { rituals.updateNotify(key, on) }
                 .onSuccess { n -> _state.update { it.copy(notify = n) } }
-                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("保存失败")) } }
+                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("没保存，再试一次")) } }
         }
     }
 
@@ -265,7 +282,7 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { rituals.rotateNotifyTopic() }
                 .onSuccess { n -> _state.update { it.copy(notify = n, message = "已换新主题，请在 ntfy 里重新订阅") } }
-                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("操作失败")) } }
+                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("没成功，再试一次")) } }
         }
     }
 
@@ -273,7 +290,7 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { rituals.testNotify() }
                 .onSuccess { r -> _state.update { it.copy(message = if (r.sent) "已发送测试推送" else "没有发出去，检查一下订阅") } }
-                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("发送失败")) } }
+                .onFailure { e -> _state.update { it.copy(error = e.toDisplayMessage("没发出去，再试一次")) } }
         }
     }
 
@@ -333,7 +350,7 @@ class MeViewModel @Inject constructor(
                 _state.update { it.copy(message = "已保存") }
                 refresh()
             }.onFailure { e ->
-                _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "保存失败") }
+                _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没保存，再试一次") }
             }
         }
     }
@@ -350,7 +367,7 @@ class MeViewModel @Inject constructor(
                     _state.update { it.copy(currentPassword = "", newPassword = "", message = "密码已修改，其他设备需要重新登录") }
                 }
                 .onFailure { e ->
-                    _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "修改失败") }
+                    _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没改成，再试一次") }
                 }
         }
     }
@@ -359,7 +376,7 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { entries.restore(uid) }
                 .onSuccess { _state.update { it.copy(message = "已恢复") }; refresh() }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "恢复失败") } }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没恢复，再试一次") } }
         }
     }
 
@@ -367,7 +384,7 @@ class MeViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { entries.purge(uid) }
                 .onSuccess { _state.update { it.copy(message = "已彻底删除") }; refresh() }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "删除失败") } }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没删掉，再试一次") } }
         }
     }
 

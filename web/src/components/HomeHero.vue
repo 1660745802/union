@@ -11,7 +11,7 @@ import { relationshipStatus, useRelationship, type RelationshipStatus } from '..
 import heroWash from '../assets/art/empty-timeline.webp';
 import bindStep1 from '../assets/art/bind-step1.webp';
 import anniversaryArt from '../assets/art/anniversary.webp';
-import logoMark from '../assets/art/logo-mark.webp';
+import heroSoloArt from '../assets/art/hero-solo-mode.webp';
 import Avatar from './Avatar.vue';
 
 const emit = defineEmits<{ compose: [] }>();
@@ -237,7 +237,7 @@ defineExpose({ reload: load });
 
       <!-- 单人模式 -->
       <div v-else class="hero hero-solo hero-unbound paper-grain">
-        <img :src="logoMark" class="guide-art guide-art-sm" alt="" aria-hidden="true" />
+        <img :src="heroSoloArt" class="hero-wash solo-wash" alt="" aria-hidden="true" />
         <div class="guide-main">
         <p class="guide-title serif">一个人，也很好</p>
         <p class="guide-text">已记录 {{ data.recorded_days }} 天 · 私有日记，只有你能看到。</p>
@@ -306,7 +306,6 @@ defineExpose({ reload: load });
 }
 .hero-unbound { display: flex; align-items: center; gap: var(--sp-14); }
 .guide-art { width: 96px; height: 96px; flex: none; object-fit: contain; z-index: 1; position: relative; }
-.guide-art-sm { width: 64px; height: 64px; }
 .guide-main { flex: 1; min-width: 0; position: relative; z-index: 1; }
 :root[data-theme='dark'] .guide-art { background: var(--color-art-plate); border-radius: 22px; padding: var(--sp-6); box-sizing: border-box; }
 .hero {
@@ -324,6 +323,9 @@ defineExpose({ reload: load });
   background-color: var(--surface-hero-a);
   box-shadow: var(--sh-card);
 }
+/* 单人模式：水彩书页铺在左半边，右侧留给文字 */
+.hero-wash.solo-wash { left: -40px; right: auto; bottom: -30px; width: 340px; opacity: 0.85; }
+:root[data-theme='dark'] .hero-wash.solo-wash { opacity: 0.2; }
 /* 右上角金色径向光 */
 .hero-bound::before,
 .hero-guide::before,

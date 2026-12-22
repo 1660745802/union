@@ -161,7 +161,7 @@ fun BindGuideScreen(
                     // 顶部步进指示（3 步）
                     StepDots(currentStep = step)
 
-                    // 步骤主卡
+                    // 步骤主卡（带一步一张的水彩小插画，和 Web 端一致）
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -169,6 +169,18 @@ fun BindGuideScreen(
                             .padding(UnionSpacing.x20),
                         verticalArrangement = Arrangement.spacedBy(UnionSpacing.x14),
                     ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(
+                                when (step) {
+                                    1 -> com.union.core.R.drawable.bind_step1
+                                    2 -> com.union.core.R.drawable.bind_step2
+                                    else -> com.union.core.R.drawable.bind_step3
+                                },
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxWidth().height(110.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        )
                         when (step) {
                             1 -> Step1Content(
                                 query = state.query,
@@ -278,7 +290,7 @@ private fun StepDots(currentStep: Int) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (done) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
                     } else {
                         Text(
                             "$number",
@@ -353,17 +365,12 @@ private fun Step1Content(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
         ) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(c.bSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    (u.nickname.ifBlank { u.username }).take(1),
-                    fontSize = UnionType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.b,
-                )
-            }
+            com.union.core.designsystem.UnionAvatar(
+                name = u.nickname.ifBlank { u.username },
+                slot = com.union.core.designsystem.MemberSlot.B,
+                avatarUid = u.avatarUid,
+                size = 34.dp,
+            )
             Column(Modifier.weight(1f)) {
                 Text(u.nickname.ifBlank { u.username }, fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium, color = c.ink)
                 Text("@${u.username}", fontSize = UnionType.label, color = c.ink2)

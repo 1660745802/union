@@ -42,6 +42,16 @@ class PlayViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            runCatching { auth.meCached() }.getOrNull()?.let { me ->
+                _state.update {
+                    if (it.myUid.isNotBlank()) it else it.copy(
+                        myUid = me.uid,
+                        myUsername = me.username,
+                        myName = me.nickname.ifBlank { me.username },
+                        myAvatarUid = me.avatarUid,
+                    )
+                }
+            }
             runCatching { auth.me() }.onSuccess { me ->
                 _state.update {
                     it.copy(
@@ -58,12 +68,18 @@ class PlayViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             val base = runCatching { settings.baseUrl() }.getOrDefault("").trimEnd('/').removeSuffix("/api/v1")
-            _state.update { it.copy(loading = true, error = null, assetBase = base) }
+            // 先摆上次的列表（图标走 Coil 磁盘缓存），联网结果回来再覆盖
+            val cached = if (_state.value.apps.isEmpty()) runCatching { repo.listCached() }.getOrNull().orEmpty() else emptyList()
+            _state.update {
+                val apps = it.apps.ifEmpty { cached }
+                it.copy(loading = apps.isEmpty(), error = null, assetBase = base, apps = apps)
+            }
             runCatching { repo.list() }
                 .onSuccess { apps -> _state.update { it.copy(loading = false, apps = apps) } }
                 .onFailure { err ->
                     val msg = (err as? UnionApiException)?.message?.takeIf { !it.contains("（") } ?: "没能加载，再试一次"
-                    _state.update { it.copy(loading = false, error = msg) }
+                    // 已有内容（快照）时不整页报错
+                    _state.update { if (it.apps.isNotEmpty()) it.copy(loading = false) else it.copy(loading = false, error = msg) }
                 }
         }
     }

@@ -51,6 +51,10 @@ data class UnionColors(
     val scrim: Color,
     /** 主按钮（aInk 底）上的文字色：浅色白字，深色墨字（T5）。 */
     val onPrimary: Color,
+    /** 危险描边按钮的字色：浅色比 danger 再深一点保证对比度。 */
+    val dangerInk: Color,
+    /** 不可用主按钮的底色。 */
+    val primaryDisabled: Color,
     val visPublic: Color,
     val visCouple: Color,
     val visPrivate: Color,
@@ -81,6 +85,8 @@ val LightUnionColors = UnionColors(
     ok = Color(0xFF266B58),
     danger = Color(0xFFB53B2B),
     scrim = Color(0x7317161A),
+    dangerInk = Color(0xFFB3402A),
+    primaryDisabled = Color(0xFFE5DED0),
     onPrimary = Color(0xFFFFFFFF),
     visPublic = Color(0xFF3D5C86),
     visCouple = Color(0xFFAE4824),
@@ -113,6 +119,8 @@ val DarkUnionColors = UnionColors(
     danger = Color(0xFFF07566),
     scrim = Color(0x99000000),
     onPrimary = Color(0xFF17161A),
+    dangerInk = Color(0xFFF07566),
+    primaryDisabled = Color(0xFF2A292F),
     visPublic = Color(0xFF6E93C4),
     visCouple = Color(0xFFE07A52),
     visPrivate = Color(0xFFAEA69B),
@@ -207,6 +215,9 @@ object UnionType {
     val n40 = 40.sp
     val n64 = 64.sp
     val n72 = 72.sp
+    /** 英雄区大数字（VISUAL-UPGRADE §1：84px，行高 0.95，负字距） */
+    val n84 = 84.sp
+    val n96 = 96.sp
 
     // 行高（11 档，与字号配套：正文类 ≈ 1.5–1.7 倍；19→18、21→20、23→22、25→24、26→27、28→27、34→31、36→38、42/48→44 已归并）
     val line16 = 16.sp

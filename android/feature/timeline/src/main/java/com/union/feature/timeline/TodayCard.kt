@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,6 +214,8 @@ private fun TodayHero(
     )
     // 第 1 天不把「1 天」当主角：当天只写「今天开始记录」，从第 2 天起才滚动天数。
     val firstDay = bound && target <= 1
+    // 单人模式英雄区：左半边水彩书页，右半边留给数字
+    val soloArt = !bound && soloMode
     val soloFirstDay = !bound && soloMode && target <= 0
     val desc = when {
         firstDay -> "今天 ${todayLabel()}，在一起第一天，今天开始记录"
@@ -226,23 +229,46 @@ private fun TodayHero(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 200.dp)
-            .softCard(shape, c.heroMid, dark)
+            .softCard(shape, c.heroMid, dark, borderColor = c.line.copy(alpha = if (dark) 0.7f else 0.5f))
             .background(Brush.linearGradient(listOf(c.heroA, c.heroMid, c.heroB)))
             .semantics(mergeDescendants = true) { contentDescription = desc },
     ) {
         // 水彩晕染底 + 极轻纸纹
         Image(
-            painter = painterResource(R.drawable.hero_wash),
+            painter = painterResource(if (soloArt) R.drawable.hero_solo_mode else R.drawable.hero_wash),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alpha = if (dark) 0.10f else 0.55f,
-            modifier = Modifier.matchParentSize(),
+            modifier = if (soloArt) Modifier.matchParentSize().graphicsLayer(scaleX = -1f) else Modifier.matchParentSize(),
         )
         PaperGrain(Modifier.matchParentSize())
+        // 右上金色径向光（VISUAL-UPGRADE §1）：让英雄区有「光」而不是一块平色
+        Box(
+            Modifier
+                .size(220.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 48.dp, y = (-56).dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(c.gold.copy(alpha = if (dark) 0.22f else 0.30f), c.gold.copy(alpha = 0f)),
+                    ),
+                ),
+        )
 
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(todayLabel(), fontSize = UnionType.note, color = c.ink2, modifier = Modifier.weight(1f))
+                Text(
+                    todayLabel(),
+                    fontSize = UnionType.note,
+                    color = c.ink2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Union.radius.pill))
+                        .background(c.card.copy(alpha = if (dark) 0.72f else 0.78f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
                 togetherHeroBadge(today)?.let { badgeText ->
                     Text(
                         badgeText,
@@ -290,11 +316,12 @@ private fun TodayHero(
                         "$number",
                         fontFamily = UnionSerif,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = UnionType.n72,
-                        lineHeight = UnionType.line76,
-                        color = c.ink,
+                        fontSize = UnionType.n84,
+                        lineHeight = UnionType.n84,
+                        letterSpacing = (-2).sp,
+                        color = c.aInk,
                     )
-                    Text("天", fontSize = UnionType.bodyXL, color = c.ink2, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
+                    Text("天", fontSize = UnionType.titleXL, fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
                 }
             }
             if (bound && streak > 0) {
@@ -311,16 +338,27 @@ private fun TodayHero(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            PairLine(
-                bound = bound,
-                myName = myName,
-                myAvatarUid = myAvatarUid,
-                mySlot = mySlot,
-                partnerName = if (bound) today?.partner?.nickname?.ifBlank { null } ?: today?.partner?.username else null,
-                partnerAvatarUid = if (bound) today?.partner?.avatarUid else null,
-                partnerSlot = if (mySlot == MemberSlot.A) MemberSlot.B else MemberSlot.A,
-                onOpenBind = onOpenBind,
-            )
+            if (bound) {
+                HeroPair(
+                    myName = myName,
+                    myAvatarUid = myAvatarUid,
+                    mySlot = mySlot,
+                    partnerName = today?.partner?.nickname?.ifBlank { null } ?: today?.partner?.username,
+                    partnerAvatarUid = today?.partner?.avatarUid,
+                    partnerSlot = if (mySlot == MemberSlot.A) MemberSlot.B else MemberSlot.A,
+                )
+            } else {
+                PairLine(
+                    bound = false,
+                    myName = myName,
+                    myAvatarUid = myAvatarUid,
+                    mySlot = mySlot,
+                    partnerName = null,
+                    partnerAvatarUid = null,
+                    partnerSlot = if (mySlot == MemberSlot.A) MemberSlot.B else MemberSlot.A,
+                    onOpenBind = onOpenBind,
+                )
+            }
             if (bound) {
                 val hour = remember { java.time.LocalTime.now().hour }
                 val partnerNick = today?.partner?.nickname?.ifBlank { null } ?: today?.partner?.username ?: "ta"
@@ -330,8 +368,8 @@ private fun TodayHero(
                     Modifier
                         .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(Union.radius.pill))
-                        .background(c.card)
-                        .border(1.dp, c.line, RoundedCornerShape(Union.radius.pill))
+                        .background(if (greet.done) c.goldSoft else c.card.copy(alpha = if (dark) 0.72f else 0.78f))
+                        .border(1.dp, c.gold.copy(alpha = 0.40f), RoundedCornerShape(Union.radius.pill))
                         .clickable(
                             enabled = !greet.done && !greetingBusy,
                             role = Role.Button,
@@ -344,8 +382,10 @@ private fun TodayHero(
                     Text(greet.icon, fontSize = UnionType.bodyXL, color = if (greet.done) c.goldInk else c.aInk)
                     Spacer(Modifier.width(8.dp))
                     Text(greet.text, fontSize = UnionType.note, color = c.ink)
-                    Spacer(Modifier.width(10.dp))
-                    Text(greet.actionHint, fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = if (greet.done) c.goldInk else c.aInk)
+                    if (!greet.done) {
+                        Spacer(Modifier.width(10.dp))
+                        Text("说一句", fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = c.aInk)
+                    }
                 }
             }
             if (!bound && today != null) {
@@ -420,6 +460,44 @@ private fun TodayHero(
     }
 }
 
+/** 你和 ta 的一对头像（VISUAL-UPGRADE §1 签名）：44dp 圆像、成员色 2dp 环、后一枚叠 10dp。 */
+@Composable
+private fun HeroPair(
+    myName: String,
+    myAvatarUid: String?,
+    mySlot: MemberSlot,
+    partnerName: String?,
+    partnerAvatarUid: String?,
+    partnerSlot: MemberSlot,
+    modifier: Modifier = Modifier,
+) {
+    val c = Union.colors
+    val dark = isSystemInDarkTheme()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(c.card)
+                .border(2.dp, if (mySlot == MemberSlot.B) c.b else c.a, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.union.core.designsystem.UnionAvatar(name = myName, slot = mySlot, avatarUid = myAvatarUid, size = 40.dp)
+        }
+        Spacer(Modifier.width((-10).dp))
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(c.card)
+                .border(2.dp, if (partnerSlot == MemberSlot.B) c.b else c.a, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.union.core.designsystem.UnionAvatar(name = partnerName ?: "ta", slot = partnerSlot, avatarUid = partnerAvatarUid, size = 40.dp)
+        }
+    }
+}
+
 /** 你和 ta 的一行：完整头像 + 名字；未绑定时 ta 是可点击的虚线圆 +「+」+「还没有绑定」（点击进绑定引导）。 */
 @Composable
 private fun PairLine(
@@ -481,14 +559,6 @@ private fun PairLine(
 @Composable
 private fun PersonChip(name: String, avatarUid: String?, slot: MemberSlot, bg: Color) {
     val c = Union.colors
-    val density = LocalDensity.current
-    val memberColor = when (slot) {
-        MemberSlot.A -> c.a
-        MemberSlot.B -> c.b
-    }
-    val avatarBg = memberColor.copy(alpha = 0.15f)
-    val avatarUrl = avatarUid?.takeIf { it.isNotBlank() }?.let { mediaUrl("/api/v1/attachments/$it") }
-    var loadFailed by remember(avatarUid) { androidx.compose.runtime.mutableStateOf(false) }
     Row(
         Modifier
             .clip(RoundedCornerShape(Union.radius.pill))
@@ -496,41 +566,7 @@ private fun PersonChip(name: String, avatarUid: String?, slot: MemberSlot, bg: C
             .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 固定 24dp 圆形头像 + 居中裁切，不随字号缩放；无头像或加载失败时展示成员色首字
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(avatarBg),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarUrl != null && !loadFailed) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    onError = { loadFailed = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                CompositionLocalProvider(
-                    LocalDensity provides Density(density = density.density, fontScale = 1f),
-                ) {
-                    Text(
-                        text = name.trim().ifBlank { "·" }.take(1),
-                        fontSize = UnionType.label,
-                        lineHeight = UnionType.line16,
-                        color = memberColor,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
-            }
-        }
+        com.union.core.designsystem.UnionAvatar(name = name, slot = slot, avatarUid = avatarUid, size = 24.dp)
         Spacer(Modifier.width(6.dp))
         Text(name, fontSize = UnionType.note, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -600,7 +636,7 @@ private fun MiniCard(
     onClick: (() -> Unit)?,
 ) {
     val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(Union.radius.card)
     val c = Union.colors
     Box(
         Modifier
@@ -675,7 +711,7 @@ fun TimelineEmpty(onCompose: () -> Unit, onOpenRituals: () -> Unit) {
     com.union.core.designsystem.UnionEmpty(
         art = R.drawable.empty_timeline,
         title = "这里还空着",
-        body = "写下第一页，或者先挑一件小事一起做。",
+        body = "写下今天的一件小事，就从第一页开始。",
         primary = "写一页" to onCompose,
         secondary = "去挑一件小事" to onOpenRituals,
     )

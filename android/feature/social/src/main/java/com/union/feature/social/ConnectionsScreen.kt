@@ -27,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
 import com.union.core.designsystem.timeAgo
@@ -48,7 +49,7 @@ fun ConnectionsScreen(vm: ConnectionsViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item { Text("绑定与屏蔽", style = MaterialTheme.typography.titleLarge) }
+                item { Text("绑定与屏蔽", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.titleXL, fontWeight = FontWeight.SemiBold) }
 
                 item { CoupleSection(state, vm) }
 
@@ -97,7 +98,7 @@ fun ConnectionsScreen(vm: ConnectionsViewModel = hiltViewModel()) {
 private fun CoupleSection(state: ConnectionsUiState, vm: ConnectionsViewModel) {
     UnionCard {
         Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
-            Text("情侣", style = MaterialTheme.typography.titleMedium)
+            Text("情侣", fontFamily = com.union.core.designsystem.UnionSerif, fontSize = UnionType.title3, fontWeight = FontWeight.SemiBold)
             val c = state.couple
             when {
                 c?.status == "active" && c.couple != null -> {

@@ -240,9 +240,10 @@ fun RitualsScreen(
                 )
 
                 // 顶部 4 分段 Tab（滑块动画）
-                SegmentedTabs(
+                com.union.core.designsystem.UnionSegmentedTabs(
+                    items = RitualTab.entries,
                     selected = state.tab,
-                    motion = motion,
+                    label = { it.label },
                     onSelect = vm::select,
                 )
 
@@ -447,127 +448,9 @@ private fun SlotAvatar(
     ring: Color? = null,
     modifier: Modifier = Modifier,
 ) {
-    val c = Union.colors
-    val shape = CircleShape
-    val base = Modifier.size(size).clip(shape)
-    Box(
-        (if (ring != null) base.border(2.dp, ring, shape) else base).then(modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        val url = avatarUid?.takeIf { it.isNotBlank() }?.let { mediaUrl("/api/v1/attachments/$it") }
-        val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = url) {
-            value = if (url != null) {
-                withContext(Dispatchers.IO) {
-                    runCatching { URL(url).openStream().use { BitmapFactory.decodeStream(it) } }.getOrNull()
-                }
-            } else null
-        }
-        val bmp = bitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size).clip(shape),
-            )
-        } else {
-            val memberColor = when (slot) {
-                com.union.core.designsystem.MemberSlot.A -> c.a
-                com.union.core.designsystem.MemberSlot.B -> c.b
-            }
-            val bg = memberColor.copy(alpha = 0.15f)
-            val initial = name.trim().ifBlank { "·" }.take(1)
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(shape)
-                    .background(bg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    initial,
-                    fontSize = (size.value * 0.42f).sp,
-                    color = memberColor,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-    }
+    com.union.core.designsystem.UnionAvatar(name = name, slot = slot, avatarUid = avatarUid, size = size, ring = ring, modifier = modifier)
 }
 
-@Composable
-private fun SegmentedTabs(
-    selected: RitualTab,
-    motion: Boolean,
-    onSelect: (RitualTab) -> Unit,
-) {
-    val c = Union.colors
-    val dark = isSystemInDarkTheme()
-    val tabs = RitualTab.entries
-    val index = tabs.indexOf(selected).coerceAtLeast(0)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .softCard(RoundedCornerShape(Union.radius.pill), c.sunken, dark)
-            .padding(UnionSpacing.x3),
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val tabWidth = maxWidth / tabs.size
-            val targetX = tabWidth * index
-            val animX by animateDpAsState(
-                targetValue = targetX,
-                animationSpec = tween(durationMillis = if (motion) 280 else 0, easing = FastOutSlowInEasing),
-                label = "ritualTabIndicator",
-            )
-
-            // 浮动胶囊滑块
-            Box(
-                modifier = Modifier
-                    .offset(x = animX)
-                    .width(tabWidth)
-                    .fillMaxHeight()
-                    .softCard(RoundedCornerShape(Union.radius.pill), c.card, dark, elevation = 2.dp),
-            )
-
-            Row(modifier = Modifier.fillMaxSize()) {
-                tabs.forEach { tab ->
-                    val active = tab == selected
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(Union.radius.pill))
-                            .clickable(role = Role.Tab) { onSelect(tab) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                tab.label,
-                                fontSize = UnionType.body,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) c.ink else c.ink2,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(18.dp)
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (active) c.aInk else Color.Transparent),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun UnboundTabBody(
@@ -657,7 +540,7 @@ private fun SoloGuideCard(
                 contentDescription = null,
                 modifier = Modifier
                     .size(148.dp)
-                    .clip(RoundedCornerShape(20.dp)),
+                    .clip(RoundedCornerShape(Union.radius.lg)),
                 contentScale = ContentScale.Fit,
             )
             Text(
@@ -722,7 +605,7 @@ private fun QuestionTabBody(
     Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16)) {
         if (q == null) {
             UnionEmpty(
-                art = R.drawable.empty_timeline,
+                art = R.drawable.question,
                 title = "今天还没有问题",
                 body = "稍后再来看看，每天都有一道新问题等着你们。",
             )
@@ -1102,7 +985,7 @@ private fun PastQuestionsSection(
                                     .background(c.a),
                             )
                             Text(
-                                "$aName：${item.mine ?: "未作答"}",
+                                "$aName：${item.mine ?: "还没写"}",
                                 fontSize = UnionType.note,
                                 color = c.ink2,
                                 maxLines = 1,
@@ -1790,7 +1673,7 @@ private fun WishesTabBody(
         // 清单列表：进行中在上；已完成沉底单独可折叠一组；删除收进左滑/长按二级确认
         if (state.wishes.isEmpty()) {
             UnionEmpty(
-                art = R.drawable.empty_timeline,
+                art = R.drawable.empty_wishes,
                 title = "清单还是空的",
                 body = "抽一张，或者一次加 10 件，不喜欢的随时删。",
             )
@@ -2094,7 +1977,7 @@ private fun WishRow(
                             .background(c.paper)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Box(Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = Union.minTouch), contentAlignment = Alignment.CenterStart) {
                             if (completeNote.isEmpty()) {
                                 Text("补一句话（可选）", fontSize = UnionType.note, color = c.ink2)
                             }
@@ -2243,17 +2126,12 @@ private fun EventsTabBody(
         }
 
         // 添加纪念日按钮
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(Union.radius.pill))
-                .background(c.aInk)
-                .clickable(role = Role.Button, onClick = onOpenAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("＋ 添加纪念日", fontSize = UnionType.bodyXL, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
-        }
+        com.union.core.designsystem.UnionButton(
+            "＋ 添加纪念日",
+            onOpenAdd,
+            style = com.union.core.designsystem.UnionButtonStyle.Primary,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         if (state.events.isEmpty()) {
             UnionEmpty(
@@ -2399,7 +2277,7 @@ private fun EventCard(
         if (expanded && memoriesLoaded) {
             when {
                 memories == null -> Text("正在整理往年记录…", fontSize = UnionType.note, color = c.ink2)
-                memories.isEmpty() -> Text("还没有往年这一天的记录。", fontSize = UnionType.note, color = c.ink2)
+                memories.isEmpty() -> UnionEmpty(art = R.drawable.empty_memories, title = "还没有往年这一天", body = "明年今天，这里会出现你们今天写下的。")
                 else -> Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
                     memories.forEach { yearGroup ->
                         Column(
@@ -3349,28 +3227,8 @@ private fun EventEditorDialog(
                             ) {
                                 listOf(1 to "初一", 7 to "初七", 15 to "十五", 20 to "二十", 25 to "廿五").forEach { (dNum, dLabel) ->
                                     val selected = dNum == lunarDay
-                                    Box(
-                                        modifier = Modifier
-                                            .height(36.dp)
-                                            .clip(RoundedCornerShape(Union.radius.pill))
-                                            .background(if (selected) c.aSoft else c.card)
-                                            .border(
-                                                1.dp,
-                                                if (selected) c.aInk else c.line,
-                                                RoundedCornerShape(Union.radius.pill),
-                                            )
-                                            .clickable { syncLunarDate(lunarYear, lunarMonth, dNum) }
-                                            .padding(horizontal = 10.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            dLabel,
-                                            fontSize = UnionType.label,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (selected) c.aInk else c.ink2,
-                                        )
+                                    com.union.core.designsystem.UnionChip(dLabel, selected, { syncLunarDate(lunarYear, lunarMonth, dNum) }, role = androidx.compose.ui.semantics.Role.RadioButton)
                                     }
-                                }
                             }
 
                             Text(
@@ -3404,38 +3262,18 @@ private fun EventEditorDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clickable(onClick = onDismiss)
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("取消", fontSize = UnionType.body, color = c.ink2)
-                        }
-                        Spacer(Modifier.width(8.dp))
                         val canSave = title.isNotBlank() && date.trim().matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
-                        Box(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(Union.radius.pill))
-                                .background(if (canSave) c.aInk else c.sunken)
-                                .clickable(enabled = canSave) {
-                                    onSave(title, date, repeat, lunar, remind7, remind1)
-                                }
-                                .padding(horizontal = 22.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "保存",
-                                fontSize = UnionType.body,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (canSave) c.onPrimary else c.ink2,
-                            )
-                        }
+                        com.union.core.designsystem.UnionButton("取消", onDismiss, compact = true)
+                        com.union.core.designsystem.UnionButton(
+                            "保存",
+                            { onSave(title, date, repeat, lunar, remind7, remind1) },
+                            style = com.union.core.designsystem.UnionButtonStyle.Primary,
+                            enabled = canSave,
+                            compact = true,
+                        )
                     }
                 }
             }

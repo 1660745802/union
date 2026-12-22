@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { apiGet, mediaUrl } from '../api/client.js';
 import { errorMessage, useToast } from '../composables/toast.js';
 import InlineError from '../components/InlineError.vue';
+import StatGrid from '../components/StatGrid.vue';
 
 interface MilestoneItem {
   key: string;
@@ -101,9 +102,9 @@ onMounted(load);
     <template v-else-if="data">
       <p v-if="!data.together" class="muted sub">绑定后，这里会出现你们的里程碑和自动回顾。</p>
       <template v-else>
-        <div class="tabs">
-          <button type="button" class="tab" :class="{ on: tab === 'upcoming' }" @click="tab = 'upcoming'">即将到来</button>
-          <button type="button" class="tab" :class="{ on: tab === 'reached' }" @click="tab = 'reached'">已经到达</button>
+        <div class="seg ms-seg" role="radiogroup" aria-label="里程碑">
+          <button type="button" role="radio" class="seg-btn" :aria-checked="tab === 'upcoming'" :class="{ on: tab === 'upcoming' }" @click="tab = 'upcoming'">即将到来</button>
+          <button type="button" role="radio" class="seg-btn" :aria-checked="tab === 'reached'" :class="{ on: tab === 'reached' }" @click="tab = 'reached'">已经到达</button>
         </div>
         <p v-if="!shown.length" class="muted sub">这里还没有里程碑。</p>
         <div v-else class="list">
@@ -130,13 +131,8 @@ onMounted(load);
           <p v-if="selected.days_until > 0" class="muted sub">还没到这一天，到了再来看回顾。</p>
           <p v-else-if="recapLoading" class="muted sub">正在整理回顾…</p>
           <template v-else-if="recap">
-            <div class="stats">
-              <div class="stat"><span class="num">{{ recap.days_together }}</span><span class="muted sub">在一起天数</span></div>
-              <div class="stat"><span class="num">{{ recap.entry_count }}</span><span class="muted sub">条记录</span></div>
-              <div class="stat"><span class="num">{{ recap.photo_count }}</span><span class="muted sub">张照片</span></div>
-              <div class="stat"><span class="num">{{ recap.wishes_done }}</span><span class="muted sub">完成小事</span></div>
-            </div>
-            <p class="muted sub">回顾区间：{{ recap.from }} ～ {{ recap.to }} · {{ recap.days_written }} 天写过 · 问答默契 {{ recap.question_days }} 天</p>
+            <StatGrid :items="[{ n: recap.days_together, label: '相伴天数' }, { n: recap.entry_count, label: '记录条数' }, { n: recap.photo_count, label: '照片张数' }, { n: recap.wishes_done, label: '完成小事' }]" />
+            <p class="muted sub">{{ recap.from }} 至 {{ recap.to }} · 写过 {{ recap.days_written }} 天 · 一起答题 {{ recap.question_days }} 天</p>
             <p v-if="recap.tags.length" class="muted sub">高频标签：{{ recap.tags.map((t) => `#${t.tag}`).join(' ') }}</p>
             <div v-if="recap.photos.length" class="photos">
               <img v-for="uid in recap.photos" :key="uid" :src="mediaUrl(uid)" alt="" loading="lazy" />
@@ -153,18 +149,13 @@ onMounted(load);
 </template>
 
 <style scoped>
-.tabs { display: flex; gap: var(--sp-8); margin: var(--sp-12) 0; }
-.tab { border: 1px solid var(--line, #ddd); background: transparent; border-radius: 999px; padding: var(--sp-6) var(--sp-14); cursor: pointer; color: inherit; }
-.tab.on { background: var(--accent, #c96); color: #fff; border-color: transparent; }
+.ms-seg { margin: var(--sp-12) 0; }
 .list { display: flex; flex-direction: column; gap: var(--sp-8); }
 .mcard { display: flex; align-items: center; gap: var(--sp-10); width: 100%; text-align: left; padding: var(--sp-12) var(--sp-14); cursor: pointer; color: inherit; }
 .mcard.on { outline: 2px solid var(--accent, #c96); }
 .mcard.today .mtitle { color: var(--accent, #c96); }
 .mtitle { display: block; font-size: var(--fs-body); }
 .recap { margin-top: var(--sp-14); }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-8); margin: var(--sp-10) 0; }
-.stat { display: flex; flex-direction: column; align-items: center; }
-.num { font-size: var(--fs-22); font-weight: 600; }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-6); margin: var(--sp-10) 0; }
 .photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .quotes { display: flex; flex-direction: column; gap: var(--sp-6); margin-top: var(--sp-8); }

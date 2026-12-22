@@ -46,7 +46,7 @@ const miniRef = ref<InstanceType<typeof TodayMiniCards> | null>(null);
 
 const TABS: { key: Scope; label: string; to: string }[] = [
   { key: 'timeline', label: '并集', to: '/' },
-  { key: 'me', label: '只属于我', to: '/me-space' },
+  { key: 'me', label: '我的', to: '/me-space' },
   { key: 'square', label: '广场', to: '/square' },
 ];
 const tabIndex = computed(() => Math.max(0, TABS.findIndex((t) => t.key === scope.value)));
@@ -127,7 +127,7 @@ const emptyCopy = computed(() => {
     return { art: 'empty-plaza', title: '广场还很安静', text: '写一页公开的，让大家认识你。', action: '写一页' };
   }
   if (scope.value === 'me') {
-    return { art: 'empty-timeline', title: '你的私人空间还空着', text: '有些话只想自己留着，也可以写在这里。', action: '写一页' };
+    return { art: 'empty-timeline', title: '我的一页还空着', text: '有些话只想自己留着，就写在这里。', action: '写一页' };
   }
   return { art: 'empty-timeline', title: '这里还空着', text: '写下今天的一件小事，就从第一页开始。', action: '写一页' };
 });

@@ -3,7 +3,7 @@ package com.union.core.network
 import retrofit2.HttpException
 
 /** 把任意异常转成可展示的中文文案：优先用服务端 {error:{message}}，否则按 HTTP 状态兜底。 */
-fun Throwable.toDisplayMessage(fallback: String = "操作失败"): String = when (this) {
+fun Throwable.toDisplayMessage(fallback: String = "没成功，再试一次"): String = when (this) {
     is UnionApiException -> message
     is HttpException -> {
         val body = runCatching { response()?.errorBody()?.string() }.getOrNull().orEmpty()
@@ -13,7 +13,7 @@ fun Throwable.toDisplayMessage(fallback: String = "操作失败"): String = when
             403 -> "没有权限"
             404 -> "内容不存在或已被删除"
             409 -> "状态已变化，请刷新后重试"
-            else -> "请求失败（HTTP ${code()}）"
+            else -> "没连上服务器，稍后再试"
         }
     }
     else -> message?.takeIf { it.isNotBlank() } ?: fallback

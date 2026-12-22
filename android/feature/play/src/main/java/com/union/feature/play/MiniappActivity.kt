@@ -267,7 +267,7 @@ class MiniappActivity : ComponentActivity() {
     @Volatile private var currentPageUrl: String = ""
 
     private fun failAndFinish(err: Throwable) {
-        val msg = (err as? UnionApiException)?.message ?: "打开小应用失败"
+        val msg = (err as? UnionApiException)?.message ?: "没打开，再试一次"
         handler.post {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             finish()
@@ -336,12 +336,12 @@ class MiniappActivity : ComponentActivity() {
         fun reply(value: Any?) = respond(id, value, null)
         fun fail(err: Throwable) {
             debugLog("UnionMini", "handle $method($id) 失败: ${err.javaClass.simpleName}: ${err.message}", err)
-            respond(id, null, (err as? UnionApiException)?.message ?: err.toDisplayMessage("操作失败"))
+            respond(id, null, (err as? UnionApiException)?.message ?: err.toDisplayMessage("没成功，再试一次"))
         }
         // 桥协议表：方法是否已知、需要哪个能力、是否敏感，全部由它驱动（与 Web 宿主同源）
         val spec = bridgeSpec
         if (spec == null) {
-            respond(id, null, "小应用桥配置缺失，请更新客户端")
+            respond(id, null, "这个版本的 App 玩不了它，先去更新一下")
             return
         }
         if (spec.methods.none { it.method == method }) {

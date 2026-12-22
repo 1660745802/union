@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +83,9 @@ import com.union.core.designsystem.UnionSerif
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.VisibilityIcon
+import com.union.core.designsystem.UnionChip
+import com.union.core.designsystem.UnionChipRow
+import com.union.core.designsystem.UnionChipTone
 import com.union.core.designsystem.VisibilityLevel
 import kotlinx.coroutines.delay
 import java.io.File
@@ -111,6 +116,7 @@ private val TAG_AT_CURSOR = Regex("(^|\\s)#([^\\s#,，。！？!?;；:：]*)$")
  * - 工具栏贴键盘：照片、#标签（补全已有标签）、心情、地点、时空胶囊；右侧可见性小胶囊点开底部菜单。
  * - 每次改动自动存草稿；关闭直接保存，不再询问。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ComposerSheet(
     draft: ComposerDraft,
@@ -149,8 +155,7 @@ internal fun ComposerSheet(
     val visLevel = VisibilityLevel.fromKey(visKey)
     val accent = if (MemberRoles.slotFor(null) == MemberSlot.A) c.a else c.b
     val canSend = !posting && !draft.isEmpty && draft.images.none { it.uploading }
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val disabledBg = if (dark) c.sunken else Color(0xFFE5DED0)
+    val disabledBg = c.primaryDisabled
 
     // #标签补全：光标前紧挨着「#xxx」时，列出已有标签里匹配的
     val cursor = tfv.selection.start.coerceIn(0, tfv.text.length)
@@ -412,9 +417,10 @@ internal fun ComposerSheet(
 
             // 标签补全
             if (suggestions.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                 ) {
                     suggestions.forEach { tag ->
                         Box(
@@ -450,7 +456,7 @@ internal fun ComposerSheet(
                 ) {
                     Icon(Icons.Outlined.HourglassFull, null, tint = c.goldInk, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("封存到 ${formatUnlockDate(draft.capsuleDays)} 开启", color = c.goldInk, fontSize = UnionType.body, modifier = Modifier.weight(1f))
+                    Text("封存到 ${formatUnlockDate(draft.capsuleDays)} 开启", color = c.goldInk, fontSize = UnionType.body, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text("改日期", color = c.goldInk, fontSize = UnionType.note, fontWeight = FontWeight.Medium)
                 }
             }
@@ -505,31 +511,11 @@ internal fun ComposerSheet(
                         contentAlignment = Alignment.Center,
                     ) { Text("好", color = c.aInk, fontSize = UnionType.bodyXL, fontWeight = FontWeight.Medium) }
                 }
-                Panel.Capsule -> Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
-                ) {
+                Panel.Capsule -> UnionChipRow(Modifier.padding(horizontal = 16.dp)) {
                     CAPSULE_QUICK_OPTIONS.forEach { (days, label) ->
-                        val on = draft.capsuleDays == days
-                        Box(
-                            Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(Union.radius.pill))
-                                .background(if (on) c.goldSoft else c.card2)
-                                .border(1.dp, if (on) c.gold else c.line, RoundedCornerShape(Union.radius.pill))
-                                .clickable(role = Role.Button) { onChange { it.copy(capsuleDays = days) } }
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(label, fontSize = UnionType.body, color = if (on) c.goldInk else c.ink) }
+                        UnionChip(label, draft.capsuleDays == days, { onChange { it.copy(capsuleDays = days) } }, tone = UnionChipTone.Gold, role = Role.RadioButton)
                     }
-                    Box(
-                        Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(Union.radius.pill))
-                            .clickable(role = Role.Button) { onCapsule(false); panel = Panel.None }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("不封存", fontSize = UnionType.body, color = c.ink2) }
+                    UnionChip("不封存", false, { onCapsule(false); panel = Panel.None })
                 }
                 else -> Unit
             }
@@ -652,20 +638,15 @@ internal fun ComposerSheet(
 
     confirmWide?.let { key ->
         val lv = VisibilityLevel.fromKey(key)
-        AlertDialog(
+        com.union.core.designsystem.UnionAlertDialog(
+            title = "改成「${lv.label}」？",
             onDismissRequest = { confirmWide = null },
-            containerColor = c.card,
-            titleContentColor = c.ink,
-            textContentColor = c.ink2,
-            title = { Text("改成「${lv.label}」？") },
-            text = { Text(lv.hint + "。确认后，这一页就不只是我们的了。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onChange { it.copy(visibility = key) }
-                    confirmWide = null
-                }) { Text("确认", color = c.aInk) }
+            confirmLabel = "确认",
+            onConfirm = {
+                onChange { it.copy(visibility = key) }
+                confirmWide = null
             },
-            dismissButton = { TextButton(onClick = { confirmWide = null }) { Text("取消", color = c.ink2) } },
+            content = { Text(lv.hint + "。确认后，这一页就不只是我们的了。", fontSize = UnionType.body, color = c.ink2) },
         )
     }
 }
@@ -713,18 +694,21 @@ private fun InfoChip(text: String, clearLabel: String, onClear: () -> Unit) {
 /** 删除确认：进回收站可恢复（服务端目前不自动清空回收站）；根条目会连同评论一起移入。 */
 @Composable
 internal fun DeleteConfirmDialog(commentCount: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    com.union.core.designsystem.UnionAlertDialog(
+        title = "删除这一页？",
         onDismissRequest = onDismiss,
-        title = { Text("删除这一页？") },
-        text = {
+        confirmLabel = "删除",
+        onConfirm = onConfirm,
+        danger = true,
+        content = {
             Text(
                 buildString {
                     append("会移进回收站，在「我 › 回收站」里可以恢复。")
                     if (commentCount > 0) append("\n下面的 $commentCount 条评论（包括别人写的）也会一起移走。")
                 },
+                fontSize = UnionType.body,
+                color = Union.colors.ink2,
             )
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("删除", color = Union.colors.danger) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

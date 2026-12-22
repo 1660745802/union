@@ -40,10 +40,17 @@ class ConnectionsViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            // 先摆上次的绑定状态，联网结果回来再覆盖
+            val cached = if (_state.value.couple == null) runCatching { repo.coupleCached() }.getOrNull() else null
+            _state.update {
+                val c = it.couple ?: cached
+                it.copy(loading = c == null, error = null, couple = c)
+            }
             runCatching { repo.couple() }
                 .onSuccess { c -> _state.update { it.copy(loading = false, couple = c) } }
-                .onFailure { e -> _state.update { it.copy(loading = false, error = e.toDisplayMessage("没能加载，再试一次").takeIf { !it.contains("（") } ?: "没能加载，再试一次") } }
+                .onFailure { _ ->
+                    _state.update { if (it.couple != null) it.copy(loading = false) else it.copy(loading = false, error = "没能加载，再试一次") }
+                }
         }
     }
 
@@ -91,7 +98,7 @@ class ConnectionsViewModel @Inject constructor(
                 .onSuccess { _state.update { it.copy(busy = false, message = ok) }; load() }
                 .onFailure { e ->
                     _state.update {
-                        it.copy(busy = false, error = e.toDisplayMessage("操作失败"))
+                        it.copy(busy = false, error = e.toDisplayMessage("没成功，再试一次"))
                     }
                 }
         }

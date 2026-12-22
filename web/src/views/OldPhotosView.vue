@@ -140,7 +140,7 @@ onMounted(async () => {
   <div class="page">
     <router-link to="/me" class="back">‹ 我</router-link>
     <h1 class="h">旧照片导入</h1>
-    <p class="muted sub intro">把从前的照片一次选出来，按拍摄日期自动归到那一天，并集里「那年今日」也会有它。</p>
+    <p class="muted sub intro">把从前的照片一次选出来，按拍摄日期归到那一天，以后「那年今日」也会有它。</p>
 
     <section v-if="!done" class="card section">
       <div class="row wrap">

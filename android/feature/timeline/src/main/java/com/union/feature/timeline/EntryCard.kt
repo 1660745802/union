@@ -1,5 +1,12 @@
 package com.union.feature.timeline
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +38,10 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.union.core.designsystem.MemberRoles
+import com.union.core.designsystem.monthDay
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.isHelperAuthor
@@ -93,14 +105,22 @@ fun EntryCard(
     val photos = if (entry.locked) emptyList() else entry.attachments.filter { it.mimeType.startsWith("image/") }
     val purePhoto = photos.isNotEmpty() && entry.content.orEmpty().isBlank() && entry.title.isNullOrBlank()
     val isSelected = selected == true
+    // 按压反馈：轻微下沉到 98%，系统关闭动画时不缩放
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val motion = com.union.core.designsystem.unionMotionEnabled()
+    val pressScale by animateFloatAsState(if (pressed && motion) 0.98f else 1f, tween(120), label = "cardPress")
 
     Column(
         Modifier
             .fillMaxWidth()
-            .softCard(shape, c.card, dark)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .softCard(shape, c.card, dark, borderColor = c.line.copy(alpha = if (dark) 0.9f else 0.7f))
             .then(if (isSelected) Modifier.border(1.5.dp, c.aInk, shape) else Modifier)
             .clip(shape)
             .combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.material3.ripple(),
                 onClickLabel = if (selected != null) "切换选择" else "打开这一页",
                 onLongClickLabel = if (onLongClick != null) "多选写草稿" else null,
                 onClick = onOpen,
@@ -112,6 +132,22 @@ fun EntryCard(
                 },
             ),
     ) {
+        // 纸片卡：自己橘系 / 对方蓝系的胶带（VISUAL-UPGRADE §5），只给纯文字页
+        val isPlainText = !entry.locked && photos.isEmpty() && entry.kind !in setOf("question", "milestone")
+        if (isPlainText) {
+            Box(Modifier.fillMaxWidth().height(10.dp)) {
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(width = 96.dp, height = 18.dp)
+                        .graphicsLayer { rotationZ = -4f }
+                        .background(
+                            (if (isHelperAuthor(entry.author)) c.card2 else memberColorFor(entry.author))
+                                .copy(alpha = 0.16f),
+                        ),
+                )
+            }
+        }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
             Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (selected != null) {
@@ -166,6 +202,7 @@ fun EntryCard(
             when {
                 entry.locked -> LockedEnvelope(entry)
                 entry.kind == "question" -> QuestionBlock(entry)
+                entry.kind == "milestone" -> AnniversaryBlock(entry)
                 else -> Body(entry)
             }
         }
@@ -587,11 +624,13 @@ internal fun QuestionBlock(entry: Entry) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
         card.answers.take(2).forEach { a ->
+            // 颜色归属人：A 永远橘、B 永远蓝（与仪式页、Web 一致），左右只决定顺序
+            val slot = MemberRoles.slotFor(a.author.uid, a.author.username, a.author.nickname)
             Column(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(Union.radius.inner))
-                    .background(c.card2)
+                    .background(if (slot == MemberSlot.B) c.bSoft else c.aSoft)
                     .padding(UnionSpacing.x12),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -600,13 +639,13 @@ internal fun QuestionBlock(entry: Entry) {
                     Text(
                         a.author.nickname.ifBlank { a.author.username },
                         fontSize = UnionType.label,
-                        color = c.ink2,
+                        color = if (slot == MemberSlot.B) c.b else c.aInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(a.answer, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
+                Text(a.answer, fontFamily = UnionSerif, fontSize = UnionType.bodyXL, lineHeight = UnionType.line24, color = c.ink)
             }
         }
     }
@@ -621,6 +660,77 @@ internal fun parseLegacyQuestion(content: String): com.union.core.network.dto.Qu
     val text = first.removePrefix("#每日一问").removePrefix("#每日一问 ").trim()
     if (text.isEmpty()) return null
     return com.union.core.network.dto.QuestionCard(text = text, answers = emptyList())
+}
+
+/**
+ * 纪念日 / 里程碑条目（VISUAL-UPGRADE §5 纪念日卡）：150° 金渐变 + 虚线圆环 + 64px 金色大数字 + 名称。
+ * 没有「N 周年」标题时（如 milestone kind）回退成「完成了一件小事」的轻量卡。
+ */
+@Composable
+private fun AnniversaryBlock(entry: Entry) {
+    val c = Union.colors
+    val dark = isSystemInDarkTheme()
+    val years = Regex("(\\d+)\\s*周年").find(entry.title.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Union.radius.inner))
+            .background(Brush.linearGradient(
+                listOf(c.goldSoft, c.card, c.aSoft),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )),
+    ) {
+        PaperGrain(Modifier.matchParentSize(), alpha = if (dark) 0.02f else 0.05f)
+        // 右上虚线圆环
+        Canvas(Modifier.matchParentSize()) {
+            val ring = size.minDimension * 0.46f
+            drawCircle(
+                color = c.gold.copy(alpha = 0.40f),
+                radius = ring,
+                center = Offset(size.width - ring * 0.55f, -ring * 0.35f),
+                style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))),
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (years != null) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "$years",
+                        fontFamily = UnionSerif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = UnionType.n64,
+                        lineHeight = UnionType.n64,
+                        color = c.goldInk,
+                    )
+                    Text("周年", fontSize = UnionType.title1, color = c.goldInk, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            Text(
+                entry.title?.takeIf { it.isNotBlank() } ?: "纪念日",
+                fontFamily = UnionSerif,
+                fontSize = UnionType.titleXL,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                textAlign = TextAlign.Center,
+            )
+            entry.content?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, fontSize = UnionType.note, lineHeight = UnionType.line20, color = c.ink2, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                monthDay(entry.occurredAt),
+                fontSize = UnionType.label,
+                color = c.goldInk,
+                letterSpacing = 0.5.sp,
+            )
+        }
+    }
 }
 
 @Composable
@@ -642,7 +752,7 @@ internal fun LockedEnvelope(entry: Entry) {
             val art = androidx.compose.ui.res.painterResource(com.union.core.R.drawable.capsule_envelope)
             if (isSystemInDarkTheme()) {
                 Box(
-                    Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(com.union.core.designsystem.LightUnionColors.paper),
+                    Modifier.size(72.dp).clip(RoundedCornerShape(Union.radius.md)).background(com.union.core.designsystem.Union.colors.paper),
                     contentAlignment = Alignment.Center,
                 ) { Image(painter = art, contentDescription = null, modifier = Modifier.size(56.dp)) }
             } else {
@@ -658,6 +768,18 @@ internal fun LockedEnvelope(entry: Entry) {
                     fontSize = UnionType.title1,
                     color = c.goldInk,
                 )
+            }
+            // 金色火漆印：比插画小，压右下角，给「封着」一个实物感
+            Box(
+                Modifier
+                    .align(Alignment.Bottom)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(c.gold.copy(alpha = 0.85f))
+                    .border(1.dp, c.goldInk.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("封", fontFamily = UnionSerif, fontSize = UnionType.note, color = c.paper)
             }
         }
     }
@@ -697,31 +819,12 @@ internal fun AvatarDot(user: UserBrief, ring: Color?, size: Dp = 36.dp) {
             )
             return@Box
         }
-        val av = user.avatarUid?.let { mediaUrl("/api/v1/attachments/$it") }
-        var loadFailed by remember(user.avatarUid) { mutableStateOf(false) }
-        if (av != null && !loadFailed) {
-            AsyncImage(
-                model = av,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onError = { loadFailed = true },
-                modifier = Modifier.size(size).clip(shape),
-            )
-        }
-        if (av == null || loadFailed) {
-            // 成员色占位：A 橘 #C95B34 / B 蓝 #3D5C86 的 15% 底 + 同色首字（不被 primaryContainer 覆盖）
-            val memberColor = memberColorFor(user)
-            val bgColor = memberColor.copy(alpha = 0.15f)
-            val initial = user.nickname.trim().ifBlank { user.username.trim() }.take(1)
-            Box(Modifier.size(size).clip(shape).background(bgColor), contentAlignment = Alignment.Center) {
-                Text(
-                    initial,
-                    fontSize = (size.value * 0.42f).sp,
-                    color = memberColor,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        com.union.core.designsystem.UnionAvatar(
+            name = user.nickname.ifBlank { user.username },
+            slot = MemberRoles.slotFor(user.uid, user.username, user.nickname),
+            avatarUid = user.avatarUid,
+            size = size,
+        )
     }
 }
 

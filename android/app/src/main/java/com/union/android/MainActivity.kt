@@ -74,13 +74,17 @@ class RootViewModel @Inject constructor(
                 widgetSyncer.clear()
                 _state.value = RootUiState(ready = true, signedIn = false)
             } else {
-                // 有会话即视为已登录；离线时 me() 失败也保留登录态（看本地缓存）
+                // 有本地会话就直接进首页先看缓存，不等 /me；离线时 me() 失败也保留登录态。
+                // 只有令牌已被清掉（刷新失败）才退回登录页。
+                _state.value = RootUiState(ready = true, signedIn = true)
                 val me = runCatching { auth.me() }.getOrNull()
-                val stillAuthed = me != null || store.current() != null
-                _state.value = RootUiState(ready = true, signedIn = stillAuthed)
-                if (stillAuthed) {
-                    runCatching { widgetSyncer.refresh() }
+                if (me == null && store.current() == null) {
+                    widgetSyncer.clear()
+                    // NavHost 的起始页只在首次组合时生效：换一个 epoch 让整棵导航树按未登录重建
+                    _state.value = RootUiState(ready = true, signedIn = false, epoch = _state.value.epoch + 1)
+                    return@launch
                 }
+                runCatching { widgetSyncer.refresh() }
             }
         }
     }
@@ -110,14 +114,14 @@ class RootViewModel @Inject constructor(
     }
 }
 
-data class RootUiState(val ready: Boolean = false, val signedIn: Boolean = false)
+data class RootUiState(val ready: Boolean = false, val signedIn: Boolean = false, val epoch: Int = 0)
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     @Inject lateinit var shareStaging: com.union.core.data.ShareStagingStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) {
@@ -126,20 +130,22 @@ class MainActivity : FragmentActivity() {
         setContent {
             val vm: RootViewModel = hiltViewModel()
             val state by vm.state.collectAsStateWithLifecycle()
+            // 读本地会话只要几毫秒：这段时间留着启动图，不露白屏
+            splash.setKeepOnScreenCondition { !vm.state.value.ready }
             val stagedShare by shareStaging.staged.collectAsStateWithLifecycle()
 
             UnionTheme {
                 if (state.ready) {
                     val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
                     val debugWait = isDebuggable && intent?.getStringExtra("debug_us_state") == "wait"
-                    UnionRoot(
+                    androidx.compose.runtime.key(state.epoch) { UnionRoot(
                         signedIn = state.signedIn,
                         onSignedIn = vm::onSignedIn,
                         onSignedOut = vm::onSignedOut,
                         debugPreviewWait = debugWait,
                         stagedShare = stagedShare,
                         onConsumeShare = { shareStaging.consume() },
-                    )
+                    ) }
                 }
             }
         }

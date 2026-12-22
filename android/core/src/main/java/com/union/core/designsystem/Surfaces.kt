@@ -2,6 +2,7 @@ package com.union.core.designsystem
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ fun Modifier.softCard(
     color: androidx.compose.ui.graphics.Color,
     dark: Boolean,
     elevation: Dp = 8.dp,
+    borderColor: androidx.compose.ui.graphics.Color? = null,
 ): Modifier {
     val base = if (dark) this else this.shadow(
         elevation = elevation,
@@ -45,7 +47,9 @@ fun Modifier.softCard(
         ambientColor = androidx.compose.ui.graphics.Color(0x1A26231F),
         spotColor = androidx.compose.ui.graphics.Color(0x1426231F),
     )
-    return base.clip(shape).background(color)
+    val card = base.clip(shape).background(color)
+    // 深色没有阴影，靠 1dp 细线描边把卡片从底色里「抬」出来；浅色同样给一线，避免卡片浮着没有边
+    return if (borderColor != null) card.border(1.dp, borderColor, shape) else card
 }
 
 /** 纸纹叠层：不透明度不超过 0.04，只作质感，不能影响文字对比度。 */

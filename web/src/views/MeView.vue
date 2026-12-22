@@ -253,8 +253,8 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
           {{ avatarBusy ? '上传中…' : '换头像' }}
         </button>
       </div>
-      <div class="theme-seg" role="radiogroup" aria-label="外观">
-        <button v-for="o in THEME_OPTS" :key="o.v" type="button" role="radio" :aria-checked="themePref === o.v" :class="{ on: themePref === o.v }" @click="setThemePref(o.v)">{{ o.label }}</button>
+      <div class="seg fill" role="radiogroup" aria-label="外观">
+        <button v-for="o in THEME_OPTS" :key="o.v" type="button" role="radio" class="seg-btn" :aria-checked="themePref === o.v" :class="{ on: themePref === o.v }" @click="setThemePref(o.v)">{{ o.label }}</button>
       </div>
 
       <label class="label" for="me-nickname">昵称</label>
@@ -326,31 +326,6 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer); });
 </template>
 
 <style scoped>
-.theme-seg {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-4);
-  padding: var(--sp-4);
-  border-radius: var(--r-md);
-  background: var(--color-sunken);
-}
-.theme-seg button {
-  min-height: 48px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--color-ink-2);
-  font: inherit;
-  font-size: var(--fs-body-s);
-  cursor: pointer;
-}
-.theme-seg button.on {
-  background: var(--color-card);
-  color: var(--color-ink);
-  font-weight: 600;
-  border-bottom-color: var(--color-ink);
-}
 .btn-logout {
   margin-top: var(--sp-24);
   color: #b3402a;

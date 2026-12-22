@@ -31,10 +31,11 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import javax.inject.Inject
 
+/** 子页标签与时间轴分段一样都是两个字，四段等宽不挤；页内标题仍用全称（今日一问 / 99 件小事）。 */
 enum class RitualTab(val label: String) {
-    Question("今日一问"),
-    Wishes("99 件小事"),
-    Events("纪念日"),
+    Question("一问"),
+    Wishes("小事"),
+    Events("纪念"),
     Memories("回忆"),
 }
 
@@ -112,6 +113,8 @@ data class RitualsUiState(
     val randomEntry: Entry? = null,
     val randomBusy: Boolean = false,
     val notice: String? = null,
+    /** 快照已上屏、联网刷新还没回来。 */
+    val refreshingInBackground: Boolean = false,
     val error: String? = null,
 ) {
     val mySlot: MemberSlot get() = MemberRoles.slotFor(myUid, myUsername, myName)
@@ -129,7 +132,46 @@ class RitualsViewModel @Inject constructor(
     val state: StateFlow<RitualsUiState> = _state.asStateFlow()
 
     init {
-        refresh()
+        viewModelScope.launch {
+            prefillFromCache()
+            refresh()
+        }
+    }
+
+    /** 冷启动先摆上次的内容（纪念日、心愿、今日一问），联网刷新在后台进行；只有已绑定的快照才用。 */
+    private suspend fun prefillFromCache() {
+        val today = runCatching { repo.todayCached() }.getOrNull() ?: return
+        if (!today.bound) return
+        val me = runCatching { auth.meCached() }.getOrNull()
+        val q = runCatching { repo.todayQuestionCached() }.getOrNull()
+            // 过了零点，昨天的题不能当今天的展示
+            ?.takeIf { it.question.day == java.time.LocalDate.now().toString() }
+        val w = runCatching { repo.wishesCached() }.getOrNull()
+        val e = runCatching { repo.eventsCached() }.getOrNull()
+        val stats = runCatching { repo.questionStatsCached() }.getOrNull()
+        MemberRoles.bindCouple(me?.uid, today.partner?.uid)
+        _state.update {
+            if (!it.loading) it else it.copy(
+                loading = false,
+                bound = true,
+                coupleMissing = false,
+                myUid = me?.uid ?: it.myUid,
+                myUsername = me?.username ?: it.myUsername,
+                myName = me?.let { m -> m.nickname.ifBlank { m.username } } ?: it.myName,
+                partner = today.partner,
+                partnerName = today.partnerName?.ifBlank { null } ?: today.partner?.nickname?.ifBlank { null } ?: "ta",
+                question = q?.question,
+                replay = q?.replay,
+                questionStats = stats,
+                events = e?.items.orEmpty(),
+                togetherDays = today.togetherDayNumber().takeIf { d -> d > 0 } ?: it.togetherDays,
+                startDate = today.togetherStartDate(),
+                wishes = w?.items.orEmpty(),
+                wishesTotal = w?.total ?: w?.items?.size ?: 0,
+                wishesDone = w?.done ?: w?.items?.count { x -> x.done } ?: 0,
+                refreshingInBackground = true,
+            )
+        }
     }
 
     fun select(tab: RitualTab) = _state.update { it.copy(tab = tab) }
@@ -154,7 +196,8 @@ class RitualsViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            // 已有内容（快照或上次结果）时后台刷新，不把整页换成加载态
+            _state.update { it.copy(loading = !it.refreshingInBackground && it.events.isEmpty() && it.wishes.isEmpty() && it.question == null, error = null) }
 
             // 先拿到自己与绑定状态：未绑定时不直接整页报错，而是展示单人引导
             var meUid = _state.value.myUid
@@ -198,6 +241,7 @@ class RitualsViewModel @Inject constructor(
                         onThisDay = null,
                         recap = null,
                         error = null,
+                        refreshingInBackground = false,
                     )
                 }
                 return@launch
@@ -222,7 +266,9 @@ class RitualsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         loading = false,
-                        error = "没加载出来，再试一次",
+                        refreshingInBackground = false,
+                        error = if (it.bound && (it.events.isNotEmpty() || it.wishes.isNotEmpty())) null else "没加载出来，再试一次",
+                        notice = if (it.bound && (it.events.isNotEmpty() || it.wishes.isNotEmpty())) "离线中，先看到的是上次的内容" else it.notice,
                     )
                 }
                 return@launch
@@ -261,6 +307,7 @@ class RitualsViewModel @Inject constructor(
                     recap = recapRes,
                     yearRecap = yearRecapRes ?: it.yearRecap,
                     error = null,
+                    refreshingInBackground = false,
                 )
             }
         }
@@ -359,7 +406,7 @@ class RitualsViewModel @Inject constructor(
                         notice = "完成了一件小事，已生成里程碑",
                     )
                 }
-            }.onFailure { err -> _state.update { it.copy(error = err.toDisplayMessage("操作失败，再试一次")) } }
+            }.onFailure { err -> _state.update { it.copy(error = err.toDisplayMessage("没成功，再试一次")) } }
         }
     }
 
@@ -527,7 +574,7 @@ class RitualsViewModel @Inject constructor(
                         )
                     }
                 }
-                .onFailure { err -> _state.update { it.copy(randomBusy = false, error = err.toDisplayMessage("翻页失败")) } }
+                .onFailure { err -> _state.update { it.copy(randomBusy = false, error = err.toDisplayMessage("没翻到，再试一次")) } }
         }
     }
 

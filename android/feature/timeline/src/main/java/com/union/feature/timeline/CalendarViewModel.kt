@@ -46,6 +46,17 @@ class CalendarViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            // 冷启动先摆上次的资料，me() 回来再覆盖
+            runCatching { auth.meCached() }.getOrNull()?.let { me ->
+                _state.update {
+                    if (it.myUid.isNotBlank()) it else it.copy(
+                        myUid = me.uid,
+                        myUsername = me.username,
+                        myName = me.nickname.ifBlank { me.username },
+                        myAvatarUid = me.avatarUid,
+                    )
+                }
+            }
             runCatching { auth.me() }.onSuccess { me ->
                 _state.update {
                     it.copy(
@@ -63,10 +74,21 @@ class CalendarViewModel @Inject constructor(
     fun load() {
         val month = _state.value.month
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            // 本机看过这个月就先摆上次的格子，联网结果回来再覆盖；切到别的月时不残留旧月数据
+            val cached = runCatching { rituals.calendarCached(month.toString()) }.getOrNull()
+            _state.update { st ->
+                val keep = st.data?.month == month.toString()
+                st.copy(data = if (keep) st.data else cached, loading = !keep && cached == null, error = null)
+            }
             runCatching { rituals.calendar(month.toString()) }
-                .onSuccess { d -> _state.update { it.copy(data = d, loading = false) } }
-                .onFailure { e -> _state.update { it.copy(loading = false, error = e.toDisplayMessage("日历加载失败")) } }
+                .onSuccess { d -> _state.update { if (it.month == month) it.copy(data = d, loading = false) else it } }
+                .onFailure { _ ->
+                    _state.update {
+                        if (it.month != month) it
+                        else if (it.data != null) it.copy(loading = false)
+                        else it.copy(loading = false, error = "日历没加载出来，再试一次")
+                    }
+                }
         }
     }
 
@@ -107,7 +129,7 @@ class CalendarViewModel @Inject constructor(
                     _state.update { it.copy(saving = false, notice = "已离线保存，联网后自动发出") }
                     onDone()
                 } else {
-                    _state.update { it.copy(saving = false, notice = e.toDisplayMessage("添加失败")) }
+                    _state.update { it.copy(saving = false, notice = e.toDisplayMessage("没加上，再试一次")) }
                 }
             }
         }

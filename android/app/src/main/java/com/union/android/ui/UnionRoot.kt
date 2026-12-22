@@ -237,7 +237,7 @@ fun UnionRoot(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.52f))
+                        .background(com.union.core.designsystem.Union.colors.scrim)
                         .pointerInput(Unit) {
                             detectTapGestures { }
                         },

@@ -92,14 +92,14 @@ onMounted(load);
     <p class="muted sub">想让谁一起来，生成一个邀请，把邀请码发给 ta。每个邀请只能用一次。</p>
     <p v-if="loadErr" class="muted sub" role="alert">{{ loadErr }} <button class="link" type="button" @click="load">重试</button></p>
     <template v-else-if="data">
-      <div class="seg" role="radiogroup" aria-label="邀请多久有效">
+      <div class="seg fill" role="radiogroup" aria-label="邀请多久有效">
         <button
           v-for="d in DAYS"
           :key="d.v"
           type="button"
           role="radio"
           :aria-checked="days === d.v"
-          class="seg-item"
+          class="seg-btn"
           :class="{ on: days === d.v }"
           @click="days = d.v"
         >{{ d.label }}</button>
@@ -127,12 +127,6 @@ onMounted(load);
 
 <style scoped>
 .section { display: flex; flex-direction: column; gap: var(--sp-10); }
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
-.seg-item {
-  min-height: 44px; border-radius: 999px; border: 1px solid var(--color-line-ctl);
-  background: var(--color-card); color: var(--color-ink); font: inherit; cursor: pointer;
-}
-.seg-item.on { border-color: var(--color-a-ink); color: var(--color-a-ink); font-weight: 600; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .inv { display: flex; align-items: center; gap: var(--sp-6); padding: var(--sp-8) 0; border-top: 1px solid var(--color-line); }
 .inv.dim .code { text-decoration: line-through; color: var(--color-ink-2); }

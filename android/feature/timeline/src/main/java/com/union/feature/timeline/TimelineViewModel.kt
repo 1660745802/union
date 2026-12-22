@@ -29,7 +29,7 @@ import javax.inject.Inject
 /** 时间轴页顶部三个分段：并集 / 只属于我 / 广场。 */
 enum class Space(val key: String, val label: String, val scope: String?) {
     Union("timeline", "并集", null),
-    Mine("me", "只属于我", "me"),
+    Mine("me", "我的", "me"),
     Square("square", "广场", "public"),
 }
 
@@ -116,7 +116,7 @@ class TimelineViewModel @Inject constructor(
             }
         }
         observeDefaultVisibility(null)
-        load()
+        load(prefill = true)
         // 账号变了（退出/换号）：发布器草稿、多选等内存状态全部清掉，不带到下一个账号
         viewModelScope.launch {
             var first = true
@@ -146,8 +146,36 @@ class TimelineViewModel @Inject constructor(
         }
     }
 
-    fun load(): kotlinx.coroutines.Job {
+    /** 冷启动：上次的资料、今天聚合、答题统计先上屏，联网结果回来再覆盖；已有新数据就不动。 */
+    private suspend fun prefillFromCache() {
+        val me = runCatching { auth.meCached() }.getOrNull()
+        val today = runCatching { rituals.todayCached() }.getOrNull()
+        val stats = runCatching { rituals.questionStatsCached() }.getOrNull()
+        if (me != null) {
+            MemberRoles.bindCouple(me.uid, today?.partner?.uid)
+        }
+        val storedVis = me?.let { defaultVisStore.get(it.uid) }
+        _state.update { st ->
+            val t = st.today ?: today
+            // 联网的 me() 已经先回来了（myUid 已填）就不拿旧快照覆盖
+            val useMe = me != null && st.myUid.isBlank()
+            val solo = if (useMe) me!!.soloMode else st.soloMode
+            val base = st.copy(today = t, questionStats = st.questionStats ?: stats)
+            if (!useMe) base else base.copy(
+                myUid = me!!.uid,
+                myUsername = me.username,
+                myName = me.nickname.ifBlank { me.username },
+                myAvatarUid = me.avatarUid,
+                soloMode = solo,
+                defaultVisibility = if (solo) "private" else DefaultVisibilityPolicy.effective(storedVis ?: "couple", t?.bound ?: true),
+            )
+        }
+        if (me != null && _state.value.myUid == me.uid) observeDefaultVisibility(me.uid)
+    }
+
+    fun load(prefill: Boolean = false): kotlinx.coroutines.Job {
         return viewModelScope.launch {
+            if (prefill) prefillFromCache()
             _state.update { it.copy(loading = it.items.isEmpty(), error = null) }
             // 先试着把离线期间攒下的条目补发出去
             runCatching { queue.flush() }
@@ -181,7 +209,7 @@ class TimelineViewModel @Inject constructor(
                 .onSuccess { items -> _state.update { it.copy(loading = false, items = items) } }
                 .onFailure { e ->
                     _state.update {
-                        if (it.items.isNotEmpty()) it.copy(loading = false, notice = "当前离线，显示上次同步的内容")
+                        if (it.items.isNotEmpty()) it.copy(loading = false, notice = "离线中，先看到的是上次的内容")
                         else it.copy(loading = false, error = (e as? UnionApiException)?.message ?: "加载失败，下拉重试")
                     }
                 }
@@ -247,10 +275,19 @@ class TimelineViewModel @Inject constructor(
         val scope = space.scope ?: return
         if (_state.value.feeds[space]?.loading == true) return
         viewModelScope.launch {
-            updateFeed(space) { it.copy(loading = true, error = null) }
+            // 第一次切到这个标签：先摆上次的第一页，联网结果回来再覆盖
+            if (_state.value.feeds[space]?.items.isNullOrEmpty()) {
+                val cached = runCatching {
+                    if (space == Space.Mine) repo.myEntriesPageCached() else repo.feedPageCached(scope)
+                }.getOrNull()
+                if (cached != null && cached.items.isNotEmpty()) {
+                    updateFeed(space) { f -> if (f.items.isEmpty()) f.copy(items = cached.items) else f }
+                }
+            }
+            updateFeed(space) { it.copy(loading = it.items.isEmpty(), error = null) }
             runCatching { fetchFeed(space, null) }
                 .onSuccess { page -> updateFeed(space) { SpaceFeed(items = page.items, cursor = page.nextCursor, loaded = true) } }
-                .onFailure { updateFeed(space) { f -> f.copy(loading = false, error = "没能加载，再试一次") } }
+                .onFailure { updateFeed(space) { f -> f.copy(loading = false, error = if (f.items.isEmpty()) "没能加载，再试一次" else null) } }
         }
     }
 
@@ -529,7 +566,7 @@ class TimelineViewModel @Inject constructor(
         uris.take(9 - _state.value.draft.images.size).forEach { uri ->
             viewModelScope.launch {
                 val file = runCatching { media.importUri(uri) }.getOrElse { e ->
-                    _state.update { it.copy(composerHint = e.message ?: "读取图片失败") }
+                    _state.update { it.copy(composerHint = e.message ?: "没读出这张图，换一张试试") }
                     return@launch
                 }
                 updateDraft { d -> d.copy(images = d.images + ComposerImage(path = file.absolutePath, uploading = true)) }
@@ -548,7 +585,7 @@ class TimelineViewModel @Inject constructor(
                 .onFailure { e ->
                     val offline = e is java.io.IOException && e !is UnionApiException
                     updateImage(path) {
-                        it.copy(uploading = false, error = if (offline) com.union.core.data.OFFLINE_IMAGE_NOTE else e.toDisplayMessage("上传失败"))
+                        it.copy(uploading = false, error = if (offline) com.union.core.data.OFFLINE_IMAGE_NOTE else e.toDisplayMessage("没传上去，再试一次"))
                     }
                 }
         }
@@ -605,7 +642,7 @@ class TimelineViewModel @Inject constructor(
                     _state.update { it.copy(notice = "已离线保存，联网后自动发出") }
                 } else {
                     // 失败保留草稿，用户改完再发
-                    _state.update { it.copy(posting = false, composerHint = e.toDisplayMessage("发送失败")) }
+                    _state.update { it.copy(posting = false, composerHint = e.toDisplayMessage("没发出去，再试一次")) }
                 }
             }
         }
@@ -633,7 +670,7 @@ class TimelineViewModel @Inject constructor(
     fun retryPending(p: PendingEntry) {
         viewModelScope.launch {
             runCatching { queue.retry(p.clientId) }
-                .onFailure { e -> _state.update { it.copy(notice = e.message ?: "重试失败") } }
+                .onFailure { e -> _state.update { it.copy(notice = e.message ?: "没成功，再试一次") } }
             load()
         }
     }
@@ -664,7 +701,7 @@ class TimelineViewModel @Inject constructor(
             runCatching { repo.delete(entry.uid) }
                 .onSuccess { _state.update { s -> s.copy(items = s.items.filterNot { it.uid == entry.uid }) } }
                 .onFailure { e ->
-                    _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "删除失败") }
+                    _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没删掉，再试一次") }
                 }
         }
     }

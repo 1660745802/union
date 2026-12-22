@@ -4,7 +4,7 @@ dist/
 *.db-*
 *.sqlite
 *.sqlite-*
-data/
+/data/
 .env
 .env.local
 .DS_Store
@@ -27,3 +27,6 @@ android/**/build/
 !.env.example
 # 小应用打包产物（node tools/pack-miniapps.mjs 生成）
 dist-miniapps/
+# 生图工具输出的原始素材（已裁切后落到 web/src/assets/art 与 android res）
+/generated-images/
+/bot-admin-password.txt

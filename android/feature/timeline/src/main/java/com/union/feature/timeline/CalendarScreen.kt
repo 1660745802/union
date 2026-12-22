@@ -3,6 +3,7 @@ package com.union.feature.timeline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,7 +56,7 @@ import java.time.format.DateTimeFormatter
 
 private val WEEK = listOf("一", "二", "三", "四", "五", "六", "日")
 private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
-private val TIME_OPTIONS = listOf(LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(15, 0), LocalTime.of(19, 0), LocalTime.of(21, 0))
+private val TIME_OPTIONS = listOf(LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(19, 0), LocalTime.of(21, 0))
 
 /** 日历页（P-C2，SCREENS §4）：橘点=我、蓝点=ta、金色角标=纪念日；下方为选中日的安排。 */
 @Composable
@@ -78,7 +78,9 @@ fun CalendarScreen(
                     TextButton(onClick = { vm.shift(-1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("‹ 上月") }
                     Text(
                         "${state.month.year} 年 ${state.month.monthValue} 月",
-                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = com.union.core.designsystem.UnionSerif,
+                        fontSize = UnionType.titleXL,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { vm.shift(1) }, modifier = Modifier.heightIn(min = 44.dp)) { Text("下月 ›") }
@@ -253,31 +255,67 @@ private fun AddPlanDialog(
 ) {
     var text by remember { mutableStateOf("") }
     var time by remember { mutableStateOf(LocalTime.of(19, 0)) }
-    AlertDialog(
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        PlanTimePicker(initial = time, onDismiss = { picking = false }, onPick = { time = it; picking = false })
+    }
+    com.union.core.designsystem.UnionAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${day.monthValue}月${day.dayOfMonth}日的安排") },
-        text = {
+        title = "${day.monthValue}月${day.dayOfMonth}日的安排",
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10)) {
                 com.union.core.designsystem.UnionTextField(value = text, onValueChange = { text = it }, placeholder = "比如：一起看电影", modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6)) {
+                // 常用时间 4 个等宽 + 第 5 格「其他」打开时间选择，任意时刻都能选；单行不换行
+                val custom = time !in TIME_OPTIONS
+                Row(horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x6), modifier = Modifier.fillMaxWidth()) {
                     TIME_OPTIONS.forEach { t ->
-                        val on = t == time
-                        Box(
-                            Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(RoundedCornerShape(Union.radius.pill))
-                                .background(if (on) Union.colors.aSoft else Union.colors.card)
-                                .border(1.dp, if (on) Union.colors.a else Union.colors.lineCtl, RoundedCornerShape(Union.radius.pill))
-                                .clickable { time = t }
-                                .padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(t.format(TIME_FMT), fontSize = UnionType.note) }
+                        TimeChip(t.format(TIME_FMT), on = t == time, modifier = Modifier.weight(1f)) { time = t }
                     }
+                    TimeChip(if (custom) time.format(TIME_FMT) else "其他", on = custom, modifier = Modifier.weight(1f)) { picking = true }
                 }
                 MutedText(if (bound) "情侣可见：ta 会在日历里看到" else "未绑定：只有你自己能看到")
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text, time) }, enabled = !saving) { Text(if (saving) "保存中…" else "保存") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmLabel = if (saving) "保存中…" else "保存",
+        confirmEnabled = !saving,
+        onConfirm = { onSave(text, time) },
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun TimeChip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Union.radius.pill)
+    Box(
+        modifier
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .background(if (on) Union.colors.ink else Union.colors.card)
+            .border(1.dp, if (on) Union.colors.ink else Union.colors.lineCtl, shape)
+            .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = UnionType.note,
+            color = if (on) Union.colors.paper else Union.colors.ink,
+            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanTimePicker(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
+    val st = androidx.compose.material3.rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
+    com.union.core.designsystem.UnionAlertDialog(
+        onDismissRequest = onDismiss,
+        title = "选个时间",
+        content = { androidx.compose.material3.TimePicker(state = st) },
+        confirmLabel = "好",
+        onConfirm = { onPick(LocalTime.of(st.hour, st.minute)) },
+        onDismiss = onDismiss,
     )
 }

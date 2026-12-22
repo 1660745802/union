@@ -10,6 +10,8 @@ import EntryCard from '../components/EntryCard.vue';
 import Avatar from '../components/Avatar.vue';
 import MediaImg from '../components/MediaImg.vue';
 import InlineError from '../components/InlineError.vue';
+import EmptyState from '../components/EmptyState.vue';
+import StatGrid from '../components/StatGrid.vue';
 import { useRelationship } from '../composables/relationship.js';
 import { WISH_CATS, WISH_TEMPLATES, pickRandom, type WishCat, type WishTemplate } from '../composables/wishTemplates.js';
 
@@ -505,10 +507,10 @@ async function makeShareImage(): Promise<void> {
     // 数字卡
     const statsY = 390;
     const stats = [
-      { n: r.entry_count, label: '条记录' },
-      { n: r.photo_count, label: '张照片' },
+      { n: r.entry_count, label: '记录条数' },
+      { n: r.photo_count, label: '照片张数' },
+      { n: r.question_days, label: '答题天数' },
       { n: r.wishes_done, label: '完成小事' },
-      { n: r.question_days, label: '一起答题' },
     ];
     const cardW = (W - M * 2 - 24 * 3) / 4, cardH = 104, gapS = 24;
     let cx = M;
@@ -745,10 +747,10 @@ async function makeMonthPoster(): Promise<void> {
 
     // 四张数字卡
     const stats = [
+      { n: r.entry_count ?? 0, label: '记录条数' },
+      { n: r.photo_count ?? 0, label: '照片张数' },
       { n: r.days_written ?? 0, label: '写过天数' },
-      { n: r.entry_count ?? 0, label: '条记录' },
-      { n: r.photo_count ?? 0, label: '张照片' },
-      { n: r.question_days ?? 0, label: '一起答题' },
+      { n: r.question_days ?? 0, label: '答题天数' },
     ];
     const cardW = (W - M * 2 - gapS * 3) / 4;
     let cx = M;
@@ -902,9 +904,9 @@ onMounted(() => {
 
     <div v-if="!unbound && !todayErr" class="tabs">
       <button v-for="t in [
-        { k: 'question', label: '今日一问' },
-        { k: 'wishes', label: '99 件小事' },
-        { k: 'events', label: '纪念日' },
+        { k: 'question', label: '一问' },
+        { k: 'wishes', label: '小事' },
+        { k: 'events', label: '纪念' },
         { k: 'memories', label: '回忆' },
       ]" :key="t.k" class="tab" :class="{ on: tab === t.k }" type="button" @click="tab = t.k as any">
         {{ t.label }}
@@ -945,7 +947,7 @@ onMounted(() => {
           </div>
         </template>
       </template>
-      <p v-else class="muted sub">还没有绑定情侣，绑定后每天会一起答一道题。</p>
+      <EmptyState v-else art="question" title="今天还没有问题" text="稍后再来看看，每天都有一道新问题等着你们。" />
       <p v-if="question && qStreak && qStreak.total > 0" class="streak muted sub">
         你们一起答过 <strong class="num">{{ qStreak.total }}</strong> 天
         <template v-if="qStreak.run >= 2"> · 最近连着 {{ qStreak.run }} 天</template>
@@ -1007,7 +1009,7 @@ onMounted(() => {
           </li>
         </ul>
       </div>
-      <p v-if="!wishes.items.length" class="muted sub">清单还是空的。抽一张，或者一次加 10 件，不喜欢的随时删。</p>
+      <EmptyState v-if="!wishes.items.length" art="empty-wishes" title="清单还是空的" text="抽一张，或者一次加 10 件，不喜欢的随时删。" />
       <ul class="wishes">
         <li v-for="w in undoneWishes" :key="w.uid" class="wish">
           <button class="wish-toggle" type="button" :aria-label="`标记完成：${w.title}`" @click="toggleWish(w)"><span class="dot" /></button>
@@ -1158,9 +1160,9 @@ onMounted(() => {
           </p>
           <div class="ev-field">
             <span class="ev-lbl" id="ev-lbl-cal">日历</span>
-            <div class="ev-seg" role="radiogroup" aria-labelledby="ev-lbl-cal">
-              <button type="button" role="radio" :aria-checked="evForm.calendar === 'solar'" class="ev-seg-btn" :class="{ on: evForm.calendar === 'solar' }" @click="evForm.calendar = 'solar'">公历</button>
-              <button type="button" role="radio" :aria-checked="evForm.calendar === 'lunar'" class="ev-seg-btn" :class="{ on: evForm.calendar === 'lunar' }" @click="evForm.calendar = 'lunar'">农历</button>
+            <div class="seg" role="radiogroup" aria-labelledby="ev-lbl-cal">
+              <button type="button" role="radio" :aria-checked="evForm.calendar === 'solar'" class="seg-btn" :class="{ on: evForm.calendar === 'solar' }" @click="evForm.calendar = 'solar'">公历</button>
+              <button type="button" role="radio" :aria-checked="evForm.calendar === 'lunar'" class="seg-btn" :class="{ on: evForm.calendar === 'lunar' }" @click="evForm.calendar = 'lunar'">农历</button>
             </div>
           </div>
           <label class="ev-switch"><input v-model="evForm.repeat" type="checkbox" /><span>每年重复</span></label>
@@ -1197,7 +1199,7 @@ onMounted(() => {
           </div>
         </div>
       </template>
-      <p v-else class="muted sub">去年的今天还没有记录。</p>
+      <EmptyState v-else art="empty-memories" title="还没有往年这一天" text="明年今天，这里会出现你们今天写下的。" />
 
       <div class="row">
         <button class="btn" type="button" @click="flipRandom">随机翻开一页</button>
@@ -1206,12 +1208,7 @@ onMounted(() => {
 
       <template v-if="recap">
         <h2 class="t">这个月的我们</h2>
-        <div class="stats">
-          <div class="stat"><span class="num">{{ recap.entry_count }}</span><span class="muted sub">条记录</span></div>
-          <div class="stat"><span class="num">{{ recap.photo_count }}</span><span class="muted sub">张照片</span></div>
-          <div class="stat"><span class="num">{{ recap.days_written }}</span><span class="muted sub">天写过</span></div>
-          <div class="stat"><span class="num">{{ recap.wishes_done }}</span><span class="muted sub">完成小事</span></div>
-        </div>
+        <StatGrid :items="[{ n: recap.entry_count, label: '记录条数' }, { n: recap.photo_count, label: '照片张数' }, { n: recap.days_written, label: '写过天数' }, { n: recap.wishes_done, label: '完成小事' }]" />
         <p v-if="recap.tags?.length" class="muted sub">高频标签：{{ recap.tags.map((t: any) => `#${t.tag}`).join(' ') }}</p>
         <p v-if="recap.locations?.length" class="muted sub">一起去过：{{ recap.locations.join('、') }}</p>
         <div v-if="recap.quote_a || recap.quote_b" class="quotes">
@@ -1255,12 +1252,7 @@ onMounted(() => {
           </div>
         </div>
         <!-- 数字卡 -->
-        <div class="stats">
-          <div class="stat"><span class="num">{{ yearRecap.entry_count }}</span><span class="muted sub">条记录</span></div>
-          <div class="stat"><span class="num">{{ yearRecap.photo_count }}</span><span class="muted sub">张照片</span></div>
-          <div class="stat"><span class="num">{{ yearRecap.wishes_done }}</span><span class="muted sub">完成小事</span></div>
-          <div class="stat"><span class="num">{{ yearRecap.question_days }}</span><span class="muted sub">一起答题</span></div>
-        </div>
+        <StatGrid :items="[{ n: yearRecap.entry_count, label: '记录条数' }, { n: yearRecap.photo_count, label: '照片张数' }, { n: yearRecap.question_days, label: '答题天数' }, { n: yearRecap.wishes_done, label: '完成小事' }]" />
         <!-- 纪念日列表 -->
         <div v-if="yearRecap.events?.length" class="yr-events">
           <p class="muted sub">纪念日</p>
@@ -1367,9 +1359,6 @@ onMounted(() => {
 .ev-hint { margin: 0 0 var(--sp-2); }
 .ev-field { display: flex; flex-direction: column; gap: var(--sp-6); margin-top: var(--sp-6); }
 .wide-btn { width: 100%; min-height: 48px; }
-.ev-seg { display: inline-flex; padding: var(--sp-4); gap: var(--sp-2); border-radius: 999px; background: var(--color-sunken, var(--color-paper)); border: 1px solid var(--color-line); align-self: flex-start; }
-.ev-seg-btn { min-height: 44px; padding: 0 var(--sp-18); border: 0; border-radius: 999px; background: transparent; color: var(--color-ink-2); font: inherit; font-size: var(--fs-body-s); cursor: pointer; }
-.ev-seg-btn.on { background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
 .ev-switch { display: inline-flex; align-items: center; gap: var(--sp-8); min-height: 44px; cursor: pointer; }
 .ev-chips { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .ev-chip { min-height: 44px; padding: 0 var(--sp-16); border-radius: 999px; border: 1px solid var(--color-line-ctl); background: var(--color-card); color: var(--color-ink-2); font: inherit; font-size: var(--fs-body-s); cursor: pointer; }
@@ -1393,9 +1382,6 @@ onMounted(() => {
 .year { margin-bottom: var(--sp-10); }
 .mem { padding: var(--sp-6) 0; }
 .mem .txt { margin: 0; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-8); margin: var(--sp-10) 0; }
-.stat { display: flex; flex-direction: column; align-items: center; }
-.stat .num { font-size: var(--fs-22); font-weight: 700; font-family: var(--font-mono, monospace); }
 .quotes { margin-top: var(--sp-8); }
 .quote { font-size: var(--fs-13); padding-left: var(--sp-10); border-left: 3px solid var(--color-a); margin: var(--sp-6) 0; }
 .quote.b { border-left-color: var(--color-b); }

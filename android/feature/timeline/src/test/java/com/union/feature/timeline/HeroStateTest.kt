@@ -19,7 +19,7 @@ class HeroStateTest {
 
     @Test
     fun boundAccountKeepsDaysAndGreetingAfterSwitchingSpaces() {
-        // 并集 → 广场 → 只属于我 → 并集：today 还在，英雄区始终按 /today 的天数与早晚安
+        // 并集 → 广场 → 我的 → 并集：today 还在，英雄区始终按 /today 的天数与早晚安
         var today: TodaySummary? = bound
         repeat(4) {
             today = heroView(today, soloMode = true, pendingPartnerName = null).let { bound }

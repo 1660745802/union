@@ -235,7 +235,7 @@ fun AuthScreen(onAuthed: () -> Unit, vm: AuthViewModel = hiltViewModel()) {
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(Union.radius.pill))
-                                .background(if (state.loading) c.line else c.a)
+                                .background(if (state.loading) c.primaryDisabled else c.aInk)
                                 .clickable(enabled = !state.loading, role = Role.Button) {
                                     vm.clearError()
                                     if (isRegister) {

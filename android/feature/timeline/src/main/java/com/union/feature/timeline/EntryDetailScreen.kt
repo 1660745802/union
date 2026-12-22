@@ -139,12 +139,21 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
 
     fun load(uid: String) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            // 从时间轴点进来：本地已有这一条就先上屏（评论用上次的快照），联网结果回来再覆盖
+            val cached = if (_state.value.entry?.uid == uid) null else runCatching { repo.entryCached(uid) }.getOrNull()
+            val cachedComments = if (cached != null) runCatching { repo.commentsCached(uid) }.getOrNull() else null
+            _state.update {
+                if (cached != null) it.copy(loading = false, error = null, entry = cached, comments = cachedComments ?: it.comments)
+                else it.copy(loading = it.entry?.uid != uid, error = null)
+            }
             runCatching { repo.entry(uid) to repo.comments(uid) }
                 .onSuccess { (e, c) -> _state.update { it.copy(loading = false, entry = e, comments = c) } }
                 .onFailure { e ->
                     _state.update {
-                        it.copy(loading = false, error = (e as? UnionApiException)?.message ?: "打不开这一页")
+                        // 404：这一页已经被删或看不到了，即使有本地副本也不再展示
+                        val gone = (e as? UnionApiException)?.code == "NOT_FOUND"
+                        if (it.entry != null && !gone) it.copy(loading = false)
+                        else it.copy(loading = false, entry = null, error = (e as? UnionApiException)?.message ?: "打不开这一页")
                     }
                 }
         }
@@ -154,7 +163,7 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
         viewModelScope.launch {
             runCatching { repo.delete(uid) }
                 .onSuccess { onDone() }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "删除失败") } }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没删掉，再试一次") } }
         }
     }
 
@@ -163,7 +172,7 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
             val mine = _state.value.entry?.reactions?.any { it.mine } == true
             runCatching { repo.react(uid, stamp, mine) }
                 .onSuccess { _state.update { it.copy(entry = repo.entry(uid)) } }
-                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "盖章失败") } }
+                .onFailure { e -> _state.update { it.copy(error = (e as? UnionApiException)?.message ?: "没盖上，再试一次") } }
         }
     }
 
@@ -181,7 +190,7 @@ class EntryDetailViewModel @Inject constructor(private val repo: EntryRepository
                 }
                 .onFailure { e ->
                     _state.update {
-                        it.copy(sending = false, error = (e as? UnionApiException)?.message ?: "评论失败")
+                        it.copy(sending = false, error = (e as? UnionApiException)?.message ?: "没评论上，再试一次")
                     }
                 }
         }
@@ -215,7 +224,7 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                     val e = state.entry
                     if (e != null && e.viewerCanEdit && !isHelperAuthor(e.author)) {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "更多", tint = c.ink) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.card) {
                             DropdownMenuItem(
                                 text = { Text("删除这一页", color = c.danger) },
                                 onClick = { menuOpen = false; confirmDelete = true },
@@ -334,20 +343,12 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                                 verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .size(28.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background((if (slot == MemberSlot.B) c.b else c.a).copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            cm.author.nickname.ifBlank { cm.author.username }.take(1),
-                                            fontSize = UnionType.note,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (slot == MemberSlot.B) c.b else c.a,
-                                        )
-                                    }
+                                    com.union.core.designsystem.UnionAvatar(
+                                        name = cm.author.nickname.ifBlank { cm.author.username },
+                                        slot = slot,
+                                        avatarUid = cm.author.avatarUid,
+                                        size = 28.dp,
+                                    )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         cm.author.nickname.ifBlank { cm.author.username },
@@ -588,7 +589,7 @@ private fun DetailOriginalPhoto(
         Modifier
             .fillMaxWidth()
             .aspectRatio(aspect)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Union.radius.md))
             .background(c.sunken)
             .clickable(
                 role = Role.Button,
@@ -625,7 +626,7 @@ private fun DetailOriginalPhoto(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
                 ) {
-                    Text("照片加载失败", fontSize = UnionType.body, color = c.ink2)
+                    Text("照片没加载出来", fontSize = UnionType.body, color = c.ink2)
                     Text("点击重试", fontSize = UnionType.note, fontWeight = FontWeight.Medium, color = c.aInk)
                 }
             }
@@ -861,7 +862,7 @@ private fun ZoomablePhotoPage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
                 ) {
-                    Text("照片加载失败", fontSize = UnionType.body, color = Color.White.copy(alpha = 0.85f))
+                    Text("照片没加载出来", fontSize = UnionType.body, color = Color.White.copy(alpha = 0.85f))
                     Text(
                         "点击重试",
                         fontSize = UnionType.note,
