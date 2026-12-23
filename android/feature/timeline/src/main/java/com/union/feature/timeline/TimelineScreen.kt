@@ -49,9 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.data.PendingEntry
@@ -59,10 +58,12 @@ import com.union.core.designsystem.AccountAvatarButton
 import com.union.core.designsystem.MemberRoles
 import com.union.core.designsystem.MutedText
 import com.union.core.designsystem.UnionCard
+import com.union.core.designsystem.UnionPageHeader
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
 import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.VisibilityLevel
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.softCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,14 +116,34 @@ fun TimelineScreen(
     }
 
     UnionTheme {
+        val layout = Union.layout
+        val hPad = layout.horizontalPadding
+        val maxW = layout.wideMaxWidth
+        val twoColumns = layout.isExpanded
         Box(Modifier.fillMaxSize().background(Union.colors.paper)) {
             val inUnion = state.space == Space.Union
             when {
                 inUnion && state.loading && state.items.isEmpty() -> Column(
-                    Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                        .fillMaxWidth()
+                        .padding(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
+                    UnionPageHeader(
+                        title = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.aInk)); append("并"); pop()
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = Union.colors.b)); append("集"); pop()
+                        },
+                    ) {
+                        AccountAvatarButton(
+                            name = state.myName,
+                            slot = MemberRoles.slotFor(state.myUid, state.myUsername.ifBlank { state.myName }),
+                            avatarUid = state.myAvatarUid,
+                            onClick = onOpenAccount,
+                        )
+                    }
                     com.union.core.designsystem.CardSkeleton()
                     com.union.core.designsystem.CardSkeleton()
                 }
@@ -138,12 +159,10 @@ fun TimelineScreen(
                     onRefresh = vm::refresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                androidx.compose.foundation.layout.BoxWithConstraints(
+                Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                val narrowSide = minOf(maxWidth, maxHeight)
-                val maxW = if (narrowSide >= 600.dp) 720.dp else maxWidth
                 // 三个分段各自一份滚动位置，切走再切回来不丢
                 val listStates = Space.entries.associateWith { androidx.compose.foundation.lazy.rememberLazyListState() }
                 val listState = listStates.getValue(state.space)
@@ -158,8 +177,10 @@ fun TimelineScreen(
                 }
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.widthIn(max = maxW).fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                    modifier = Modifier
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
                 ) {
                     item(key = "brand") {
@@ -234,13 +255,33 @@ fun TimelineScreen(
                                 }
                             }
                             else -> {
-                                items(f.items, key = { state.space.key + "-" + it.uid }) { entry ->
-                                    Box(Modifier.animateItem()) {
-                                        EntryCard(
-                                            entry = entry,
-                                            onOpen = { onOpenEntry(entry.uid) },
-                                            onStamp = { stamp -> vm.react(entry, stamp) },
-                                        )
+                                if (twoColumns) {
+                                    items(f.items.chunked(2), key = { row -> state.space.key + "-" + row.joinToString("-") { it.uid } }) { row ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().animateItem(),
+                                            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
+                                        ) {
+                                            row.forEach { entry ->
+                                                Box(Modifier.weight(1f)) {
+                                                    EntryCard(
+                                                        entry = entry,
+                                                        onOpen = { onOpenEntry(entry.uid) },
+                                                        onStamp = { stamp -> vm.react(entry, stamp) },
+                                                    )
+                                                }
+                                            }
+                                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                } else {
+                                    items(f.items, key = { state.space.key + "-" + it.uid }) { entry ->
+                                        Box(Modifier.animateItem()) {
+                                            EntryCard(
+                                                entry = entry,
+                                                onOpen = { onOpenEntry(entry.uid) },
+                                                onStamp = { stamp -> vm.react(entry, stamp) },
+                                            )
+                                        }
                                     }
                                 }
                                 if (f.loadingMore) {
@@ -290,17 +331,46 @@ fun TimelineScreen(
                             PendingCard(p, onRetry = { vm.retryPending(p) }, onDiscard = { vm.discardPending(p) })
                         }
                     }
-                    if (inUnion) items(state.items, key = { it.uid }) { entry ->
-                        Box(Modifier.animateItem()) { EntryCard(
-                            entry = entry,
-                            onOpen = {
-                                if (state.selectMode) vm.toggleSelect(entry.uid)
-                                else onOpenEntry(entry.uid)
-                            },
-                            onStamp = { stamp -> vm.react(entry, stamp) },
-                            selected = if (state.selectMode) (entry.uid in state.selectedUids) else null,
-                            onLongClick = { vm.enterSelectMode(entry.uid) },
-                        ) }
+                    if (inUnion) {
+                        if (twoColumns) {
+                            items(state.items.chunked(2), key = { row -> row.joinToString("-") { it.uid } }) { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().animateItem(),
+                                    horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
+                                ) {
+                                    row.forEach { entry ->
+                                        Box(Modifier.weight(1f)) {
+                                            EntryCard(
+                                                entry = entry,
+                                                onOpen = {
+                                                    if (state.selectMode) vm.toggleSelect(entry.uid)
+                                                    else onOpenEntry(entry.uid)
+                                                },
+                                                onStamp = { stamp -> vm.react(entry, stamp) },
+                                                selected = if (state.selectMode) (entry.uid in state.selectedUids) else null,
+                                                onLongClick = { vm.enterSelectMode(entry.uid) },
+                                            )
+                                        }
+                                    }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            items(state.items, key = { it.uid }) { entry ->
+                                Box(Modifier.animateItem()) {
+                                    EntryCard(
+                                        entry = entry,
+                                        onOpen = {
+                                            if (state.selectMode) vm.toggleSelect(entry.uid)
+                                            else onOpenEntry(entry.uid)
+                                        },
+                                        onStamp = { stamp -> vm.react(entry, stamp) },
+                                        selected = if (state.selectMode) (entry.uid in state.selectedUids) else null,
+                                        onLongClick = { vm.enterSelectMode(entry.uid) },
+                                    )
+                                }
+                            }
+                        }
                     }
                     item { Spacer(Modifier.height(if (state.selectMode) 96.dp else 60.dp)) }
                 }
@@ -382,6 +452,7 @@ fun TimelineScreen(
             Box(Modifier.fillMaxSize().padding(UnionSpacing.x16), contentAlignment = Alignment.BottomCenter) {
                 Row(
                     Modifier
+                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .background(Union.colors.ink, RoundedCornerShape(Union.radius.md))
                         .padding(start = 16.dp),

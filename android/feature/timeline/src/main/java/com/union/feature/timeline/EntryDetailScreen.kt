@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -82,6 +83,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -95,6 +97,7 @@ import com.union.core.data.EntryRepository
 import com.union.core.data.RitualRepository
 import com.union.core.designsystem.MemberRoles
 import com.union.core.designsystem.UnionAlertDialog
+import com.union.core.designsystem.UnionBackHeader
 import com.union.core.designsystem.UnionChip
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTextField
@@ -106,6 +109,7 @@ import com.union.core.designsystem.PaperGrain
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
 import com.union.core.designsystem.VisibilityLevel
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
 import com.union.core.designsystem.timeAgo
@@ -268,50 +272,67 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
         if (e.locked) emptyList() else e.attachments.filter { it.mimeType.startsWith("image/") }
     }.orEmpty()
 
+    val layout = Union.layout
+    val hPad = layout.horizontalPadding
+    val maxW = layout.readingMaxWidth
+
     Scaffold(
         containerColor = c.paper,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = c.paper, titleContentColor = c.ink),
-                title = { Text("这一页", fontFamily = UnionSerif, fontSize = UnionType.title1, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.ink) }
-                },
-                actions = {
-                    val e = state.entry
-                    if (e != null && e.viewerCanEdit && !isHelperAuthor(e.author)) {
-                        val isSystemKind = e.kind in setOf("question", "wish_done", "milestone")
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "更多", tint = c.ink) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.card) {
-                            if (!e.locked && !isSystemKind) {
-                                DropdownMenuItem(
-                                    text = { Text("编辑正文", color = c.ink) },
-                                    onClick = { menuOpen = false; editingContent = true },
-                                )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(c.paper),
+                contentAlignment = Alignment.Center,
+            ) {
+                UnionBackHeader(
+                    title = "这一页",
+                    onBack = onBack,
+                    modifier = Modifier
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                        .padding(start = hPad, end = hPad, top = 4.dp),
+                    actions = {
+                        val e = state.entry
+                        if (e != null && e.viewerCanEdit && !isHelperAuthor(e.author)) {
+                            val isSystemKind = e.kind in setOf("question", "wish_done", "milestone")
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "更多", tint = c.ink) }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.card) {
+                                    if (!e.locked && !isSystemKind) {
+                                        DropdownMenuItem(
+                                            text = { Text("编辑正文", color = c.ink) },
+                                            onClick = { menuOpen = false; editingContent = true },
+                                        )
+                                    }
+                                    if (!e.locked && e.kind != "comment") {
+                                        DropdownMenuItem(
+                                            text = { Text("修改谁能看到", color = c.ink) },
+                                            onClick = { menuOpen = false; editingVisibility = true },
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("删除这一页", color = c.danger) },
+                                        onClick = { menuOpen = false; confirmDelete = true },
+                                    )
+                                }
                             }
-                            if (!e.locked && e.kind != "comment") {
-                                DropdownMenuItem(
-                                    text = { Text("修改谁能看到", color = c.ink) },
-                                    onClick = { menuOpen = false; editingVisibility = true },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("删除这一页", color = c.danger) },
-                                onClick = { menuOpen = false; confirmDelete = true },
-                            )
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
         bottomBar = {
             // 边到边下 adjustResize 不再缩窗口：评论栏自己让出键盘高度（外层已消费的导航栏不会重复算）
-            if (!isHelperAuthor(state.entry?.author)) Column(Modifier.fillMaxWidth().background(c.card).imePadding()) {
+            if (!isHelperAuthor(state.entry?.author)) Column(
+                Modifier.fillMaxWidth().background(c.card).imePadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 HorizontalDivider(color = c.line)
                 Row(
                     Modifier
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = hPad, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -356,10 +377,15 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             when {
                 state.loading && state.entry == null -> com.union.core.designsystem.CardSkeleton(
-                    Modifier.align(Alignment.TopCenter).padding(UnionSpacing.x16),
+                    Modifier
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                        .padding(horizontal = hPad, vertical = 12.dp),
                 )
                 state.entry == null && state.error != null -> com.union.core.designsystem.ErrorBlock(
                     message = "没能加载，再试一次",
@@ -367,8 +393,10 @@ fun EntryDetailScreen(uid: String, onBack: () -> Unit, vm: EntryDetailViewModel 
                     modifier = Modifier.align(Alignment.Center),
                 )
                 else -> LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier
+                        .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = hPad, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
                 ) {
                     state.notice?.let { msg ->

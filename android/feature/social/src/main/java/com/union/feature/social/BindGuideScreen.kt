@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,6 +53,7 @@ import com.union.core.designsystem.UnionSerif
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
 import com.union.core.designsystem.UnionType
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.softCard
 import com.union.core.network.dto.UserBrief
 import kotlinx.coroutines.delay
@@ -103,18 +106,18 @@ fun BindGuideScreen(
     }
 
     UnionTheme {
+        val layout = Union.layout
+        val hPad = layout.horizontalPadding
+        val contentMaxW = if (layout.isTablet) 600.dp else Dp.Unspecified
         Box(Modifier.fillMaxSize().background(c.paper), contentAlignment = Alignment.TopCenter) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = minOf(maxWidth, maxHeight) >= 600.dp
-                val contentW = if (wide) 560.dp else maxWidth
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .width(contentW)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
-                ) {
+            Column(
+                modifier = Modifier
+                    .let { if (contentMaxW != Dp.Unspecified) it.widthIn(max = contentMaxW) else it }
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
+            ) {
                     // 顶栏：返回 + 标题
                     com.union.core.designsystem.UnionBackHeader(title = "绑定引导", onBack = onBack)
 
@@ -223,7 +226,6 @@ fun BindGuideScreen(
             }
         }
     }
-}
 
 @Composable
 private fun StepDots(currentStep: Int) {

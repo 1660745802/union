@@ -13,7 +13,7 @@ import { AppError } from '../../kernel/errors.js';
 import { effectiveActiveCoupleOf, isBlockedEitherWay, type Visibility } from '../../kernel/access/index.js';
 import { entryScope } from '../../kernel/access/scope.js';
 import { getUserBriefMap } from '../../kernel/users.js';
-import { createEntry, getEntry, listCalendarRows } from '../entries/service.js';
+import { createEntry, getEntry, listCalendarRows, serializeEntry, type EntryRow } from '../entries/service.js';
 import { periodDigest, pickQuarterPhotos } from './digest.js';
 import { Lunar, LunarMonth, Solar } from 'lunar-javascript';
 
@@ -845,8 +845,8 @@ export function onThisDay(userId: number): { day: string; years: Array<{ year: s
   };
 }
 
-/** 随机翻开一页（只抽可见范围内的条目）。 */
-export function randomMemory(userId: number): MemoryCard | null {
+/** 随机翻开一页（只抽可见范围内的条目，返回完整序列化 Entry，兼容旧字段 author_uid/author_name）。 */
+export function randomMemory(userId: number) {
   const conn = getDb();
   const c = effectiveActiveCoupleOf(conn, userId);
   const now = nowSec();
@@ -856,7 +856,7 @@ export function randomMemory(userId: number): MemoryCard | null {
     c
       ? conn
           .prepare(
-            `SELECT ${MEMORY_COLS} FROM entries e
+            `SELECT e.* FROM entries e
               WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
                 AND e.visibility IN ('couple','public')
                 AND (e.visibility <> 'couple' OR e.couple_id = ?)
@@ -867,16 +867,21 @@ export function randomMemory(userId: number): MemoryCard | null {
           .get(c.id, userId, c.partner_id, ...vis.params)
       : conn
           .prepare(
-            `SELECT ${MEMORY_COLS} FROM entries e
+            `SELECT e.* FROM entries e
               WHERE e.state = 'normal' AND e.kind <> 'comment' AND e.kind <> 'capsule'
                 AND e.author_id = ?
                 AND ${vis.sql}
               ORDER BY RANDOM() LIMIT 1`,
           )
           .get(userId, ...vis.params)
-  ) as { uid: string; kind: string; title: string; content: string; occurred_at: number; author_id: number } | undefined;
+  ) as EntryRow | undefined;
   if (!row) return null;
-  return memoryFromRow(conn, row, getUserBriefMap(conn, [row.author_id]));
+  const serialized = serializeEntry(conn, userId, row);
+  return {
+    ...serialized,
+    author_uid: serialized.author.uid,
+    author_name: serialized.author.nickname,
+  };
 }
 
 // ── 我们的月刊 ──

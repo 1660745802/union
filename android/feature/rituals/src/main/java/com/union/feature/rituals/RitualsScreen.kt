@@ -93,8 +93,10 @@ import com.union.core.designsystem.PaperGrain
 import com.union.core.R
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionEmpty
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
+import com.union.core.designsystem.timeAgo
 import com.union.core.network.dto.EventItem
 import com.union.core.network.dto.UserBrief
 import com.union.core.network.dto.WishItem
@@ -179,20 +181,21 @@ fun RitualsScreen(
         )
     }
 
+    val layout = Union.layout
+    val hPad = layout.horizontalPadding
+    val maxW = layout.wideMaxWidth
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(c.paper),
         contentAlignment = Alignment.TopCenter,
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp),
+                .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it },
         ) {
-            val wide = maxWidth >= 600.dp
-            val hPad = if (wide) 28.dp else 16.dp
-
             PullToRefreshBox(
                 isRefreshing = state.loading,
                 onRefresh = vm::refresh,
@@ -2378,45 +2381,46 @@ private fun MemoriesTabBody(
             }
         }
 
-        // 那年今日
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                .padding(UnionSpacing.x18),
-            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
-        ) {
-            Text(
-                "那年今日",
-                fontSize = UnionType.title1,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-                color = c.ink,
-            )
-            if (otd == null || otd.years.isEmpty()) {
-                Text("去年的今天还没有记录。", fontSize = UnionType.body, color = c.ink2)
-            } else {
-                otd.years.forEach { year ->
-                    Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
-                        Text("${year.year} 年", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.ink)
-                        year.items.forEach { item ->
-                            val slot = com.union.core.designsystem.MemberRoles.slotFor(item.authorUid, null, item.authorName)
-                            val bg = if (slot == com.union.core.designsystem.MemberSlot.B) c.bSoft else c.aSoft
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(Union.radius.inner))
-                                    .background(bg)
-                                    .clickable { onOpenEntry(item.uid) }
-                                    .padding(UnionSpacing.x12),
-                                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
-                            ) {
-                                Text(
-                                    "${item.authorName} · ${item.title.ifBlank { "这一页" }}",
-                                    fontSize = UnionType.label,
-                                    color = c.ink2,
-                                )
-                                Text(item.content, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
+        val onThisDayCard: @Composable (Modifier) -> Unit = { mod ->
+            // 那年今日
+            Column(
+                modifier = mod
+                    .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
+                    .padding(UnionSpacing.x18),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x10),
+            ) {
+                Text(
+                    "那年今日",
+                    fontSize = UnionType.title1,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.ink,
+                )
+                if (otd == null || otd.years.isEmpty()) {
+                    Text("去年的今天还没有记录。", fontSize = UnionType.body, color = c.ink2)
+                } else {
+                    otd.years.forEach { year ->
+                        Column(verticalArrangement = Arrangement.spacedBy(UnionSpacing.x8)) {
+                            Text("${year.year} 年", fontSize = UnionType.body, fontWeight = FontWeight.SemiBold, color = c.ink)
+                            year.items.forEach { item ->
+                                val slot = com.union.core.designsystem.MemberRoles.slotFor(item.authorUid, null, item.authorName)
+                                val bg = if (slot == com.union.core.designsystem.MemberSlot.B) c.bSoft else c.aSoft
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(Union.radius.inner))
+                                        .background(bg)
+                                        .clickable { onOpenEntry(item.uid) }
+                                        .padding(UnionSpacing.x12),
+                                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x4),
+                                ) {
+                                    Text(
+                                        "${item.authorName} · ${item.title.ifBlank { "这一页" }}",
+                                        fontSize = UnionType.label,
+                                        color = c.ink2,
+                                    )
+                                    Text(item.content, fontSize = UnionType.bodyXL, lineHeight = UnionType.line22, color = c.ink)
+                                }
                             }
                         }
                     }
@@ -2424,51 +2428,75 @@ private fun MemoriesTabBody(
             }
         }
 
-        // 随手翻一页
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
-                .padding(UnionSpacing.x18),
-            verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
-        ) {
-            Text(
-                "随手翻一页",
-                fontSize = UnionType.title1,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold,
-                color = c.ink,
-            )
-            Text("随机从你们过去写过的页里翻出一张。", fontSize = UnionType.note, color = c.ink2)
-            ActionPill(
-                text = if (state.randomBusy) "正在翻…" else "随机翻开一页",
-                primary = true,
-                enabled = !state.randomBusy,
-                onClick = onFlipRandom,
-            )
-            state.randomEntry?.let { entry ->
-                val snippet = entry.title?.takeIf { it.isNotBlank() }
-                    ?: entry.content?.takeIf { it.isNotBlank() }
-                    ?: entry.question?.text
-                    ?: "一条记录"
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Union.radius.inner))
-                        .background(c.card2)
-                        .clickable { onOpenEntry(entry.uid) }
-                        .padding(UnionSpacing.x14),
-                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
-                ) {
-                    Text(
-                        "${entry.author.nickname.ifBlank { entry.author.username }} · ${entry.kind}",
-                        fontSize = UnionType.label,
-                        color = c.ink2,
-                    )
-                    Text(snippet, fontSize = UnionType.bodyXL, lineHeight = UnionType.line24, color = c.ink)
-                    Text("点开看整页 ›", fontSize = UnionType.label, color = c.aInk)
+        val randomCard: @Composable (Modifier) -> Unit = { mod ->
+            // 随手翻一页
+            Column(
+                modifier = mod
+                    .softCard(RoundedCornerShape(Union.radius.card), c.card, dark)
+                    .padding(UnionSpacing.x18),
+                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
+            ) {
+                Text(
+                    "随手翻一页",
+                    fontSize = UnionType.title1,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.ink,
+                )
+                Text("随机从你们过去写过的页里翻出一张。", fontSize = UnionType.note, color = c.ink2)
+                ActionPill(
+                    text = if (state.randomBusy) "正在翻…" else "随机翻开一页",
+                    primary = true,
+                    enabled = !state.randomBusy,
+                    onClick = onFlipRandom,
+                )
+                state.randomEntry?.let { entry ->
+                    val snippet = entry.title?.takeIf { it.isNotBlank() }
+                        ?: entry.content?.takeIf { it.isNotBlank() }
+                        ?: entry.question?.text
+                        ?: if (entry.attachments.isNotEmpty()) "（${entry.attachments.size} 张照片）" else "一条记录"
+                    val who = entry.author.nickname.ifBlank { entry.author.username }.ifBlank { "我们" }
+                    val kindName = when (entry.kind) {
+                        "question" -> "今日一问"
+                        "wish_done" -> "完成小事"
+                        "milestone" -> "里程碑"
+                        "plan" -> "安排"
+                        else -> "日常"
+                    }
+                    val whenPart = if (entry.occurredAt > 0L) " · ${timeAgo(entry.occurredAt)}" else ""
+                    val photoPart = if (entry.attachments.isNotEmpty()) " · ${entry.attachments.size} 图" else ""
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Union.radius.inner))
+                            .background(c.card2)
+                            .clickable { onOpenEntry(entry.uid) }
+                            .padding(UnionSpacing.x14),
+                        verticalArrangement = Arrangement.spacedBy(UnionSpacing.x6),
+                    ) {
+                        Text(
+                            "$who · $kindName$whenPart$photoPart",
+                            fontSize = UnionType.label,
+                            color = c.ink2,
+                        )
+                        Text(snippet, fontSize = UnionType.bodyXL, lineHeight = UnionType.line24, color = c.ink, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text("点开看整页 ›", fontSize = UnionType.label, color = c.aInk)
+                    }
                 }
             }
+        }
+
+        if (Union.layout.isExpanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x16),
+            ) {
+                onThisDayCard(Modifier.weight(1f))
+                randomCard(Modifier.weight(1f))
+            }
+        } else {
+            onThisDayCard(Modifier.fillMaxWidth())
+            randomCard(Modifier.fillMaxWidth())
         }
 
         // 这个月的我们（月度回忆）

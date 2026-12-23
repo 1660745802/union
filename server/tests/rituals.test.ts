@@ -143,6 +143,10 @@ describe('那年今日 / 随机漫步 / 月刊', () => {
     expect(otd.body.data.years.find((y: any) => y.year === year).items[0].content).toBe('去年今天在一起');
     const rnd = await req(ctx.app, 'GET', '/api/v1/entries/random', { token: b.token });
     expect(rnd.status).toBe(200);
+    expect(rnd.body.data.entry).toBeTruthy();
+    expect(rnd.body.data.entry.author.uid).toBe(a.uid);
+    expect(rnd.body.data.entry.author.username).toBeTruthy();
+    expect(rnd.body.data.entry.visibility).toBe('couple');
   });
 
   it('月刊只统计情侣级与我自己的条目', async () => {

@@ -3,6 +3,7 @@ package com.union.feature.social
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -24,14 +26,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.union.core.designsystem.MutedText
+import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionCard
 import com.union.core.designsystem.UnionType
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.timeAgo
 import com.union.core.network.dto.UserBrief
 
@@ -44,25 +49,35 @@ fun ConnectionsScreen(onBack: (() -> Unit)? = null, vm: ConnectionsViewModel = h
         else com.union.core.designsystem.UnionPageHeader(title = "绑定与屏蔽")
     }
     UnionTheme {
-        when {
-            // 加载/出错时也保留顶栏和返回，不让整页只剩一块骨架
-            state.loading && state.couple == null -> androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().background(com.union.core.designsystem.Union.colors.paper).padding(start = 16.dp, end = 16.dp, top = 4.dp),
-            ) {
-                header()
-                com.union.core.designsystem.CardSkeleton()
-            }
-            state.couple == null && state.error != null -> androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().background(com.union.core.designsystem.Union.colors.paper).padding(start = 16.dp, end = 16.dp, top = 4.dp),
-            ) {
-                header()
-                com.union.core.designsystem.ErrorBlock(message = "没加载出来，再试一次", onRetry = vm::load)
-            }
-            else -> LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
-                modifier = Modifier.fillMaxSize().background(com.union.core.designsystem.Union.colors.paper),
-            ) {
+        val layout = Union.layout
+        val hPad = layout.horizontalPadding
+        val maxW = layout.readingMaxWidth
+        Box(
+            Modifier.fillMaxSize().background(Union.colors.paper),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val colMod = Modifier
+                .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                .fillMaxSize()
+            when {
+                // 加载/出错时也保留顶栏和返回，不让整页只剩一块骨架
+                state.loading && state.couple == null -> Column(
+                    colMod.padding(start = hPad, end = hPad, top = 4.dp),
+                ) {
+                    header()
+                    com.union.core.designsystem.CardSkeleton()
+                }
+                state.couple == null && state.error != null -> Column(
+                    colMod.padding(start = hPad, end = hPad, top = 4.dp),
+                ) {
+                    header()
+                    com.union.core.designsystem.ErrorBlock(message = "没加载出来，再试一次", onRetry = vm::load)
+                }
+                else -> LazyColumn(
+                    contentPadding = PaddingValues(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
+                    modifier = colMod,
+                ) {
                 item { header() }
 
                 item { CoupleSection(state, vm) }
@@ -142,6 +157,7 @@ fun ConnectionsScreen(onBack: (() -> Unit)? = null, vm: ConnectionsViewModel = h
                 }
 
                 item { Spacer(Modifier.height(20.dp)) }
+            }
             }
         }
     }

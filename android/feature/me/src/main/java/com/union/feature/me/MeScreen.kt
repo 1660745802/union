@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -73,6 +75,7 @@ import com.union.core.designsystem.UnionTextField
 import com.union.core.designsystem.UnionCard
 import com.union.core.designsystem.UnionSerif
 import com.union.core.designsystem.UnionTheme
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.timeAgo
 import com.union.core.network.ExportCooldown
 import com.union.core.network.ExportState
@@ -127,11 +130,19 @@ fun MeScreen(
     }
 
     UnionTheme {
-        Box(Modifier.fillMaxSize().background(Union.colors.paper)) {
+        val layout = Union.layout
+        val hPad = layout.horizontalPadding
+        val maxW = layout.readingMaxWidth
+        Box(
+            Modifier.fillMaxSize().background(Union.colors.paper),
+            contentAlignment = Alignment.TopCenter,
+        ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = hPad, end = hPad, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .let { if (maxW != Dp.Unspecified) it.widthIn(max = maxW) else it }
+                .fillMaxSize(),
         ) {
             item {
                 val avatar: @Composable () -> Unit = {

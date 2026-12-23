@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,13 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** 各个一级页顶栏的统一高度：切换底部 Tab 时标题基线和右上角头像停在同一个位置。 */
+/** 各个一级页顶栏主行的统一高度：切换底部 Tab / 侧边栏时主标题基线和右上角头像停在完全相同的位置。 */
 val UnionPageHeaderHeight = 56.dp
 
 /**
  * 一级页（今天 / 日历 / 工具箱 / 我们 / 我）共用的顶栏：
- * 左侧衬线标题（可带一行小字），右侧可选操作 + 「我」头像，固定 56dp 高。
- * 调用方放在内容列的第一项，列本身统一用 16dp 左右边距、4dp 顶边距。
+ * - 顶行固定 56dp，仅放单行衬线主标题 + 右侧操作 + 「我」头像，确保所有页面切换时标题高度零跳动；
+ * - 若有 subtitle（如工具箱说明、我的 @username），放在 56dp 主行正下方，不挤压主标题的垂直位置。
  */
 @Composable
 fun UnionPageHeader(
@@ -36,11 +39,11 @@ fun UnionPageHeader(
     avatar: @Composable () -> Unit = {},
 ) {
     val c = Union.colors
-    Row(
-        modifier = modifier.fillMaxWidth().height(UnionPageHeaderHeight),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(UnionPageHeaderHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 title,
                 fontFamily = UnionSerif,
@@ -49,20 +52,22 @@ fun UnionPageHeader(
                 color = c.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    fontSize = UnionType.note,
-                    color = c.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            actions()
+            Spacer(Modifier.width(4.dp))
+            avatar()
         }
-        actions()
-        Spacer(Modifier.width(4.dp))
-        avatar()
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                subtitle,
+                fontSize = UnionType.note,
+                color = c.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+        }
     }
 }
 
@@ -75,7 +80,7 @@ fun UnionPageHeader(
     avatar: @Composable () -> Unit = {},
 ) = UnionPageHeader(AnnotatedString(title), modifier, subtitle, actions, avatar)
 
-/** 一级页内容列的统一边距（顶栏之上 4dp，左右 16dp）。 */
+/** 一级页内容列的统一边距（顶栏之上 4dp，左右按屏幕宽度自适应）。 */
 object UnionPagePadding {
     val horizontal = 16.dp
     val top = 4.dp
@@ -83,8 +88,8 @@ object UnionPagePadding {
 }
 
 /**
- * 二级页（绑定引导、绑定与屏蔽、我）的顶栏：左侧返回箭头 + 衬线标题，高度与一级页相同，
- * 标题基线和一级页对齐，进出二级页时标题不跳。
+ * 二级页（绑定引导、绑定与屏蔽、我、这一页）的顶栏：
+ * 左侧返回箭头 + 单行衬线标题，主行固定 56dp，右侧操作/头像与一级页右边距完全对齐。
  */
 @Composable
 fun UnionBackHeader(
@@ -95,20 +100,42 @@ fun UnionBackHeader(
     actions: @Composable RowScope.() -> Unit = {},
     avatar: @Composable () -> Unit = {},
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
-            androidx.compose.material3.Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
-                tint = Union.colors.ink,
+    val c = Union.colors
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(UnionPageHeaderHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = c.ink,
+                )
+            }
+            Text(
+                title,
+                fontFamily = UnionSerif,
+                fontSize = UnionType.head,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).offset(x = (-8).dp),
+            )
+            actions()
+            Spacer(Modifier.width(4.dp))
+            avatar()
+        }
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                subtitle,
+                fontSize = UnionType.note,
+                color = c.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 40.dp, bottom = 2.dp),
             )
         }
-        UnionPageHeader(
-            title = title,
-            subtitle = subtitle,
-            actions = actions,
-            avatar = avatar,
-            modifier = Modifier.weight(1f).offset(x = (-12).dp),
-        )
     }
 }

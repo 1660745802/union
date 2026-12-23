@@ -48,6 +48,7 @@ import com.union.core.designsystem.MemberSlot
 import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionType
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
 
@@ -74,7 +75,7 @@ internal fun YearRecapDialog(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = if (Union.layout.isExpanded) 680.dp else 560.dp)
                 .fillMaxWidth()
                 .softCard(RoundedCornerShape(Union.radius.sheet), c.paper, dark, elevation = 8.dp)
                 .clickable(enabled = false) {}

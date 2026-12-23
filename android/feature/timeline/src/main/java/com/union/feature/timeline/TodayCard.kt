@@ -76,6 +76,7 @@ import com.union.core.designsystem.Union
 import com.union.core.designsystem.UnionSerif
 import com.union.core.designsystem.UnionSpacing
 import com.union.core.designsystem.UnionType
+import com.union.core.designsystem.layout
 import com.union.core.designsystem.mediaUrl
 import com.union.core.designsystem.softCard
 import com.union.core.network.dto.TodaySummary
@@ -578,21 +579,16 @@ private fun PersonChip(name: String, avatarUid: String?, slot: MemberSlot, bg: C
 @Composable
 private fun QuickCards(today: TodaySummary, onOpenEntry: (String) -> Unit, onOpenRituals: () -> Unit) {
     val who = today.partnerName?.ifBlank { null } ?: today.partner?.nickname?.ifBlank { null } ?: "ta"
-    // 平板（≥600dp）：卡片等分铺满一行，不在右侧留大空白；手机仍横向滑动
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    val count = (if (today.bound) 2 else 0) + (if (today.onThisDay > 0) 1 else 0)
-    // 宽屏卡片宽度：页边 16×2、卡间 12×(n-1) 后等分；窄屏固定 176dp 横向滑动
-    val cardW = if (wide && count > 0) ((maxWidthDp() - 32 - 12 * (count - 1)) / count).dp else 176.dp
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
-        contentPadding = PaddingValues(end = 4.dp),
-        userScrollEnabled = !wide,
-        modifier = if (wide) Modifier.fillMaxWidth() else Modifier,
-    ) {
+    // 平板（Medium / Expanded）：用权重等分铺满当前内容列（不受侧边栏占宽影响），手机保持横向滑动
+    val wide = Union.layout.isTablet
+    val q = today.question
+    val latest = today.partnerLatest
+    val img = latest?.attachments?.firstOrNull { it.mimeType.startsWith("image/") }
+    val cards = buildList<@Composable (Modifier) -> Unit> {
         if (today.bound) {
-            val q = today.question
-            item(key = "q") {
-                MiniCard(width = cardW,
+            add { mod ->
+                MiniCard(
+                    modifier = mod,
                     label = "今日一问",
                     title = when {
                         q == null -> "今天的题还没准备好"
@@ -605,10 +601,9 @@ private fun QuickCards(today: TodaySummary, onOpenEntry: (String) -> Unit, onOpe
                     onClick = onOpenRituals,
                 )
             }
-            val latest = today.partnerLatest
-            item(key = "latest") {
-                val img = latest?.attachments?.firstOrNull { it.mimeType.startsWith("image/") }
-                MiniCard(width = cardW,
+            add { mod ->
+                MiniCard(
+                    modifier = mod,
                     label = "ta 的最新",
                     title = when {
                         latest == null -> "$who 还没写给你的内容"
@@ -621,8 +616,31 @@ private fun QuickCards(today: TodaySummary, onOpenEntry: (String) -> Unit, onOpe
             }
         }
         if (today.onThisDay > 0) {
-            item(key = "otd") {
-                MiniCard(width = cardW, label = "那年今日", title = "往年今天有 ${today.onThisDay} 页", onClick = onOpenRituals)
+            add { mod ->
+                MiniCard(
+                    modifier = mod,
+                    label = "那年今日",
+                    title = "往年今天有 ${today.onThisDay} 页",
+                    onClick = onOpenRituals,
+                )
+            }
+        }
+    }
+    if (cards.isEmpty()) return
+    if (wide) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
+        ) {
+            cards.forEach { render -> render(Modifier.weight(1f)) }
+        }
+    } else {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(UnionSpacing.x12),
+            contentPadding = PaddingValues(end = 4.dp),
+        ) {
+            cards.forEachIndexed { idx, render ->
+                item(key = "quick-$idx") { render(Modifier.width(176.dp)) }
             }
         }
     }
@@ -632,7 +650,7 @@ private fun QuickCards(today: TodaySummary, onOpenEntry: (String) -> Unit, onOpe
 private fun MiniCard(
     label: String,
     title: String,
-    width: androidx.compose.ui.unit.Dp = 176.dp,
+    modifier: Modifier = Modifier.width(176.dp),
     accent: Boolean = false,
     imageUrl: String? = null,
     onClick: (() -> Unit)?,
@@ -641,8 +659,7 @@ private fun MiniCard(
     val shape = RoundedCornerShape(Union.radius.card)
     val c = Union.colors
     Box(
-        Modifier
-            .width(width)
+        modifier
             .heightIn(min = 116.dp)
             .softCard(shape, c.card, dark, elevation = 6.dp)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it },

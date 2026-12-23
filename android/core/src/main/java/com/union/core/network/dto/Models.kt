@@ -77,7 +77,7 @@ data class QuestionCard(val text: String = "", val answers: List<QuestionCardAns
 data class Entry(
     val uid: String,
     val kind: String = "memo",
-    val author: UserBrief,
+    val author: UserBrief = UserBrief(uid = "", username = "", nickname = ""),
     val visibility: String = "couple",
     val state: String = "normal",
     val pinned: Boolean = false,
