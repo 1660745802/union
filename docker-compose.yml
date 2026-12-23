@@ -11,6 +11,7 @@ services:
         http_proxy: ${BUILD_PROXY:-}
         https_proxy: ${BUILD_PROXY:-}
         NO_PROXY: localhost,127.0.0.1
+        NPM_CONFIG_DISTURL: ${NPM_CONFIG_DISTURL:-https://npmmirror.com/mirrors/node}
     container_name: union-app
     restart: unless-stopped
     # 宿主网络运行：容器里的 127.0.0.1 就是宿主，AI_BASE_URL=http://127.0.0.1:3425/v1 这类只绑本机的服务才能直连。

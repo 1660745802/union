@@ -7,13 +7,14 @@ COPY web/ ./
 RUN npm run build
 
 FROM node:22-bookworm-slim AS server-build
+ARG NPM_CONFIG_DISTURL=https://npmmirror.com/mirrors/node
 WORKDIR /src/server
 # better-sqlite3 是原生模块，编译需要 python3/make/g++；仅本阶段安装，不进最终镜像
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
 COPY server/package*.json ./
-RUN npm ci
+RUN npm_config_disturl="$NPM_CONFIG_DISTURL" npm ci
 COPY server/ ./
 RUN npm run build && cp -r src/kernel/db/migrations dist/kernel/db/ && npm prune --omit=dev
 
